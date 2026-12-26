@@ -9,7 +9,7 @@ export function createBrightSea(level: number, { ramp, sun, sunColor, glow, nigh
   const material = new THREE.ShaderMaterial({
     fog: true,
     uniforms: {
-      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), waves: { value: waveTexture() }, time,
+      ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), waves: { value: waveTexture() }, time, chop: { value: 1 },
       deep: { value: seen(night ? 0x06305c : 0x07406e) }, shallow: { value: seen(night ? 0x126a92 : 0x1484ae) }, low: { value: seen(ramp[1]) }, high: { value: seen(ramp[4]) }, glow: { value: seen(glow) }, sunColor: { value: seen(sunColor) }, sun: { value: new THREE.Vector3(...sun).normalize() },
     },
     vertexShader: `

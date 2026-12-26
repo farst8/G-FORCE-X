@@ -43,7 +43,21 @@ const SLANT = -0.13;
 const DEPTH = 0.1;
 
 const cache = new Map<string, HTMLCanvasElement>();
+/** Los que no se conocen de antemano, vueltas y tiempos, no se guardan para siempre: en Practice no se acaban nunca. */
+const PASSING = 6;
+const passing: string[] = [];
 let ready = false;
+
+/**
+ * El navegador apunta lo que se dibuja en un lienzo y no lo hace hasta que se enseña: el rótulo costaría en plena carrera.
+ * Pedirle un solo píxel le obliga a dibujarlo ya.
+ */
+export function settle(art: HTMLCanvasElement): HTMLCanvasElement {
+  const probe = document.createElement('canvas');
+  probe.width = probe.height = 1;
+  probe.getContext('2d')?.drawImage(art, 0, 0, 1, 1);
+  return art;
+}
 
 /** Carga la letra y dibuja de antemano los rótulos conocidos: hacerlo en plena carrera se notaría. */
 export async function prepareLettering(known: ReadonlyArray<readonly [string, Tone]>): Promise<void> {
@@ -51,7 +65,9 @@ export async function prepareLettering(known: ReadonlyArray<readonly [string, To
   document.fonts.add(face);
   ready = true;
   cache.clear();
-  for (const [text, tone] of known) lettering(text, tone);
+  passing.length = 0;
+  // Cada uno sale de la lista de paso en cuanto se dibuja: estos se quedan.
+  for (const [text, tone] of known) { settle(lettering(text, tone)); passing.length = 0; }
 }
 
 interface Glyph { readonly char: string; readonly x: number; readonly size: number; readonly drop: number }
@@ -191,6 +207,8 @@ export function lettering(text: string, tone: Tone): HTMLCanvasElement {
     sparkle(c, width * 0.72, -SIZE * 0.66, SIZE * 0.2);
   }
   cache.set(key, canvas);
+  passing.push(key);
+  if (passing.length > PASSING) cache.delete(passing.shift() ?? '');
   return canvas;
 }
 

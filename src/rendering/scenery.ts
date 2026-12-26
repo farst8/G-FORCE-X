@@ -193,6 +193,17 @@ export function createScenery(track: Track, name: string, theme: Theme, landmark
     }
     track.sample(0, f);
     lookout.set(f.pos.x, f.pos.y + 420, f.pos.z);
+  } else if (theme.place === 'orbit') {
+    // Aquí no hay suelo: debajo solo está el planeta, y ese va en el cielo.
+    ground = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial());
+    track.sample(0, f);
+    lookout.set(f.pos.x, f.pos.y + 420, f.pos.z);
+  } else if (theme.place === 'shallows') {
+    sea = new Sea(theme, track.ground, center, size);
+    ground = sea.mesh;
+    living.push(sea);
+    track.sample(0, f);
+    lookout.set(f.pos.x, f.pos.y + 260, f.pos.z);
   } else if (theme.place === 'clouds') {
     const city = own?.city ?? CLOUD_CITY, { islands = [] } = city, sphere = own?.sphere ?? { x: center.x, z: center.y, radius: SPHERE }, span = bounds.getSize(new THREE.Vector2()), clouds = new CloudSea(theme, track.ground, center, span.x + CLOUD_MARGIN, span.y + CLOUD_MARGIN);
     for (const { x, z, w, d } of islands) bounds.union(new THREE.Box2().setFromCenterAndSize(new THREE.Vector2(x, z), new THREE.Vector2(w, d)));

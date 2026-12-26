@@ -1,4 +1,5 @@
 import { pack } from '../pack/pack';
+import { settle } from './lettering';
 
 /**
  * Rótulos dibujados aparte por el jugador, en la carpeta `Rotulos` de su pack (pack/pack), como la de `Audio`.
@@ -113,7 +114,7 @@ export class Signs {
         const k = Math.min(1, STORED_WIDTH / image.naturalWidth), w = image.naturalWidth * k, h = image.naturalHeight * k;
         const [art, c] = canvasOf(w, h, spec.glow);
         c?.drawImage(image, GLOW, GLOW, w, h);
-        this.signs.set(name, { art, spec });
+        this.signs.set(name, { art: settle(art), spec });
       }),
       ...PIECES.map(async (name) => {
         const image = await load(`${FIGURES}/${name}`);
@@ -161,6 +162,6 @@ export class Signs {
     }
     const [art, c] = canvasOf(width, height, GOLD);
     for (const { image, x: left, w, h } of placed) c?.drawImage(image, GLOW + left, GLOW + height - h, w, h);
-    return art;
+    return settle(art);
   }
 }

@@ -33,6 +33,8 @@ canvas { display: block; }
 .times .ghost span { color: #c3adff; }
 .times b { display: inline-block; min-width: 92px; font-size: 19px; }
 .map { position: absolute; left: 20px; bottom: 18px; opacity: 0.94; }
+/* En su propia capa, y pequeña: si no, al salir un rótulo el navegador hace una del tamaño de la pantalla solo para esto. */
+.status > * { will-change: transform; }
 .fps { position: absolute; right: 26px; top: 3px; color: #a7b0cb; font-size: 12px; }
 .meter { position: absolute; top: 196px; right: 26px; margin: 0; text-align: right; font: inherit; font-size: 14px; line-height: 1.45; color: #dfe4f2; }
 .meter:not(:empty) { padding: 8px 12px; background: #0b0f1ed9; }
@@ -51,7 +53,7 @@ canvas { display: block; }
 .count .metal canvas { height: 46cqh; }
 .ending .metal canvas { height: 31cqh; }
 .ending .metal.short canvas { height: 48cqh; }
-.metal i { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 60% 46% at 50% 48%, #fff, #ffd98a80 45%, transparent 72%); mix-blend-mode: screen; }
+.metal i { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 60% 46% at 50% 48%, #fff, #ffd98a80 45%, transparent 72%); }
 .metal span { margin-top: -3cqh; padding: 3px 18px; font-size: 24px; font-weight: 800; background: linear-gradient(90deg, transparent, #0a0206c0 18%, #0a0206c0 82%, transparent); }
 /* Imagen del jugador: se centra en el sitio del rótulo por su anchura, traiga el margen vacío que traiga. */
 .hud .metal.sign { height: 25cqh; grid-template-rows: 100%; align-items: center; }
@@ -80,10 +82,10 @@ canvas { display: block; }
 .speed b { font-size: 76px; line-height: 1; font-weight: 800; letter-spacing: -2px; }
 .speed span { margin-left: 8px; font-size: 20px; }
 .grip { height: 26px; font-size: 20px; color: #7dffb2; }
-.grip[data-state="Derrape"] { color: #ffc61a; }
-.grip[data-state="En el aire"] { color: #5df2ff; }
-.grip[data-state="Hielo"] { color: #bff1ff; }
-.grip[data-state="Barro"] { color: #d9a066; }
+.grip[data-state="Slide"] { color: #ffc61a; }
+.grip[data-state="Airborne"] { color: #5df2ff; }
+.grip[data-state="Ice"] { color: #bff1ff; }
+.grip[data-state="Mud"] { color: #d9a066; }
 .energy { height: 18px; margin-top: 6px; background: #12151fb0; }
 .energy i { display: block; height: 100%; background: #7dffb2; transform-origin: right; }
 .energy i[data-level="low"] { background: #ff4d3d; }

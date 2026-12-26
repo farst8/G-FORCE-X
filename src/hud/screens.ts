@@ -5,7 +5,7 @@ import type { Championship, TimedArrival } from '../game/championship';
 import type { Plan } from '../game/modes';
 import { fastest, formatGap, formatMark, formatTime } from '../game/records';
 import type { Settings } from '../game/settings';
-import { FULLSCREENS, GRAPHICS, GRAPHICS_NOTES, KNOCKS, KNOCK_OFF, PACES, PHYSICS, PHYSICS_NOTES, REFLECTIONS, RUMBLES, SCENERIES, SCENERY_NOTES, SPLITS, THROTTLES, THROTTLE_NOTES } from '../game/settings';
+import { FULLSCREENS, GRAPHICS, GRAPHICS_NOTES, GRAPHICS_NOTES_DESK, KNOCKS, KNOCK_OFF, PACES, PHYSICS, PHYSICS_NOTES, REFLECTIONS, RUMBLES, SCENERIES, SCENERY_NOTES, SPLITS, THROTTLES, THROTTLE_NOTES } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
 import type { SensorState } from '../input/knock';
 import { canBuzz, canRumble } from '../input/rumble';
@@ -233,11 +233,11 @@ export class Screens {
       label: 'Vibration', value: () => RUMBLES[settings.rumble], change: cycle('rumble', RUMBLES.length),
       note: () => ((byTouch() ? canBuzz() : canRumble()) ? '' : byTouch() ? 'This phone does not let a web page vibrate' : 'This browser cannot make a controller vibrate'),
     };
-    // Lo de los teléfonos solo se ofrece en ellos; y lo que decide el nivel gráfico no se ofrece aparte.
-    const desk = isHandheld, table = (): boolean => !isHandheld();
+    // Lo de los teléfonos solo se ofrece en ellos. En un ordenador, los reflejos se eligen aparte mientras el nivel gráfico los lleve.
+    const desk = isHandheld, plain = (): boolean => isHandheld() || settings.graphics > 1, table = (): boolean => !isHandheld();
     const throttle: MenuRow = { label: 'Accelerate', value: () => THROTTLES[settings.throttle], change: cycle('throttle', THROTTLES.length), note: () => THROTTLE_NOTES[settings.throttle] };
     const handheld: MenuRow = { label: 'Touch controls', accept: () => this.open('handheld'), hidden: table, note: () => `Accelerate: ${THROTTLES[settings.throttle].toLowerCase()}. Tap to boost: ${settings.knock === KNOCK_OFF ? 'off' : 'on'}` };
-    const graphics: MenuRow = { label: 'Graphics', value: () => GRAPHICS[settings.graphics], change: cycle('graphics', GRAPHICS.length), note: () => GRAPHICS_NOTES[settings.graphics], hidden: table };
+    const graphics: MenuRow = { label: 'Graphics', value: () => GRAPHICS[settings.graphics], change: cycle('graphics', GRAPHICS.length), note: () => (table() ? GRAPHICS_NOTES_DESK : GRAPHICS_NOTES)[settings.graphics] };
     // Empezar otra vez una carrera de una copa gasta una nave, también si es para ajustarla (menus.c, Menus_DrawGpRacePause).
     const spare = (): string => (this.cup ? `Uses a spare ship. You have ${this.cup.spares}` : '');
     const back: MenuRow = { label: 'Back to the editor', accept: actions.edit, hidden: () => this.editing !== 'back' }, edit: MenuRow = { label: 'Edit this course', accept: actions.edit, hidden: () => this.editing !== 'open' };
@@ -251,7 +251,7 @@ export class Screens {
         view,
         split(() => !this.shared),
         graphics,
-        { label: 'Reflections', value: () => REFLECTIONS[settings.reflections], change: cycle('reflections', REFLECTIONS.length), hidden: desk },
+        { label: 'Reflections', value: () => REFLECTIONS[settings.reflections], change: cycle('reflections', REFLECTIONS.length), hidden: plain },
         { label: 'Frame rate', value: () => PACES[settings.pace], change: cycle('pace', PACES.length), hidden: desk },
         rumble,
         { label: 'Volume', accept: () => this.open('volume') },
@@ -282,7 +282,7 @@ export class Screens {
           label: 'Full screen', value: () => (actions.fullscreen.offered() ? FULLSCREENS[settings.fullscreen] : 'No'), change: cycle('fullscreen', FULLSCREENS.length), hidden: table,
           note: () => (actions.fullscreen.installable() ? 'Share, then Add to Home Screen' : ''),
         },
-        { label: 'Reflections', value: () => REFLECTIONS[settings.reflections], change: cycle('reflections', REFLECTIONS.length), hidden: desk },
+        { label: 'Reflections', value: () => REFLECTIONS[settings.reflections], change: cycle('reflections', REFLECTIONS.length), hidden: plain },
         { label: 'Frame rate', value: () => PACES[settings.pace], change: cycle('pace', PACES.length), hidden: desk },
         rumble,
         { label: 'Physics', value: () => PHYSICS[settings.physics], change: cycle('physics', PHYSICS.length), note: () => PHYSICS_NOTES[settings.physics] },

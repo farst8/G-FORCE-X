@@ -190,7 +190,7 @@ export class GameRenderer {
     this.stage.mirror.follow.value = full && this.keeper.now.mirror ? 1 : 0;
   }
 
-  /** Nivel gráfico elegido en un teléfono (game/settings.ts, GRAPHICS). */
+  /** Nivel gráfico elegido (game/settings.ts, GRAPHICS). */
   set graphics(choice: number) { if (this.keeper.choose(choice)) this.resize(); }
 
   /** Lo que costó el último fotograma dibujado. */
@@ -203,7 +203,7 @@ export class GameRenderer {
   get description(): string {
     const { width, height } = this.renderer.domElement;
     const { samples } = this.keeper.now;
-    return `${this.gpu}, ${width}×${height}${this.keeper.handheld ? `, ${samples} samples, ${this.stage.mirror.follow.value ? 'full' : 'soft'} reflections` : ''}`;
+    return `${this.gpu}, ${width}×${height}, ${samples} samples, ${this.stage.mirror.follow.value ? 'full' : 'soft'} reflections`;
   }
 
   /** Tamaño de todas las naves respecto al de siempre. */
@@ -377,7 +377,7 @@ export class GameRenderer {
   }
 
   private readonly resize = (): void => {
-    this.renderer.setPixelRatio(this.keeper.ratio(window.devicePixelRatio));
+    this.renderer.setPixelRatio(this.keeper.ratio(window.devicePixelRatio, window.innerHeight));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.stage.samples = this.keeper.now.samples;
     this.stage.resize();

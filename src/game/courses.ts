@@ -2,7 +2,7 @@ import type { RaceTheme } from '../audio/localAudio';
 import type { ClassicLook } from '../rendering/classic/look';
 import type { Theme } from '../rendering/palette';
 import {
-  ABYSS_NIGHT, ARENA_NIGHT, CALDERA_NIGHT, CANYON_DUSK, CITY_NIGHT, CLOUD_NIGHT, DESERT_DAY, DISTRICT_NIGHT, DUNE_DUSK, GLACIER_NIGHT, HELIX_NIGHT, MAINFRAME_NIGHT, OCEAN_NIGHT, PORT_NIGHT, STORM_NIGHT,
+  ABYSS_NIGHT, ARENA_NIGHT, BONE_ECLIPSE, CALDERA_NIGHT, CANYON_DUSK, CITY_NIGHT, CLOUD_NIGHT, DESERT_DAY, DISTRICT_NIGHT, DUNE_DUSK, GLACIER_NIGHT, HELIX_NIGHT, MAINFRAME_NIGHT, OCEAN_NIGHT, ORBIT_NIGHT, PORT_NIGHT, STORM_NIGHT,
 } from '../rendering/palette';
 import type { CircuitSpec } from '../track/circuitBuilder';
 import { buildCircuit } from '../track/circuitBuilder';
@@ -18,12 +18,14 @@ import { HAND_CIRCUIT } from '../track/handCircuit';
 import { HELIX_CIRCUIT } from '../track/helixCircuit';
 import { HOLLOW_CIRCUIT } from '../track/hollowCircuit';
 import { HOURGLASS_CIRCUIT } from '../track/hourglassCircuit';
+import { LEVIATHAN_CIRCUIT } from '../track/leviathanCircuit';
 import { LEAP_CIRCUIT } from '../track/leapCircuit';
 import { MAINFRAME_CIRCUIT } from '../track/mainframeCircuit';
 import { METRO_CIRCUIT } from '../track/metroCircuit';
 import { OCEAN_CIRCUIT } from '../track/oceanCircuit';
 import { PORT_CIRCUIT } from '../track/portCircuit';
 import { RIBBON_CIRCUIT } from '../track/ribbonCircuit';
+import { STARWHEEL_CIRCUIT } from '../track/starwheelCircuit';
 import { TEMPLE_CIRCUIT } from '../track/templeCircuit';
 import { TEST_CIRCUIT } from '../track/testCircuit';
 import { WORLDROOT_CIRCUIT } from '../track/worldrootCircuit';
@@ -169,6 +171,16 @@ export const COURSES: readonly HandmadeSpec[] = [
     id: 'torrente', name: 'Monsoon Flume',
     about: 'One giant dam, every way there is: over the crest, down the spillway and along its face', neon: 0x8fa8ff,
     circuit: FLUME_CIRCUIT, theme: FLUME_STORM, seed: 'torrente', monument: 'dam', music: 'redCanyon', pace: 1, lapKey: 'mejor-vuelta.torrente2', raceKey: 'mejor-carrera.torrente2',
+  },
+  {
+    id: 'leviatan', name: 'Leviathan Bones',
+    about: 'Along the spine of a giant skeleton, out through its jaws and back between its ribs', neon: 0xffe9c4,
+    circuit: LEVIATHAN_CIRCUIT, theme: BONE_ECLIPSE, seed: 'leviatan', monument: 'leviathan', music: 'bigBlue', pace: 1, lapKey: 'mejor-vuelta.leviatan', raceKey: 'mejor-carrera.leviatan',
+  },
+  {
+    id: 'rueda', name: 'Starwheel',
+    about: 'Inside a giant space wheel until you race upside down, then out along its axle', neon: 0x8fd0ff,
+    circuit: STARWHEEL_CIRCUIT, theme: ORBIT_NIGHT, seed: 'rueda', monument: 'starwheel', music: 'sector', pace: 1, lapKey: 'mejor-vuelta.rueda', raceKey: 'mejor-carrera.rueda',
   },
 ];
 /** La de Death Race: como en el original, es solo suya y no se elige (main_menu.c, COURSE_DEATH_RACE). */

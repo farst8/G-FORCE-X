@@ -14,6 +14,7 @@ import { createLeapBands } from './leapBands';
 import { createMinesView } from './minesView';
 import { COASTER_LOOP, NEON_LOOP, createLoopFrames } from './loopFrame';
 import { createRingGates } from './ringGates';
+import { boneRoadTexture } from './bones/boneRoad';
 import { woodRoadTexture } from './jungle/woodRoad';
 import { SLAB_DEPTH, WALL_HEIGHT, WALL_WIDTH, point, roadHalf } from './roadShape';
 import { PAINT_GAIN, ROAD_TILE, roadTexture } from './textures';
@@ -55,6 +56,8 @@ const TALL_TRIM = 6;
 const LIP = 0.5;
 /** Desde qué arco es ya un tronco, si la pista los tiene. */
 const WOODEN = Math.PI * 0.8;
+/** Y desde qué lomo, un espinazo. */
+const BONY = -0.5;
 /** Divisiones laterales de una sección curva. */
 const CURVED_COLUMNS = 24;
 /**
@@ -98,10 +101,12 @@ function buildRoad(track: Track, theme: Theme, group: THREE.Group): THREE.Buffer
   const asphalt = new THREE.MeshLambertMaterial({ vertexColors: true, map: roadTexture(theme) });
   asphalt.color.setScalar(PAINT_GAIN);
   if (theme.smog) markRoad(asphalt);
-  const wood = theme.timber ? asphalt.clone() : asphalt;
-  if (theme.timber) {
-    wood.map = woodRoadTexture(theme.timber);
-    if (theme.smog) markRoad(wood);
+  // La madera de los troncos o el hueso del espinazo: nunca hay de los dos.
+  const grown = theme.timber ? woodRoadTexture(theme.timber) : theme.bone ? boneRoadTexture(theme.bone) : null, wood = grown ? asphalt.clone() : asphalt;
+  if (grown) {
+    wood.map = grown;
+    // El hueso no se moja: ni refleja ni se repasa.
+    if (theme.smog && !theme.bone) markRoad(wood);
   }
   const solid = mixedMaterial();
   const spill = new THREE.MeshBasicMaterial({
@@ -147,7 +152,7 @@ function buildRoad(track: Track, theme: Theme, group: THREE.Group): THREE.Buffer
         m.quad(...corners(e0, i0, height, e1, i1, height, lifts[i], lifts[i + 1]), color);
       /** Normal del asfalto: continua a lo largo de la pista, para que los reflejos no se corten entre tramos. */
       const upright = (f: TrackFrame, w: number, e: number): Vec3 => new Vec3().subVectors(point(f, e * w, 1), point(f, e * w, 0)).normalize();
-      const rounded = theme.timber && Math.abs(a.bend) > WOODEN && Math.abs(b.bend) > WOODEN;
+      const rounded = (theme.timber && Math.abs(a.bend) > WOODEN && Math.abs(b.bend) > WOODEN) || (theme.bone && a.bend < BONY && b.bend < BONY);
       const paved = (e0: number, e1: number, repeat: number, color: number, i0 = 0, i1 = 0): void => {
         const across = (e: number, inset: number, w: number): number => ((1 - e + inset / w) / 2) * repeat;
         (rounded ? timber : road).quad(...corners(e0, -i0, 0, e1, -i1, 0), color, [[across(e0, i0, wa), v0], [across(e1, i1, wa), v0], [across(e1, i1, wb), v1], [across(e0, i0, wb), v1]],
@@ -270,7 +275,7 @@ function buildRoad(track: Track, theme: Theme, group: THREE.Group): THREE.Buffer
       const chunk = new THREE.Mesh(builder.build(builder === body ? { glow } : {}), material);
       chunk.matrixAutoUpdate = false;
       group.add(chunk);
-      if (builder === road || builder === timber) surface.push(chunk.geometry);
+      if (builder === road || (builder === timber && !theme.bone)) surface.push(chunk.geometry);
     }
   }
   return surface;
@@ -292,7 +297,7 @@ export function createTrackView(track: Track, name: string, theme: Theme, landma
   buildStart(track, course, theme.place === 'arena' ? '30 SHIPS  ·  LAST ONE STANDING' : `START  ·  ${laps} LAPS`, group);
   if (landmarks.some(({ kind }) => kind === 'ring')) group.add(createRingGates(track, landmarks, track.ground));
   // En el cañón y en Death Race la sostiene su propia estructura (trestle.ts, killBox.ts).
-  else if (theme.place !== 'canyon' && theme.place !== 'arena' && theme.place !== 'jungle') buildPillars(track, theme, track.ground, group);
+  else if (theme.place !== 'canyon' && theme.place !== 'arena' && theme.place !== 'jungle' && theme.place !== 'orbit') buildPillars(track, theme, track.ground, group);
   const detail = createTrackDetail(track, course, theme, landmarks);
   const parts = [detail, createLightTunnels(track, theme.tunnel), createLoopFrames(track, landmarks, track.ground, theme.place === 'canyon' ? COASTER_LOOP : NEON_LOOP), createJumpRamps(track), createLeapBands(track), createMinesView(track)];
   for (const part of parts) group.add(part.group);

@@ -4,8 +4,10 @@ import { css } from './canvas';
 import { seededRandom } from '../math/random';
 import { ridgeTexture } from './jungle/ridges';
 import { cloudTexture, milkyWay, moonTexture, skylineTexture, starTexture } from './cityTextures';
+import { createEclipse } from './eclipse';
 import type { Theme } from './palette';
 import { PLANET_SPAN, planetTexture } from './planet';
+import { createOrbitSky } from './station/orbitSky';
 import { createSunset } from './sunset';
 import { glowTexture } from './textures';
 
@@ -80,17 +82,17 @@ function skyline(theme: Theme): THREE.Mesh {
 
 const STARS = 5200;
 
-/** Estrellas de verdad, como puntos: nítidas a cualquier resolución. Algo más de la mitad, en la Vía Láctea. */
-export function stars(): THREE.Points {
+/** Estrellas de verdad, como puntos: nítidas a cualquier resolución. Algo más de la mitad, en la Vía Láctea. @param lowest hasta dónde llegan, de 0 (cénit) a 1 (nadir) */
+export function stars(lowest = 0.5): THREE.Points {
   const random = seededRandom(904), positions: number[] = [], colors: number[] = [], sizes: number[] = [], tone = new THREE.Color();
   for (let i = 0; i < STARS; i++) {
     const u = random(), river = random() < 0.56, v = river ? milkyWay(u) + (random() + random() + random() - 1.5) * 0.13 : Math.acos(1 - random()) / Math.PI, big = random() ** 7;
-    if (v < 0 || v > 0.5) continue;
+    if (v < 0 || v > lowest) continue;
     // El mismo reparto que la textura de la bóveda.
     const polar = v * Math.PI, around = u * Math.PI * 2, r = SKY_RADIUS * 0.94;
     positions.push(-Math.cos(around) * Math.sin(polar) * r, Math.cos(polar) * r, Math.sin(around) * Math.sin(polar) * r);
     // Se apagan al acercarse a la bruma del horizonte.
-    tone.set([0xffffff, 0xcfe0ff, 0xffe6c4, 0xdfd0ff][Math.floor(random() * 4)]).multiplyScalar((0.16 + random() * 0.34 + big * 0.6) * Math.min(1, (0.5 - v) * 9));
+    tone.set([0xffffff, 0xcfe0ff, 0xffe6c4, 0xdfd0ff][Math.floor(random() * 4)]).multiplyScalar((0.16 + random() * 0.34 + big * 0.6) * Math.min(1, (lowest - v) * 9));
     colors.push(tone.r, tone.g, tone.b);
     sizes.push(1.3 + big * 2.2);
   }
@@ -110,7 +112,9 @@ export function stars(): THREE.Points {
 /** Cielo que sigue a la cámara. La bóveda se dibuja la última de lo opaco, solo donde no hay nada delante. */
 export function createSky(theme: Theme): THREE.Group {
   const group = new THREE.Group();
-  if (theme.dusk) group.add(...createSunset(theme, lightFrom(theme), SKY_RADIUS));
+  if (theme.place === 'orbit') group.add(...createOrbitSky(theme, lightFrom(theme), SKY_RADIUS, stars(1)));
+  else if (theme.eclipse) group.add(...createEclipse(theme, lightFrom(theme), SKY_RADIUS, stars()));
+  else if (theme.dusk) group.add(...createSunset(theme, lightFrom(theme), SKY_RADIUS));
   else {
     group.add(dome(theme), sunOrMoon(theme));
     if (theme.smog) group.add(skyline(theme));

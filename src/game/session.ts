@@ -548,6 +548,7 @@ export class RaceSession {
     if (hunt) return;
     if (endless) {
       hud.proclaim({ text: `Lap ${lap + 1}`, tone: 'steel', tall: LAP_TALL, detail: formatTime(steps) });
+      hud.expect({ text: `Lap ${lap + 2}`, tone: 'steel', tall: LAP_TALL });
       audio.playLap(player, false, false, false);
       return;
     }

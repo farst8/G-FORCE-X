@@ -32,9 +32,10 @@ export const THROTTLE_NOTES = ['Brake to let go of it', 'Hold it down with your 
 /** Y el turbo, con un golpecito en el propio teléfono, según lo fuerte que haya que darlo: los tres primeros van en el orden de KNOCK_LIMITS (input/knock.ts). */
 export const KNOCKS = ['Light tap', 'Medium tap', 'Firm tap', 'Off'] as const;
 export const KNOCK_OFF = KNOCKS.length - 1;
-/** Cuánto se le pide a la tarjeta gráfica de un teléfono, en el orden de rendering/quality.ts. */
+/** Cuánto se le pide a la tarjeta gráfica, en el orden de rendering/quality.ts, y qué quiere decir en un teléfono y en un ordenador. */
 export const GRAPHICS = ['Automatic', 'High', 'Medium', 'Low'] as const;
 export const GRAPHICS_NOTES = ['Keeps to 60 FPS on its own', 'Sharp, and it uses the most battery', 'Softer reflections', 'For older phones'] as const;
+export const GRAPHICS_NOTES_DESK = ['Full detail, eased if it runs slow', 'Full detail, always', 'For laptops: softer reflections', 'For slow computers: a softer picture'] as const;
 /** Pantalla completa en cuanto se toca algo. */
 export const FULLSCREENS = ['On', 'Off'] as const;
 

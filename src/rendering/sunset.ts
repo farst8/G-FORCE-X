@@ -39,7 +39,7 @@ const clouds = (x: number, z: number): number => {
 };
 
 /** Bóveda: degradado de naranja a añil y bancos de nubes encendidos por debajo, con el canto que mira al sol en llamas. */
-function vaultTexture(theme: Theme, sun: THREE.Vector3): THREE.CanvasTexture {
+export function vaultTexture(theme: Theme, sun: THREE.Vector3): THREE.CanvasTexture {
   const W = 2048, H = 1024, bottom = H / 2 + 24, haze = hex(theme.haze), glow = hex(theme.dusk?.glow ?? theme.haze);
   const flat = new THREE.Vector2(sun.x, sun.z).normalize(), own = theme.dusk?.sky;
   const sunward = own ? ramp(own.sunward, own.zenith) : SUNWARD, away = own ? ramp(own.away, own.zenith) : AWAY, flare = own ? hex(own.sun[1]) : [255, 214, 142] as const;

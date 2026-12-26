@@ -20,6 +20,10 @@ clic) no vale hasta que ha sonado la primera frase, unos cuatro segundos. En el 
 B o Esc vuelve atrás. El orden es siempre el mismo: menú, nave, pista y carrera. Ninguna de esas pantallas carga un circuito: se construye al
 elegirlo, y si se repite en el mismo ya está listo.
 
+**Si va a tirones en un ordenador:** en Options, o en la pausa, *Graphics*. *Automatic* (como viene) y *High* dibujan todo el detalle; *Medium* quita el espejo del suelo y limita la imagen a 1.440 líneas, y *Low* la dibuja
+más suave, a 900 líneas como mucho. Medido por software en el contenedor, *Medium* cuesta alrededor de un 40 % menos que *High* y *Low* un 60 % menos; en pantallas 4K o Retina se gana más. En carrera, <kbd>T</kbd> enseña el medidor de
+tirones y <kbd>L</kbd> copia su registro para poder mandarlo. Los niveles están en `src/rendering/quality.ts`.
+
 **En el teléfono o la tableta:** se juega en el navegador, con el teléfono tumbado (de pie sale un aviso, y en Android basta con tocar la pantalla para que se ponga sola a lo ancho).
 - **Mandos:** la palanca de la izquierda está siempre en el mismo sitio: apunta hacia donde esté el pulgar, aunque se salga de ella, y muy arriba o muy abajo mueve el morro. A la derecha están Boost, Spin, Brake y los dos Slide; dos toques
   seguidos a un Slide dan el golpe lateral, y un pulgar entre dos botones aprieta los dos. Arriba, la pausa.
@@ -28,7 +32,7 @@ elegirlo, y si se repite en el mismo ya está listo.
   lo fuerte que hay que darlo (*Light*, *Medium*, *Firm*) o se quita, y se prueba allí mismo: la barra tiene que pasar de la raya. Tocar los mandos, inclinar el teléfono o su propia vibración no cuentan.
   Hace falta que el navegador dé los datos del sensor de movimiento: Chrome y Samsung Internet los dan si no se han quitado en sus ajustes, Brave los tapa y en un iPhone hay que encenderlo ahí y dar permiso.
 - **Imagen:** con Graphics en *Automatic* empieza según el teléfono y baja la resolución, el suavizado o los reflejos si no llega a 60 imágenes por segundo; si bajar no
-  sirve (porque el teléfono está ahorrando batería), devuelve lo quitado. *High*, *Medium* y *Low* la dejan fija. En un ordenador esta fila no sale y nada cambia.
+  sirve (porque el teléfono está ahorrando batería), devuelve lo quitado. *High*, *Medium* y *Low* la dejan fija.
 - **Menús:** el primer toque señala una nave, una pista o una copa, y el segundo, o el botón de abajo a la derecha, sigue. Con el dedo se gira la nave, y en el editor dos dedos acercan y corren el plano.
 - **Vibración:** vibra el teléfono con los golpes. Los iPhone no dejan que lo haga una web.
 - **Pantalla completa:** en Android, sola al primer toque (Options, Full screen). En un iPhone hay que añadirlo a la pantalla de inicio: Compartir, Añadir a pantalla de inicio. En los iPhone el
@@ -72,7 +76,7 @@ pista que toca y el ajuste de la nave; al final, el podio.
   cuatro abiertas desde el principio.
 - **Copas nuestras:** dieciocho pistas hechas a mano, seis en cada una. *Titan Cup* (Blue Tide, Neon Eight, Silent Ribbon, Scarlet Canyon, Abyss Leap y Dark Mainframe), *Spade Cup*
   (Midnight Metro, Hourglass Dunes, Broken Causeway, Twin Helix, Ember Caldera y Catapult Bay) y *Jade Cup*, la de la selva (Canopy Run, Thunder Falls, Serpent Temple, Firefly Hollow,
-  Monsoon Flume y Worldroot). Titan's Hand no está en ninguna: se corre suelta.
+  Monsoon Flume y Worldroot). Titan's Hand, Leviathan Bones y Starwheel no están en ninguna: se corren sueltas.
 - **Cambiar sus pistas:** están en una lista en `src/game/cups.ts`; hay que volver a generar el juego con `npm run build`. Al cambiarla, la copa a medias se pierde.
 
 **Fantasma (Time Attack):** al acabar una carrera se guarda entera si es la más rápida de esa pista, y en las siguientes corre a tu lado un
@@ -227,6 +231,8 @@ F-Zero GX y las cuatro primeras, que no salen de ninguna, unos nuestros en la mi
 | Serpent Temple (Templo de la Serpiente) | Una pirámide que se sube en zigzag por horquillas llanas, donde manda el freno, y se baja de una vez por la escalinata, con cinco turbos en fila. Abajo, una curva inmensa a fondo alrededor del lago |
 | Firefly Hollow (Hondonada de las Luciérnagas) | Lo hondo de la selva, cerrada por encima de la pista. Una galería de hojas con seis curvas enlazadas, a oscuras, en la que las luciérnagas dibujan la trazada y llevan a los turbos; un claro, un tronco hueco que se corre entero por dentro y, de su boca, un salto sobre un cenote con cascadas. Al otro lado, una segunda galería de raíces, con la calzada en cuna y los turbos en lo alto de la pared |
 | Monsoon Flume (Torrente del Monzón) | Una presa gigante en plena tormenta, corrida de todas las maneras: por la coronación, con el embalse a un lado y el abismo al otro; aliviadero abajo, por un canal que cae 285 metros; de canto por su cara, con el agua de los mascarones pasando por encima; y de vuelta arriba por una tubería que se corre por dentro, entre dos colosos |
+| Leviathan Bones (Huesos del Leviatán) | El esqueleto de un animal de más de dos kilómetros, encallado en un mar somero, durante un eclipse. Se sube por el rabo y se corre por encima del espinazo, sobre un lomo sin muros y con curvas que echan hacia fuera; se atraviesa el cráneo y se salta por la boca abierta. De vuelta, abajo, la misma línea por dentro de las costillas, con la calzada en cuna y los turbos a un lado y a otro de la pared, y una horquilla entre vértebras sueltas. Al salir por la boca, el morro recto llega bien; todo abajo y despacio, se cae al agua |
+| Starwheel (Rueda de Estrellas) | Una estación espacial en forma de rueda. Se corre por la cara de dentro del aro, que gira sin parar hacia arriba: una ciudad, un parque muy ancho con energía en las dos orillas, los talleres y un observatorio sin muros en el que ya se va boca abajo. Entre sector y sector, un mamparo que estrecha la calzada. De ahí, por un radio hueco hasta el cubo; por fuera del eje, un cilindro entero con los turbos en espiral; un picado de 600 metros hacia el planeta y un salto a través del hangar |
 
 En las seis de la selva hay hojas que se levantan al paso de las naves, luciérnagas, pájaros y agua que salpica y suena al cruzar la catarata. Es solo ambiente: a la conducción no le cambia nada.
 

@@ -18,6 +18,8 @@ Nothing to install. On a computer, play with a keyboard or a controller. On a ph
 | **Worldroot.** Up around a colossal tree, down inside its root | **Monsoon Flume.** Over a giant dam, down its spillway and along its face |
 | ![Ships in a tunnel of leaves, following a trail of fireflies](docs/img/hollow.jpg) | ![A ship on a boost starts the drop towards a lake, with the track turning far below](docs/img/falls.jpg) |
 | **Firefly Hollow.** The jungle closes over the track. Follow the fireflies | **Thunder Falls.** Down the face of a waterfall, back up on a geyser |
+| ![Ships race along the spine of a giant skeleton towards its skull, under a solar eclipse](docs/img/bones.jpg) | ![Ships race through a city that curves up overhead, inside a giant space station](docs/img/starwheel.jpg) |
+| **Leviathan Bones.** Along the spine, out through the jaws and back between the ribs | **Starwheel.** Around the inside of a space station, until the city hangs overhead |
 
 ## What you can do
 
@@ -58,6 +60,8 @@ You can also build your own in the Ship Builder: eleven fronts, eleven rears, an
 | Nose down, nose up | <kbd>W</kbd>, <kbd>S</kbd> | Stick up, down |
 | Camera | <kbd>V</kbd> | Right stick press |
 | Pause | <kbd>P</kbd> | <kbd>Start</kbd> |
+
+If it stutters on your computer, open *Options*, or the pause menu, and set *Graphics* to Medium or Low. Pressing <kbd>T</kbd> during a race shows a frame meter, and <kbd>L</kbd> copies its log.
 
 ### On a phone
 

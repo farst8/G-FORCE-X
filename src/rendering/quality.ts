@@ -8,10 +8,17 @@ export interface Quality {
   readonly samples: number;
   /** El asfalto mojado puede reflejar lo que se ve en pantalla. */
   readonly mirror: boolean;
+  /** Alto máximo de la imagen: en un monitor de 4K, un píxel de imagen por cada uno de pantalla ya son demasiados. */
+  readonly lines?: number;
 }
 
-/** Un ordenador: aquí manda lo que elija el jugador, y solo se baja la resolución si no llega ni a unos 35 FPS. */
+/**
+ * Un ordenador: aquí manda lo que elija el jugador (Automatic, High, Medium, Low), y nada baja solo salvo la resolución, y solo si no
+ * llega ni a unos 35 FPS. Automatic y High dan lo mismo; en High la resolución no se toca nunca.
+ */
 const DESK: Quality = { ratio: 1.5, samples: 4, mirror: true };
+const DESK_CHOICES: readonly Quality[] = [DESK, DESK, { ratio: 1, samples: 4, mirror: false, lines: 1440 }, { ratio: 0.75, samples: 2, mirror: false, lines: 900 }];
+const DESK_HIGH = 1;
 const DESK_LEAST = 0.6;
 const DESK_SLOW_MS = 28;
 const DESK_WINDOW_MS = 1500;
@@ -72,20 +79,24 @@ export class QualityKeeper {
 
   /** @param choice la opción elegida (GRAPHICS); @returns si cambia algo */
   choose(choice: number): boolean {
-    if (!this.handheld || choice === this.choice) return false;
-    const before = this.now;
+    if (choice === this.choice) return false;
+    const before = this.now, squeezed = this.squeeze < 1;
     this.choice = choice;
+    this.squeeze = 1;
     this.clear();
-    return this.now !== before;
+    return this.now !== before || squeezed;
   }
 
   get now(): Quality {
-    if (!this.handheld) return DESK;
+    if (!this.handheld) return DESK_CHOICES[this.choice] ?? DESK;
     return LADDER[[this.step, FIXED.high, FIXED.medium, FIXED.low][this.choice] ?? this.step];
   }
 
-  /** Píxeles de imagen por cada uno de la página. @param screen los que tiene la pantalla */
-  ratio(screen: number): number { return Math.max(Math.min(screen, this.now.ratio) * this.squeeze, Math.min(screen, this.handheld ? 0 : DESK_LEAST)); }
+  /** Píxeles de imagen por cada uno de la página. @param screen los que tiene la pantalla; @param tall alto de la página */
+  ratio(screen: number, tall = 1): number {
+    const { ratio, lines = Infinity } = this.now, most = Math.min(screen, ratio, lines / tall);
+    return Math.max(most * this.squeeze, Math.min(most, this.handheld ? 0 : DESK_LEAST));
+  }
 
   private clear(): void { this.time = this.frames = this.late = this.work = 0; }
 
@@ -99,7 +110,7 @@ export class QualityKeeper {
     const { time, frames, late, work: busy } = this;
     this.clear();
     if (!this.handheld) {
-      if (time / frames <= DESK_SLOW_MS || DESK.ratio * this.squeeze <= DESK_LEAST) return false;
+      if (this.choice === DESK_HIGH || time / frames <= DESK_SLOW_MS || this.now.ratio * this.squeeze <= DESK_LEAST) return false;
       this.squeeze *= 0.85;
       return true;
     }

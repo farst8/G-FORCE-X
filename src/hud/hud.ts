@@ -9,7 +9,7 @@ import type { Racer } from '../race/racer';
 import type { Track } from '../track/track';
 import './hud.css';
 import type { Tone } from './lettering';
-import { lettering, starIcon } from './lettering';
+import { lettering, settle, starIcon } from './lettering';
 import { Minimap } from './minimap';
 import { shipIcons } from './shipIcon';
 import type { Sign, SignName, Signs } from './signs';
@@ -65,6 +65,11 @@ const THREAT_DISTANCE = 700;
 /** Duración de un rótulo en pantalla, en ms. */
 const BANNER_MS = 2100;
 const COUNT_MS = 950;
+/** Lo que tarda un rótulo en clavarse, lo que dura su fogonazo, y cómo cae y cómo se va. */
+const IMPACT_MS = 130;
+const FLASH_MS = 300;
+const FALL = 'cubic-bezier(.6, 0, 1, .7)';
+const LEAVE = 'cubic-bezier(.5, 0, 1, .6)';
 const WRONG_WAY = 'Wrong way!';
 /** Altura de los rótulos montados con piezas. El de la vuelta sale en plena carrera, y es el más pequeño. */
 export const LAP_TALL = 8.5;
@@ -221,6 +226,11 @@ export class Hud {
     else this.slam(this.banner, notice, BANNER_MS);
   }
 
+  /** Deja dibujado un rótulo que va a hacer falta más tarde, cuando ya se ha ido el que se está enseñando. */
+  expect({ text, tone, tall }: Notice): void {
+    window.setTimeout(() => { if (!tall || !this.signs.write(text, tall)) settle(lettering(text, tone)); }, BANNER_MS + 900);
+  }
+
   /** La salida. Los números de la cuenta atrás los lleva la pantalla voladora (rendering/startScreen.ts). */
   shoutGo(): void { this.slam(this.counter, GO, COUNT_MS); }
 
@@ -294,6 +304,8 @@ export class Hud {
 
   /**
    * Un rótulo entra de golpe: cae desde muy grande, destella al clavarse y tiembla.
+   * La caja solo se mueve; la transparencia la lleva cada pieza por su cuenta. Con las dos cosas en la caja, el navegador
+   * monta el rótulo aparte y lo mezcla con la imagen en cada fotograma, y en pantallas grandes eso daba tirones.
    * @param duration en ms; con 0 se queda hasta que se quite
    * @param figure número ya compuesto con las cifras del jugador, que sustituye al texto
    */
@@ -306,22 +318,23 @@ export class Hud {
       box.style.setProperty('--tall', String(sign.spec.tall));
     }
     art.setAttribute('aria-label', text);
-    // Una copia encima, que se apaga enseguida: es el fogonazo del golpe.
-    const flash = document.createElement('i');
-    box.append(art, flash);
+    box.append(art);
     if (detail) box.append(Object.assign(document.createElement('span'), { textContent: detail }));
     place.replaceChildren(box);
     const hold = duration || 1200, at = (ms: number): number => Math.min(1, ms / hold);
     const frames: Keyframe[] = [
-      { offset: 0, opacity: 0, transform: 'scale(2.7) rotate(-5deg)', easing: 'cubic-bezier(.6, 0, 1, .7)' },
-      { offset: at(130), opacity: 1, transform: 'scale(.95) rotate(.6deg)' },
-      { offset: at(175), opacity: 1, transform: 'scale(1.04) translate(6px, -4px)' },
-      { offset: at(220), opacity: 1, transform: 'scale(.99) translate(-4px, 3px)' },
-      { offset: at(280), opacity: 1, transform: 'scale(1)' },
+      { offset: 0, transform: 'scale(2.7) rotate(-5deg)', easing: FALL },
+      { offset: at(IMPACT_MS), transform: 'scale(.95) rotate(.6deg)' },
+      { offset: at(175), transform: 'scale(1.04) translate(6px, -4px)' },
+      { offset: at(220), transform: 'scale(.99) translate(-4px, 3px)' },
+      { offset: at(280), transform: 'scale(1)' },
     ];
+    const fade: Keyframe[] = [{ offset: 0, opacity: 0, easing: FALL }, { offset: at(IMPACT_MS), opacity: 1 }];
     if (duration) {
-      frames.push({ offset: 0.84, opacity: 1, transform: 'scale(1.035)', easing: 'cubic-bezier(.5, 0, 1, .6)' }, { offset: 1, opacity: 0, transform: 'scale(1.5) translateY(-6%)' });
+      frames.push({ offset: 0.84, transform: 'scale(1.035)', easing: LEAVE }, { offset: 1, transform: 'scale(1.5) translateY(-6%)' });
+      fade.push({ offset: 0.84, opacity: 1, easing: LEAVE }, { offset: 1, opacity: 0 });
     }
+    for (const piece of [...box.children]) piece.animate(fade, { duration: hold, fill: 'forwards' });
     const motion = box.animate(frames, { duration: hold, fill: 'forwards' });
     if (duration) {
       motion.addEventListener('finish', () => {
@@ -334,7 +347,13 @@ export class Hud {
         this.proclaim(next);
       });
     }
-    flash.animate([{ opacity: 0 }, { opacity: 0.9, offset: 0.3 }, { opacity: 0 }], { duration: 430, fill: 'forwards' });
+    // El fogonazo del golpe existe solo mientras se ve: ni antes, cuando el rótulo llena la pantalla, ni después.
+    window.setTimeout(() => {
+      if (!box.isConnected) return;
+      const flash = document.createElement('i');
+      box.append(flash);
+      flash.animate([{ opacity: 0.9 }, { opacity: 0 }], { duration: FLASH_MS }).addEventListener('finish', () => flash.remove());
+    }, IMPACT_MS);
   }
 
   /** Una estrella por nave destruida; sin ninguna, el hueco de la primera. */

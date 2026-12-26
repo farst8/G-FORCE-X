@@ -99,7 +99,29 @@ describe('nivel gráfico', () => {
     expect(quality.ratio(1)).toBe(1);
     expect(run(quality, 40, 1.6)).toBe(1);
     expect(quality.now).toEqual({ ratio: 1.5, samples: 4, mirror: true });
-    expect(quality.choose(3)).toBe(false);
+  });
+
+  it('en un ordenador se puede pedir menos: Medium y Low dibujan menos, y High no se toca aunque vaya lento', async () => {
+    const quality = await keeper(false), pixels = (screen: number): number => quality.ratio(screen) ** 2;
+    const full = pixels(1);
+    // De Automatic a High no cambia nada de lo que se ve.
+    expect(quality.choose(1)).toBe(false);
+    expect(run(quality, 60, 10)).toBe(0);
+    expect(pixels(1)).toBe(full);
+    expect(quality.choose(2)).toBe(true);
+    expect(quality.now.mirror).toBe(false);
+    expect(pixels(1)).toBe(full);
+    expect(pixels(2)).toBeLessThan(full * 1.5);
+    // En un monitor de 4K, además, con un tope de líneas; en Automatic y High, no.
+    expect(quality.ratio(1, 2160) * 2160).toBeCloseTo(1440);
+    expect(quality.choose(3)).toBe(true);
+    expect(quality.ratio(1, 2160) * 2160).toBeCloseTo(900);
+    expect(pixels(1)).toBeLessThan(full * 0.6);
+    // Y si se había tenido que bajar la resolución, al volver a elegir se empieza de cero.
+    quality.choose(0);
+    expect(run(quality, 40, 1.6)).toBe(1);
+    expect(quality.choose(1)).toBe(true);
+    expect(pixels(1)).toBe(full);
   });
 
   it('un teléfono que llega a 60 no pierde nada, y uno que no llega baja hasta llegar', async () => {

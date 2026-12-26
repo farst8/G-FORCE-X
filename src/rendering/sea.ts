@@ -46,18 +46,19 @@ export function waveTexture(): THREE.DataTexture {
 }
 
 /** Lo que comparten el mar y su reflejo: el dibujo de las olas y la hora. */
-export interface Swell { readonly waves: { value: THREE.Texture }; readonly time: { value: number } }
+export interface Swell { readonly waves: { value: THREE.Texture }; readonly time: { value: number }; /** Lo picado que está: 1, mar de siempre; hacia 0, un espejo. */ readonly chop: { value: number } }
 
 /** Pendiente del agua (x, z) y altura de la cresta en un punto: mar de fondo, oleaje y rizo, cada uno a su paso. */
 export const SWELL = `
 uniform sampler2D waves;
 uniform float time;
+uniform float chop;
 vec3 swellAt( vec2 p ) {
   vec3 a = texture2D( waves, p / 6100.0 + time * vec2( 0.0052, 0.0041 ) ).rgb;
   vec3 b = texture2D( waves, vec2( p.y, -p.x ) / 2300.0 + time * vec2( -0.0083, 0.0122 ) ).rgb;
   vec3 c = texture2D( waves, p / 610.0 + time * vec2( 0.031, 0.022 ) ).rgb;
   a = a * 2.0 - 1.0; b = b * 2.0 - 1.0; c = c * 2.0 - 1.0;
-  return vec3( a.xy * 0.42 + vec2( -b.y, b.x ) * 0.36 + c.xy * 0.34, a.z * 0.5 + b.z * 0.36 + c.z * 0.14 );
+  return chop * vec3( a.xy * 0.42 + vec2( -b.y, b.x ) * 0.36 + c.xy * 0.34, a.z * 0.5 + b.z * 0.36 + c.z * 0.14 );
 }
 /** Reflejo del agua: casi nada de frente y casi todo a ras. El oleaje evita que el horizonte sea un espejo. */
 float waterShine( float facing ) { return 0.1 + 0.95 * pow( 1.0 - clamp( facing + 0.05, 0.0, 1.0 ), 2.6 ); }`;
@@ -69,10 +70,11 @@ export const CHOP = 0.2;
 export class Sea {
   readonly group = new THREE.Group();
   readonly mesh: THREE.Mesh;
-  readonly swell: Swell = { waves: { value: waveTexture() }, time: { value: 0 } };
+  readonly swell: Swell;
 
   constructor(theme: Theme, level: number, center: THREE.Vector2, size: number) {
     const color = (hex: number): { value: THREE.Color } => ({ value: new THREE.Color(hex) });
+    this.swell = { waves: { value: waveTexture() }, time: { value: 0 }, chop: { value: theme.chop ?? 1 } };
     const material = new THREE.ShaderMaterial({
       fog: true,
       uniforms: {

@@ -1,3 +1,4 @@
+import type { BoneTone } from './bones/boneRoad';
 import type { WoodTone } from './jungle/woodRoad';
 
 /** Colores comunes: borde izquierdo amarillo y derecho cian en todas las pistas. */
@@ -42,7 +43,7 @@ export interface DuskSky {
 
 export interface Theme {
   /** Lo que rodea la pista. */
-  readonly place: 'desert' | 'city' | 'district' | 'ocean' | 'clouds' | 'canyon' | 'abyss' | 'glacier' | 'arena' | 'port' | 'jungle' | 'classic';
+  readonly place: 'desert' | 'city' | 'district' | 'ocean' | 'clouds' | 'canyon' | 'abyss' | 'glacier' | 'arena' | 'port' | 'jungle' | 'shallows' | 'orbit' | 'classic';
   readonly skyTop: number;
   readonly skyHorizon: number;
   /** Suelo y sus líneas; en el océano, el agua y sus crestas. */
@@ -53,6 +54,8 @@ export interface Theme {
   readonly mosaic: readonly [number, number];
   /** Los tubos y cilindros son troncos: se corre por la madera. */
   readonly timber?: WoodTone;
+  /** Los lomos son un espinazo: se corre por el hueso. */
+  readonly bone?: BoneTone;
   readonly slab: number;
   readonly pillar: number;
   readonly buildings: readonly number[];
@@ -76,6 +79,10 @@ export interface Theme {
   readonly air?: readonly [number, number];
   /** Atardecer: dónde queda el sol y el color de la bruma a su alrededor. `haze` es la del lado contrario. */
   readonly dusk?: { readonly sun: readonly [number, number, number]; readonly glow: number; readonly sky?: DuskSky };
+  /** En vez de ponerse, el sol está tapado por la luna. */
+  readonly eclipse?: boolean;
+  /** Lo picado que está el mar, si no es lo normal: 1. */
+  readonly chop?: number;
   /** Fondo de un cañón por el que no corre agua. */
   readonly floor?: 'lava' | 'sand';
   /** Noche despejada: estrellas en vez de nubes alumbradas desde abajo. */
@@ -291,6 +298,40 @@ export const STORM_NIGHT: Theme = {
   buildings: [0x3c4648, 0x303a3c, 0x46443e, 0x282f32, 0x3a4240, 0x4a4438],
   sun: 0xd6e2dc, smog: { warm: 0x6e6a4a, cold: 0x35686c }, ambientTop: 0xa2bec0, ambientGround: 0x46625c, haze: 0x233a3c,
   roofLights: [0xffa23c, 0xff4a32, 0xbfe8e4], storm: true,
+};
+
+/**
+ * Eclipse total sobre un mar sin olas: noche fría arriba y, alrededor de todo el horizonte, un hilo de amanecer que da por debajo a los
+ * huesos del leviatán.
+ */
+export const BONE_ECLIPSE: Theme = {
+  place: 'shallows', eclipse: true, chop: 0.3, air: [7000, 24000], smogHeight: 900,
+  dusk: {
+    sun: [0.707, 0.17, 0.707], glow: 0x9c6450,
+    sky: {
+      sunward: [0xd88a54, 0x7e4650, 0x3a2c50, 0x191c3e, 0x0a1026], away: [0xc07c4e, 0x68404c, 0x2e2844, 0x151a36, 0x090e20], zenith: 0x03050e,
+      clouds: { lit: [0x6a4450, 0x9c6458], shade: [0x12122a, 0x1a162c] }, sun: [0x6a7cc8, 0x5a6eb4, 0xffffff], buttes: 0x1a1628,
+    },
+  },
+  skyTop: 0x050814, skyHorizon: 0xc07a58, ground: 0x04070f, groundLine: 0x4a4e74,
+  road: 0x2b2d38, mosaic: [0x4a5e8c, 0x86624a], bone: { dark: 0x7c6c56, light: 0xe0cfac, seam: 0x2a2220 }, slab: 0x34333e, pillar: 0x3c3a40,
+  buildings: [], roofLights: [],
+  litWindows: 0, spill: 0.44, sun: 0xdfe6ff, smog: { warm: 0x64403c, cold: 0x3a3252 },
+  keyLight: 1.7, ambient: 1.7, ambientTop: 0x8c98d4, ambientGround: 0xc88a68, haze: 0x5a3e4c, tunnel: [0x3a5cff, 0x6fe0ff, 0xdfe6ff, 0x7a4cff],
+};
+
+/**
+ * Una estación en órbita: el negro del espacio, el planeta de noche llenándolo todo por debajo y el sol a punto de asomar por su borde. La
+ * luz de casa la ponen las calles del aro.
+ */
+export const ORBIT_NIGHT: Theme = {
+  place: 'orbit', air: [12000, 60000], smogHeight: 1,
+  dusk: { sun: [0.3, 0.012, -0.954], glow: 0x0a1626 },
+  skyTop: 0x010207, skyHorizon: 0x010207, ground: 0x02040a, groundLine: 0x2a4a72,
+  road: 0x2b2f3a, mosaic: [0x2c6488, 0x8a5230], slab: 0x3a3e4a, pillar: 0x2a2d38,
+  buildings: [], roofLights: [],
+  litWindows: 0, spill: 0.46, sun: 0xffe0c0, smog: { warm: 0x04070e, cold: 0x04070e },
+  keyLight: 1.9, ambient: 1.55, ambientTop: 0x8a98c0, ambientGround: 0x5a78a8, haze: 0x04070e, tunnel: [0x1c6cff, 0x5fe0ff, 0xff9a3c, 0xe6ecff],
 };
 
 /** Colores de un casco. */
