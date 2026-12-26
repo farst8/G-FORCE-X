@@ -11,10 +11,13 @@ import { growPlant, sizeBetween } from './flora';
 import type { Headroom } from './headroom';
 import type { JungleLand, Species } from './land';
 import { leafTexture } from './leafTexture';
+import type { Strip } from './sowing';
+import { Seeds, Sowing } from './sowing';
 import type { Passage, Terrain } from './terrain';
 
-/** Parcelas en que se reparte la selva. */
+/** Parcelas en que se reparte la selva, y las de lejos, que van de cuatro en cuatro. */
 const PLOT = 2600;
+const MASS = PLOT * 2;
 /**
  * Entre estas distancias, cada planta pasa de tener todo el detalle a ser solo su bulto. No salta de una cosa a la otra: las dos se
  * dibujan a la vez, punto sí y punto no, y una va ganando a la otra.
@@ -27,13 +30,28 @@ const HIDDEN = 17500;
 /** Lo más inclinado en lo que agarra cada cosa, y lo que hay que alejarse del agua. */
 const STEEP: Record<Species, number> = { giant: 1.1, broad: 1.7, dome: 3.4, bush: 2.4, palm: 1.4, fern: 1.9, mushroom: 1.6, boulder: 1.6 };
 const SHORE = 24;
+/** Lo que se adelanta un trozo a entrar en la vista, y lo que tarda en irse: así la lista no se rehace en cada fotograma. */
+const EARLY = 60;
+const LATE = 420;
+/** Partes en que se reparte la pantalla, como mucho. */
+const VIEWS = 2;
+/** Lo que el viento saca una rama de su sitio. */
+const SWAY = 20;
 /** Encogido por debajo de esto, mejor no plantarlo. */
 const LEAST = 0.55;
 /** Hasta dónde llega la luz de los bordes de la pista. */
 const SPILL_REACH = 760;
 
 interface Rooted { readonly species: Species; readonly x: number; readonly y: number; readonly z: number; readonly turn: number; readonly size: number; readonly tint: THREE.Color; readonly spill: THREE.Color }
-interface Plot { readonly center: THREE.Vector3; readonly radius: number; readonly near: THREE.Mesh[]; readonly far: THREE.Mesh | null }
+/** Las plantas de una especie que hay en una parcela, y lo que las envuelve con lo que las mece el viento. */
+interface Patch extends Strip { readonly id: number; readonly hull: THREE.Sphere }
+/** Una parcela, con un trozo de la lista de cada especie. */
+interface Plot { readonly center: THREE.Vector3; readonly radius: number; readonly patches: readonly (Patch | null)[]; away: number }
+/** Lo mismo de lejos, en una malla. */
+interface Mass { readonly center: THREE.Vector3; readonly radius: number; readonly mesh: THREE.Mesh }
+/** Lo que ve una cámara: de cada trozo, nada, sus plantas enteras porque están cerca, o deshaciéndose. */
+enum Stage { unseen, whole, leaving }
+interface Eye { readonly stages: Uint8Array; readonly sowings: ReadonlyArray<readonly [Sowing, Sowing]> }
 
 /** Lo que comparten los materiales que mueve el viento. */
 export const windOf = (): { value: number } => ({ value: 0 });
@@ -104,14 +122,6 @@ function farMaterial(arriving: number | null): THREE.MeshLambertMaterial {
   return material;
 }
 
-/** Otra malla con los mismos vértices, para colgarle lo propio de cada parcela sin copiarlos. */
-function share(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
-  const twin = new THREE.BufferGeometry();
-  for (const [name, attribute] of Object.entries(geometry.attributes)) twin.setAttribute(name, attribute);
-  twin.setIndex(geometry.index);
-  return twin;
-}
-
 /** Elige dónde crece cada cosa. */
 function plant(terrain: Terrain, headroom: Headroom, land: JungleLand, plants: ReadonlyMap<Species, Plant>, level: number): Rooted[] {
   const random = seededRandom(land.seed + 900), out: Rooted[] = [], groves = valueNoise(land.seed + 7), { passages } = terrain;
@@ -153,6 +163,16 @@ function plant(terrain: Terrain, headroom: Headroom, land: JungleLand, plants: R
   return out;
 }
 
+/** Reparte las plantas en cuadros de un lado dado. */
+function lotsOf(planted: readonly Rooted[], side: number): Rooted[][] {
+  const lots = new Map<string, Rooted[]>();
+  for (const one of planted) {
+    const key = `${Math.floor(one.x / side)},${Math.floor(one.z / side)}`, lot = lots.get(key);
+    if (lot) lot.push(one); else lots.set(key, [one]);
+  }
+  return [...lots.values()];
+}
+
 function closest(passages: readonly Passage[], x: number, z: number): Passage {
   let best = passages[0], least = Infinity;
   for (const p of passages) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < least) { least = d; best = p; } }
@@ -168,54 +188,107 @@ export function createPlants(terrain: Terrain, headroom: Headroom, land: JungleL
   const leaves = leafMaterial(time, pattern, null), leaving = leafMaterial(time, pattern, reach), distant = farMaterial(null), arriving = farMaterial(reach), from = BLEND.from * reach, to = BLEND.to * reach;
   const plants = new Map<Species, Plant>();
   for (const { species } of land.flora) if (!plants.has(species)) plants.set(species, growPlant(species, land.foliage));
-  const lots = new Map<string, Rooted[]>();
-  for (const one of plant(terrain, headroom, land, plants, level)) {
-    const key = `${Math.floor(one.x / PLOT)},${Math.floor(one.z / PLOT)}`, lot = lots.get(key);
-    if (lot) lot.push(one); else lots.set(key, [one]);
-  }
-  const plots: Plot[] = [], matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), scale = new THREE.Vector3();
-  for (const lot of lots.values()) {
-    const center = lot.reduce((sum, { x, y, z }) => sum.add(at.set(x, y, z)), new THREE.Vector3()).divideScalar(lot.length), near: THREE.Mesh[] = [], positions: number[] = [], colors: number[] = [];
-    const close = lot.some(({ x, z }) => terrain.roomAt(x, z) < to);
-    for (const [species, plant] of plants) {
-      const some = lot.filter((one) => one.species === species);
-      if (some.length === 0) continue;
-      const mesh = close ? new THREE.InstancedMesh(share(plant.near), leaves, some.length) : null, spill = new Float32Array(some.length * 3);
-      some.forEach(({ x, y, z, turn: a, size, tint, spill: glow }, i) => {
+  const planted = plant(terrain, headroom, land, plants, level), species = [...plants.keys()], seeds = species.map((kind) => new Seeds(planted.filter((one) => one.species === kind).length));
+  const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), scale = new THREE.Vector3();
+  /** Dónde está el centro de unas plantas, y hasta dónde llegan sus copas. */
+  const extent = (lot: readonly Rooted[]): { center: THREE.Vector3; radius: number } => {
+    const center = lot.reduce((sum, { x, y, z }) => sum.add(at.set(x, y, z)), new THREE.Vector3()).divideScalar(lot.length);
+    return { center, radius: lot.reduce((most, { species: kind, x, y, z, size }) => Math.max(most, at.set(x, y, z).distanceTo(center) + plants.get(kind)!.crown * size), 0) };
+  };
+
+  let patchCount = 0;
+  const plots = lotsOf(planted, PLOT).map((lot): Plot => ({
+    ...extent(lot), away: 0,
+    patches: species.map((kind, k) => {
+      const some = lot.filter((one) => one.species === kind), body = plants.get(kind)!.near.boundingSphere!, from = seeds[k].length, hull = new THREE.Sphere().makeEmpty();
+      for (const { x, y, z, turn: a, size, tint, spill } of some) {
         matrix.compose(at.set(x, y, z), turn.setFromAxisAngle(up, a), scale.set(size, size, size));
-        mesh?.setMatrixAt(i, matrix);
-        mesh?.setColorAt(i, tint);
-        glow.toArray(spill, i * 3);
-        // Lo que no levanta del suelo no se distingue de lejos.
-        if (species === 'fern' || species === 'mushroom') return;
-        const { positions: p, colors: c, uvs } = plant.far, cos = Math.cos(a) * size, sin = Math.sin(a) * size;
-        for (let k = 0; k < p.length; k += 3) positions.push(x + p[k] * cos + p[k + 2] * sin, y + p[k + 1] * size, z - p[k] * sin + p[k + 2] * cos);
-        for (let k = 0, n = 0; k < c.length; k += 4, n += 2) {
-          const leafy = uvs && uvs[n + 1] > 0.5 ? LEAF_MEAN : 1;
-          colors.push(c[k] * tint.r * leafy * (1 + glow.r), c[k + 1] * tint.g * leafy * (1 + glow.g), c[k + 2] * tint.b * leafy * (1 + glow.b), c[k + 3]);
-        }
-      });
-      if (!mesh) continue;
-      mesh.geometry.setAttribute('spill', new THREE.InstancedBufferAttribute(spill, 3));
-      mesh.computeBoundingSphere();
-      near.push(mesh);
-      group.add(mesh);
+        seeds[k].add(matrix, tint, spill);
+        hull.union(new THREE.Sphere(at.copy(body.center).applyMatrix4(matrix), body.radius * size + SWAY));
+      }
+      return some.length > 0 ? { id: patchCount++, from, count: some.length, hull } : null;
+    }),
+  }));
+  /** A dos, cada mitad de la pantalla lleva sus listas: con una sola habría que rehacerlas dos veces por fotograma. */
+  const eyes: Eye[] = [];
+  const open = (): Eye => {
+    const sow = (k: number, material: THREE.Material): Sowing => {
+      const sowing = new Sowing(plants.get(species[k])!.near, material, seeds[k]);
+      // El sitio en la cola de dibujo se reparte al montar la pista, y las listas del segundo llegan después.
+      sowing.mesh.renderOrder = eyes[0]?.sowings[k][0].mesh.renderOrder ?? 0;
+      group.add(sowing.mesh);
+      return sowing;
+    };
+    const eye = { stages: new Uint8Array(patchCount), sowings: species.map((_, k) => [sow(k, leaves), sow(k, leaving)] as const) };
+    eyes.push(eye);
+    return eye;
+  };
+  open();
+
+  const masses = lotsOf(planted, MASS).flatMap((lot): Mass[] => {
+    const positions: number[] = [], colors: number[] = [];
+    for (const { species: kind, x, y, z, turn: a, size, tint, spill } of lot) {
+      // Lo que no levanta del suelo no se distingue de lejos.
+      if (kind === 'fern' || kind === 'mushroom') continue;
+      const { positions: p, colors: c, uvs } = plants.get(kind)!.far, cos = Math.cos(a) * size, sin = Math.sin(a) * size;
+      for (let k = 0; k < p.length; k += 3) positions.push(x + p[k] * cos + p[k + 2] * sin, y + p[k + 1] * size, z - p[k] * sin + p[k + 2] * cos);
+      for (let k = 0, n = 0; k < c.length; k += 4, n += 2) {
+        const leafy = uvs && uvs[n + 1] > 0.5 ? LEAF_MEAN : 1;
+        colors.push(c[k] * tint.r * leafy * (1 + spill.r), c[k + 1] * tint.g * leafy * (1 + spill.g), c[k + 2] * tint.b * leafy * (1 + spill.b), c[k + 3]);
+      }
     }
-    const far = positions.length > 0 ? new THREE.Mesh(packGeometry({ positions, colors }), distant) : null;
-    if (far) { far.matrixAutoUpdate = false; group.add(far); }
-    const radius = lot.reduce((most, { species, x, y, z, size }) => Math.max(most, at.set(x, y, z).distanceTo(center) + plants.get(species)!.crown * size), 0);
-    plots.push({ center, radius, near, far });
-  }
+    if (positions.length === 0) return [];
+    const mesh = new THREE.Mesh(packGeometry({ positions, colors }), distant);
+    mesh.matrixAutoUpdate = false;
+    group.add(mesh);
+    return [{ ...extent(lot), mesh }];
+  });
+
+  const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), reached = new THREE.Sphere();
+  let moment = -1, turnOf = 0;
   return {
     group,
     animate(seconds, camera) {
       time.value = seconds % 3600;
-      for (const { center, radius, near, far } of plots) {
-        const d = center.distanceTo(camera.position), whole = d + radius < from && near.length > 0, gone = d - radius > to || near.length === 0;
-        // Solo se tamizan las parcelas que están cambiando: las demás se dibujan enteras, que cuesta menos.
-        for (const mesh of near) { mesh.visible = !gone; mesh.material = whole ? leaves : leaving; }
-        if (far) { far.visible = !whole && d < HIDDEN; far.material = gone ? distant : arriving; }
+      camera.updateMatrixWorld();
+      frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      for (const { center, radius, mesh } of masses) {
+        const d = center.distanceTo(camera.position);
+        mesh.visible = d + radius >= from && d - radius < HIDDEN;
+        mesh.material = d - radius > to ? distant : arriving;
       }
+      // Dos veces en el mismo instante: es la otra mitad de la pantalla.
+      turnOf = seconds === moment ? (turnOf + 1) % VIEWS : 0;
+      moment = seconds;
+      const { stages, sowings } = eyes[turnOf] ?? open();
+      eyes.forEach((eye, i) => { for (const pair of eye.sowings) for (const sowing of pair) sowing.shown = i === turnOf; });
+      let changed = false;
+      for (const plot of plots) {
+        // Solo se tamizan las parcelas que están cambiando: las demás se dibujan enteras, que cuesta menos.
+        const d = plot.away = plot.center.distanceTo(camera.position), gone = d - plot.radius > to, near = d + plot.radius < from ? Stage.whole : Stage.leaving;
+        for (const patch of plot.patches) {
+          if (!patch) continue;
+          const before = stages[patch.id];
+          reached.center.copy(patch.hull.center);
+          reached.radius = patch.hull.radius + (before === Stage.unseen ? EARLY : LATE);
+          const now = !gone && frustum.intersectsSphere(reached) ? near : Stage.unseen;
+          if (now !== before) changed = true;
+          stages[patch.id] = now;
+        }
+      }
+      if (!changed) return;
+      // De la más cercana a la más lejana: lo que tapa se dibuja antes que lo tapado.
+      plots.sort((a, b) => a.away - b.away);
+      sowings.forEach(([whole, fading], k) => {
+        whole.clear();
+        fading.clear();
+        for (const { patches } of plots) {
+          const patch = patches[k];
+          if (patch && stages[patch.id] !== Stage.unseen) (stages[patch.id] === Stage.whole ? whole : fading).add(patch);
+        }
+        whole.finish();
+        fading.finish();
+      });
     },
   };
 }

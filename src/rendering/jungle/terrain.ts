@@ -51,7 +51,7 @@ const CELL = 270;
 const MARGIN = 5200;
 const STRETCH = 1.55;
 const BEYOND = 8;
-const CHUNK = 14;
+const CHUNK = 26;
 /** Peso de la pista en la altura del suelo: cuanto mayor, más suave. */
 const SPREAD = 1100;
 /** El suelo nunca se acerca más que esto a la parte de abajo de la calzada. */

@@ -11,7 +11,8 @@ const LOW = -DIVE.drop, HIGH = 2500, OVER = 1150;
 /** Lo recorrido en planta, loopings aparte, al llegar a cada sitio. */
 type Marks = Record<'dive' | 'loop' | 'loopEnd' | 'tube' | 'lip' | 'back' | 'coil' | 'coilEnd' | 'south' | 'crossing' | 'west' | 'last' | 'home', number>;
 
-const LOOP = 1500, SHIFT = 900;
+/** El looping sale por el lado, lo bastante apartado para que la bajada no se meta en la subida ni con los muros. */
+const LOOP = 1500, SHIFT = 1200;
 const TUBE_TURN = 4600;
 const COIL = { radius: 4000, angle: 46 * DEG } as const;
 /** Radios de la vuelta a casa: el giro hacia el sur, el que lleva al oeste y la curva peraltada. */

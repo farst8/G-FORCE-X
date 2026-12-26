@@ -188,13 +188,19 @@ export const COURSES: readonly HandmadeSpec[] = [
   {
     id: 'vortice', name: 'Vortex Spire',
     about: 'Loop, ice pipe, and a leap from inside one tube onto the back of another', neon: 0xb06bff,
-    circuit: VORTEX_CIRCUIT, theme: VORTEX_NIGHT, seed: 'vortice', monument: 'spire', music: 'sector', pace: 1, lapKey: 'mejor-vuelta.vortice', raceKey: 'mejor-carrera.vortice',
+    circuit: VORTEX_CIRCUIT, theme: VORTEX_NIGHT, seed: 'vortice', monument: 'spire', music: 'sector', pace: 1, lapKey: 'mejor-vuelta.vortice2', raceKey: 'mejor-carrera.vortice2',
   },
   {
     id: 'caida', name: 'Skyfall Abyss',
-    about: 'A sheer drop, wall to wall, and a floating ring to thread or to clear', neon: 0x4fd8ff,
-    circuit: SKYFALL_CIRCUIT, theme: SKYFALL_NIGHT, seed: 'caida', monument: 'anchor', music: 'silence', pace: 1, lapKey: 'mejor-vuelta.caida', raceKey: 'mejor-carrera.caida',
+    about: 'A sheer drop, a curve along the wall, and a floating ring to thread or to clear', neon: 0x4fd8ff,
+    circuit: SKYFALL_CIRCUIT, theme: SKYFALL_NIGHT, seed: 'caida', monument: 'anchor', music: 'silence', pace: 1, lapKey: 'mejor-vuelta.caida2', raceKey: 'mejor-carrera.caida2',
   },
+];
+/**
+ * Retiradas del juego: no salen en ninguna lista ni se llega a ellas, y no pesan en lo que se publica. Se guardan enteras y con sus
+ * pruebas por si se retoman. Hyperion Twin se quitó porque no se veía por dónde había que ir.
+ */
+export const SHELVED: readonly HandmadeSpec[] = [
   {
     id: 'gemela', name: 'Hyperion Twin',
     about: 'Two ways along one giant tube: energy inside, speed outside', neon: 0xffc04f,

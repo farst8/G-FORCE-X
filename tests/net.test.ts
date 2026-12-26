@@ -161,3 +161,28 @@ describe('una carrera en varios equipos', () => {
     expect(net.ships[1].speed * 21.6).toBeGreaterThan(400);
   }, 30_000);
 });
+
+/** Todo lo que se alcanza desde un objeto, con los nombres de sus datos. */
+function fieldsOf(root: object, fixed: readonly object[]): Map<object, string> {
+  const seen = new Set<unknown>(fixed), found = new Map<object, string>();
+  const walk = (thing: unknown): void => {
+    if (thing === null || typeof thing !== 'object' || seen.has(thing) || Object.isFrozen(thing) || ArrayBuffer.isView(thing)) return;
+    seen.add(thing);
+    if (!Array.isArray(thing) && !(thing instanceof Set)) found.set(thing, Object.keys(thing).sort().join());
+    for (const value of thing instanceof Set ? thing : Object.values(thing)) walk(value);
+  };
+  walk(root);
+  return found;
+}
+
+describe('la fotografía de la carrera', () => {
+  it('ningún objeto gana datos después de construirse: la fotografía no los vería', () => {
+    for (const id of ['mano', 'vortice']) {
+      const track = trackOf(findCourse(id)), stats = computeStats(SHIPS[0], 0.5);
+      const race = new Race(track, [stats, stats], DIFFICULTIES[2], { random: seededRandom(5) }), fixed = [track, race.rules], born = fieldsOf(race, fixed);
+      const pilots = [0, 1].map(() => new Autopilot(track));
+      while (race.clock < 2400) race.step(pilots.map((pilot, i) => pilot.drive(race.ships[i])));
+      for (const [thing, names] of fieldsOf(race, fixed)) if (born.has(thing)) expect(names, thing.constructor.name).toBe(born.get(thing));
+    }
+  });
+});

@@ -271,7 +271,8 @@ export class Effects {
     vehicles.forEach((v, i) => {
       const { pos, group } = views[i];
       if (!group.visible) return;
-      this.ships[i].draw(this.batch, views[i], v, Math.hypot(pos.x - eye.x, pos.y - eye.y, pos.z - eye.z), t);
+      const dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z;
+      this.ships[i].draw(this.batch, views[i], v, Math.sqrt(dx * dx + dy * dy + dz * dz), t);
     });
     this.particles.draw(this.batch, t);
     this.batch.end();

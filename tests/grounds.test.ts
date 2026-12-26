@@ -53,7 +53,7 @@ describe('hielo y barro', () => {
   });
 
   it('solo los tienen las pistas en las que se han pedido', () => {
-    for (const { id, circuit } of COURSES) expect((circuit.grounds ?? []).length > 0, id).toBe(['mano', 'vortice', 'gemela'].includes(id));
+    for (const { id, circuit } of COURSES) expect((circuit.grounds ?? []).length > 0, id).toBe(['mano', 'vortice'].includes(id));
   });
 
   it('los rivales los rodean cuando pueden', () => {

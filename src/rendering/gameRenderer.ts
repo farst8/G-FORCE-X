@@ -152,7 +152,8 @@ export class GameRenderer {
 
   /** Guarda la ciudad en un mapa de entorno, que reflejan el asfalto mojado, el mar y los cascos. */
   private addReflections(): void {
-    this.scenery.animate(0, this.camera);
+    // Se fotografía en todas las direcciones: hace falta lo que hay alrededor, no solo lo que se vería desde una cámara.
+    this.scenery.animate(0, new THREE.OrthographicCamera(-1e6, 1e6, 1e6, -1e6, -1e6, 1e6));
     this.scene.add(this.scenery.group);
     this.scenery.sky.position.copy(this.scenery.lookout);
     const city = captureCity(this.renderer, this.scene, this.scenery.sky.position);
@@ -170,12 +171,12 @@ export class GameRenderer {
 
   /**
    * Orden de lo opaco, de lo que suele estar delante a lo que suele quedar tapado: así la gráfica descarta los
-   * píxeles ocultos en vez de pintarlos varias veces. La imagen no cambia.
+   * píxeles ocultos en vez de pintarlos varias veces. La imagen no cambia. Lo que tapa a los de su misma capa lo dice con `userData.ahead`.
    */
   private sortLayers(): void {
     const layer = (root: THREE.Object3D, order: number): void => root.traverse((o) => {
       const { material } = o as THREE.Mesh;
-      if (material && !Array.isArray(material) && !material.transparent) o.renderOrder = order;
+      if (material && !Array.isArray(material) && !material.transparent) o.renderOrder = order - (o.userData.ahead ? 1 : 0);
     });
     layer(this.scenery.group, 3);
     layer(this.track.group, 1);

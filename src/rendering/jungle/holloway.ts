@@ -219,6 +219,8 @@ export function createHolloway(track: Track, heightAt: (x: number, z: number) =>
   color = ${tint} * 0.06 * max( 0.0, 1.0 - away ) * ( 0.35 + 1.1 * smoothstep( 0.3, 0.7, leafy ) );`));
   ray.renderOrder = 4;
   pool.renderOrder = 1;
+  // La bóveda tapa casi toda la selva de fuera: dibujada antes, la tarjeta gráfica no pinta lo que no se va a ver.
+  for (const part of group.children) part.userData.ahead = true;
   const swarm = fireflySwarm(spots, tints, phases, 0.42);
   group.add(ray, pool, swarm.group);
   return { group, animate: (seconds, camera) => { time.value = seconds % 3600; swarm.animate(seconds, camera); } };

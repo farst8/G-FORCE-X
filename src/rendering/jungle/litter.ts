@@ -36,6 +36,8 @@ const REPOSE = 500;
 /** Junto a la cámara encogen, para que ninguna tape la pista. */
 const CLOSE = 60;
 const CLEAR = 210;
+/** Más lejos que esto de los extremos de un tramo, la cámara no está junto a ninguna de sus hojas. */
+const ASIDE = 1500;
 /** Luz propia. */
 const GLEAM = 0.3;
 
@@ -61,6 +63,8 @@ interface Leaf {
   age: number;
   /** ¿Sigue teniendo pista debajo? */
   over: boolean;
+  /** Ya está dibujada donde toca y no se mueve: no hay que volver a colocarla. */
+  still: boolean;
 }
 
 /** Hoja doblada por el nervio, a lo largo de X y con el nervio en el suelo. */
@@ -84,7 +88,9 @@ function leafSkin(): THREE.MeshLambertMaterial {
 /** Un tramo de pista cubierto de hojas. */
 class Drift {
   readonly mesh: THREE.InstancedMesh;
+  /** Primero las que no se quedan quietas, y después las demás en el orden de la marcha: así las que cambian van juntas y se mandan de una vez. */
   private readonly leaves: Leaf[] = [];
+  private readonly restless: number;
   private readonly buckets: Leaf[][];
   private readonly middle = new THREE.Vector3();
   private readonly frame: TrackFrame = createFrame();
@@ -102,9 +108,10 @@ class Drift {
   private tick = 0;
 
   constructor(private readonly track: Track, private readonly from: number, private readonly length: number, colors: readonly number[], seed: number) {
-    const random = seededRandom(seed), count = Math.round(length / EVERY), f = this.frame, tone = new THREE.Color();
+    const random = seededRandom(seed), count = Math.round(length / EVERY), f = this.frame;
     this.buckets = Array.from({ length: Math.ceil(length / BUCKET) }, () => []);
     this.mesh = new THREE.InstancedMesh(leafGeometry(), leafSkin(), count);
+    const sown = new Map<Leaf, { readonly along: number; readonly tone: THREE.Color }>();
     for (let i = 0; i < count; i++) {
       const along = random() * length, homeS = track.wrap(from + along), side = random() < 0.5 ? -1 : 1;
       track.sample(homeS, f);
@@ -112,13 +119,16 @@ class Drift {
       const homeLateral = side * (f.halfWidth - WALL_WIDTH - 12) * random() ** 0.42;
       const leaf: Leaf = {
         homeS, homeLateral, restless: random() < RESTLESS, size: SMALL + (LARGE - SMALL) * random() ** 1.6, phase: random() * Math.PI * 2,
-        pos: new Vec3(), vel: new Vec3(), up: new Vec3(0, 1, 0), under: new Vec3(), s: homeS, state: 'resting', wait: random() * REPOSE, age: 0, over: true,
+        pos: new Vec3(), vel: new Vec3(), up: new Vec3(0, 1, 0), under: new Vec3(), s: homeS, state: 'resting', wait: random() * REPOSE, age: 0, over: true, still: false,
       };
       this.leaves.push(leaf);
       this.home(leaf);
       this.rest(leaf);
-      this.mesh.setColorAt(i, tone.set(colors[Math.floor(random() * colors.length)]).multiplyScalar(0.55 + 0.6 * random()));
+      sown.set(leaf, { along, tone: new THREE.Color(colors[Math.floor(random() * colors.length)]).multiplyScalar(0.55 + 0.6 * random()) });
     }
+    this.leaves.sort((a, b) => Number(b.restless) - Number(a.restless) || sown.get(a)!.along - sown.get(b)!.along);
+    this.restless = this.leaves.filter(({ restless }) => restless).length;
+    this.leaves.forEach((leaf, i) => this.mesh.setColorAt(i, sown.get(leaf)!.tone));
     track.sample(track.wrap(from + length / 2), f);
     this.middle.set(f.pos.x, f.pos.y, f.pos.z);
     // Las que vuelan se salen del sitio en que se posaron.
@@ -138,6 +148,7 @@ class Drift {
 
   private rest(leaf: Leaf): void {
     leaf.state = 'resting';
+    leaf.still = false;
     leaf.wait = REPOSE * (0.6 + 0.8 * Math.random());
     const bucket = this.bucketOf(leaf.s);
     if (bucket) bucket.push(leaf); else { leaf.state = 'gone'; leaf.wait = AWAY; }
@@ -200,6 +211,7 @@ class Drift {
       this.rest(leaf);
     } else if (high < -300 || leaf.age > 900) {
       leaf.state = 'gone';
+      leaf.still = false;
       leaf.wait = AWAY * (0.5 + Math.random());
     }
   }
@@ -241,11 +253,28 @@ class Drift {
   draw(eyes: readonly Spot[], t: number): void {
     this.mesh.visible = nearest(this.middle, eyes) < SEEN + this.length / 2;
     if (!this.lively || !this.mesh.visible) return;
-    this.leaves.forEach((leaf, i) => {
-      if (leaf.state === 'gone') { this.place(leaf, i, 0); return; }
-      this.place(leaf, i, clamp((nearest(leaf.pos, eyes) - CLOSE) / (CLEAR - CLOSE), 0, 1), 1 - t);
-    });
-    this.mesh.instanceMatrix.needsUpdate = true;
+    this.refresh(0, this.restless, eyes, t);
+    this.refresh(this.restless, this.leaves.length, eyes, t);
+  }
+
+  /** Coloca las que han cambiado de un grupo de hojas, y manda solo ese trozo a la tarjeta gráfica. */
+  private refresh(from: number, to: number, eyes: readonly Spot[], t: number): void {
+    const { instanceMatrix } = this.mesh, beside = nearest(this.middle, eyes) < this.length / 2 + ASIDE;
+    let first = -1, last = -1;
+    for (let i = from; i < to; i++) {
+      const leaf = this.leaves[i], { state } = leaf;
+      // Quieta y a tamaño entero solo hay que tocarla si se acerca la cámara.
+      if (leaf.still && !beside) continue;
+      const size = state === 'gone' ? 0 : clamp((nearest(leaf.pos, eyes) - CLOSE) / (CLEAR - CLOSE), 0, 1);
+      if (leaf.still && (size === 1 || state === 'gone')) continue;
+      this.place(leaf, i, size, 1 - t);
+      leaf.still = state === 'gone' || (state === 'resting' && size === 1);
+      if (first < 0) first = i;
+      last = i;
+    }
+    if (first < 0) return;
+    instanceMatrix.addUpdateRange(first * 16, (last - first + 1) * 16);
+    instanceMatrix.needsUpdate = true;
   }
 
   /** Todas a su sitio, para otra salida. */

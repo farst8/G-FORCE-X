@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { COURSES, findCourse, trackOf } from '../src/game/courses';
+import { COURSES, SHELVED, trackOf } from '../src/game/courses';
 import { CUPS } from '../src/game/cups';
 import { Vec3 } from '../src/math/vec3';
 import { computeStats } from '../src/physics/machine';
@@ -29,7 +29,9 @@ type Id = (typeof IDS)[number];
 type Input = ReturnType<Autopilot['drive']>;
 const PART = { vortice: vortexPart, caida: skyfallPart, gemela: hyperionPart } as const;
 const RADIANS = Math.PI / 180;
-const track = (id: Id): Track => trackOf(findCourse(id)), stats = computeStats(SHIPS[0], 0.5);
+/** Hyperion Twin está retirada, pero se sigue probando: es la única pista que se parte en dos. */
+const courseOf = (id: Id): (typeof COURSES)[number] => [...COURSES, ...SHELVED].find((course) => course.id === id)!;
+const track = (id: Id): Track => trackOf(courseOf(id)), stats = computeStats(SHIPS[0], 0.5);
 const place = (id: Id, mark: number): number => track(id).fromPlan(PART[id](mark)), at = (id: Id, mark: number): TrackFrame => track(id).sample(place(id, mark), createFrame());
 /** Las zonas que caen entre dos marcas. */
 const between = (id: Id, zones: readonly TrackZone[], from: number, to: number): TrackZone[] => zones.filter(({ start }) => start >= place(id, from) && start < place(id, to));
@@ -46,12 +48,12 @@ function launch(road: Track, gap: { readonly start: number }, kmh: number, befor
 }
 
 describe('las tres pistas del cuaderno', () => {
-  it('son tres circuitos más, cada uno con su decorado y sus récords, y fuera de las copas', () => {
+  it('son circuitos propios, cada uno con su decorado y sus récords, y fuera de las copas', () => {
     for (const id of IDS) {
-      const course = findCourse(id);
-      expect(COURSES.filter((c) => c.id === id)).toEqual([course]);
+      const course = courseOf(id);
+      expect(COURSES.includes(course)).toBe(id !== 'gemela');
       expect(MONUMENTS[course.monument!]).toBeDefined();
-      expect(COURSES.filter((c) => c.lapKey === course.lapKey || c.raceKey === course.raceKey)).toHaveLength(1);
+      expect([...COURSES, ...SHELVED].filter((c) => c.lapKey === course.lapKey || c.raceKey === course.raceKey)).toHaveLength(1);
       expect(CUPS.some(({ courses }) => (courses as readonly string[]).includes(id))).toBe(false);
     }
   });
@@ -88,13 +90,15 @@ describe('las tres pistas del cuaderno', () => {
     expect(at('vortice', 0).basis.up.y).toBeCloseTo(1, 2);
   });
 
-  it('Skyfall Abyss: 65 grados de caída, de una pared a la otra y medio tubo sin bordes', () => {
+  it('Skyfall Abyss: 65 grados de caída que se recogen en llano, una curva por la pared y medio tubo sin bordes', () => {
     const road = track('caida'), { zones } = road, { dive, foot, swap, other, pipe, wall } = SKYFALL_MARKS;
     expect(Math.min(...Array.from({ length: 80 }, (_, i) => at('caida', dive + (i * (foot - dive)) / 80).basis.forward.y))).toBeCloseTo(-Math.sin(65 * RADIANS), 1);
     expect(between('caida', zones.boostPads, dive, foot)).toHaveLength(3);
-    // Tumbada del todo a un lado y luego al otro; en las dos, sin muro por abajo.
+    // Al pie de la caída no se tuerce nada hasta tener la curva delante.
+    for (let mark = dive; mark < wall - 300; mark += 100) expect(Math.abs(at('caida', mark).basis.left.y)).toBeLessThan(0.01);
+    // Inclinada a un lado, y tumbada del todo al otro; en las dos, sin muro por abajo.
     const first = place('caida', swap - 200), second = place('caida', (other + pipe) / 2 - 500), low = (s: number): number => Math.sign(-road.sample(s, createFrame()).basis.left.y);
-    expect(Math.abs(at('caida', swap - 200).basis.up.y)).toBeLessThan(0.05);
+    expect(Math.acos(at('caida', swap - 900).basis.up.y) / RADIANS).toBeCloseTo(34, 0);
     expect(Math.abs(road.sample(second, createFrame()).basis.up.y)).toBeLessThan(0.05);
     expect(low(first)).toBe(-low(second));
     for (const s of [first, second]) expect([road.isOpen(s, low(s)), road.isOpen(s, -low(s))]).toEqual([true, false]);
@@ -220,7 +224,7 @@ describe('se pueden correr', () => {
   });
 
   it.each(IDS)('%s: en Expert acaban casi todos los rivales', (id) => {
-    const road = track(id), race = new Race(road, [stats], DIFFICULTIES[2], { pace: findCourse(id).pace }), pilot = new Autopilot(road), beside = new Set<number>();
+    const road = track(id), race = new Race(road, [stats], DIFFICULTIES[2], { pace: courseOf(id).pace }), pilot = new Autopilot(road), beside = new Set<number>();
     for (let k = 0; k < 60 * 200 && !race.racers.slice(1).every((r) => r.finishSteps > 0 || !r.vehicle.present); k++) {
       race.step([pilot.drive(race.ships[0])]);
       race.ships.forEach((ship, i) => { if (ship.aside) beside.add(i); });
@@ -232,7 +236,7 @@ describe('se pueden correr', () => {
 
 describe('lo construido', () => {
   it.each(IDS)('%s: nada se mete en el hueco por el que corren las naves, y todo está en su sitio', (id) => {
-    const road = track(id), { side } = road, { group, animate } = MONUMENTS[findCourse(id).monument!].raise(road, road.ground, () => road.ground);
+    const road = track(id), { side } = road, { group, animate } = MONUMENTS[courseOf(id).monument!].raise(road, road.ground, () => road.ground);
     const ways = [roadSpace(road), ...(side ? [roadSpace(side.track, (s) => !road.isSplit(s) || side.track.isGap(s))] : [])];
     if (id !== 'vortice') animate(3, new THREE.PerspectiveCamera());
     const { seen, inside } = intruders(group, (p) => ways.map((way) => way(p)).find((where) => where !== '') ?? '');

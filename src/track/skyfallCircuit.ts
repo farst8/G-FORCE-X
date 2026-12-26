@@ -9,7 +9,11 @@ const DIVE: Omit<PlungeSpec, 'at'> = { drop: 4900, brow: 4200, foot: 2700, angle
 /** Lo recorrido en planta al llegar a cada sitio. */
 type Marks = Record<'dive' | 'foot' | 'wall' | 'swap' | 'other' | 'pipe' | 'pipeEnd' | 'lip' | 'ring' | 'bloom' | 'second' | 'landing' | 'coil' | 'strip' | 'screw' | 'top', number>;
 
-const WALLS = [2100, 2100] as const;
+/** La curva a la que se llega tras la caída, con un peralte corriente, y la de la pared. */
+const WALLS = [2600, 2100] as const;
+/** Recta llana al pie de la caída: se sale de la compresión sin torcerse, y se ve venir la curva. */
+const LEVEL = 1100;
+const LEAN = 34;
 const SWAP = 1900;
 /** La vuelta que dan por encima de sí mismos los que han pasado por el anillo: la que se ahorra quien lo salta, que cae ya arriba. */
 const COIL = 1400;
@@ -28,7 +32,7 @@ function draw(pipe: number, strip: number): { readonly pen: Pen; readonly at: Ma
   mark('dive');
   pen.straight(plungeReach(DIVE));
   mark('foot');
-  pen.straight(500);
+  pen.straight(LEVEL);
   mark('wall');
   pen.turn(WALLS[0], -90 * DEG);
   mark('swap');
@@ -94,8 +98,8 @@ export const SKYFALL_CIRCUIT: CircuitSpec = {
   halfWidths: by([[0, 380], [AT.dive, 380], [AT.foot, 420], [AT.swap, 420], [AT.other, 420], [AT.pipe - 700, 440], [TROUGHED[0], TROUGH], [TROUGHED[1], TROUGH], [AT.lip - 1400, 380], [AT.lip, 340], [AT.ring - 700, 420], [AT.ring - 300, MOUTH], [AT.ring + 100, MOUTH], [AT.ring + 700, INSIDE], [AT.bloom, INSIDE], [AT.second - RING.ramp, 420], [AT.second, 380], [AT.landing, 520], [AT.coil + 600, 460], [AT.strip - 600, 460], [AT.strip + 900, 540], [AT.screw - 1500, 540], [AT.screw + 400, 250], [AT.top - 500, 250], [AT.top + 700, 380], [LAP, 380]]),
   bends: by([[0, 0], [AT.pipe - 700, 0], [TROUGHED[0], Math.PI], [TROUGHED[1], Math.PI], [AT.lip - 1500, 0], [AT.ring - 700, 0], [AT.ring - 300, PIPE], [AT.bloom, PIPE], [AT.second - RING.ramp, 0], [LAP, 0]]),
   maxBank: 0,
-  // De una pared a la otra en un latigazo: tumbada a la derecha al recoger la caída, y a la izquierda en la curva siguiente.
-  banks: by([[0, 0], [AT.foot - 900, 0], [AT.wall + 900, -90 * DEG], [AT.swap - 100, -90 * DEG], [AT.other + 100, 90 * DEG], [AT.pipe - 2100, 90 * DEG], [AT.pipe + 500, 0], [AT.coil - 200, 0], [AT.coil + 1300, -55 * DEG], [AT.strip - 1300, -55 * DEG], [AT.strip + 500, 0], [AT.screw - 400, 0], [AT.screw + 1300, 38 * DEG], [AT.top - 1300, 38 * DEG], [AT.top + 500, 0], [LAP, 0]]),
+  // La caída se recoge sin torcerse; la primera curva se inclina poco a poco, y la siguiente ya se corre por la pared.
+  banks: by([[0, 0], [AT.wall - 300, 0], [AT.wall + 1500, -LEAN * DEG], [AT.swap - 700, -LEAN * DEG], [AT.other + 300, 90 * DEG], [AT.pipe - 2100, 90 * DEG], [AT.pipe + 500, 0], [AT.coil - 200, 0], [AT.coil + 1300, -55 * DEG], [AT.strip - 1300, -55 * DEG], [AT.strip + 500, 0], [AT.screw - 400, 0], [AT.screw + 1300, 38 * DEG], [AT.top - 1300, 38 * DEG], [AT.top + 500, 0], [LAP, 0]]),
   plunges: [{ at: AT.dive / LAP, ...DIVE }],
   jumps: [
     { at: AT.lip / LAP, run: 1500, rise: 400, fall: RING.reach - 40, drop: 0, hollow: true, aim: RING.reach + 900 },
