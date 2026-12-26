@@ -72,6 +72,9 @@ const LEAP_ASIDE = 80;
 const LEAP_SLACK = 60;
 /** Y lo que tiene que faltarle para la que lo haría pasarse de largo: de ahí a la banda aún se acelera. */
 const LEAP_SPARE = 90;
+/** Dónde se decide por qué camino seguir en una bifurcación, y cuánto más se atreven con el difícil que con un atajo por el aire. */
+const FORK_SIGHT = 5200;
+const FORK_NERVE = 2.2;
 /** Potencia mínima con la que se ataca el salto. */
 const LEAP_POWER = 1.08;
 /** Desde dónde se coge carrera para un hueco. */
@@ -97,6 +100,22 @@ const BOOST_CURVATURE = 1 / 5000;
 /** Y en las del cartucho tampoco lo gasta si lo que habrá al acabarse, a tantos pasos, no admite ir tanto más deprisa. */
 const BOOST_STEPS = 80;
 const BOOST_ROOM = 1.3;
+
+/** Un camino, y lo que se sabe de él. */
+interface Way {
+  readonly track: Track;
+  readonly corners: CornerLimits;
+  readonly pilot: Autopilot;
+  readonly leaper: LeapPilot;
+  /** Suelo que rodea si puede. */
+  readonly shunned: ReadonlyArray<TrackZone & { readonly kind?: GroundKind | 'mine' }>;
+}
+
+function wayOf(track: Track, corners: CornerLimits, hunted: boolean): Way {
+  const { grounds, pits, mines } = track.zones;
+  const shunned = Object.freeze([...grounds, ...(hunted ? pits : []), ...mines.map(({ s, lateral }) => ({ start: track.wrap(s - C.MINE_REACH), length: 2 * C.MINE_REACH, lateral, halfWidth: C.MINE_REACH, kind: 'mine' as const }))]);
+  return { track, corners, pilot: new Autopilot(track), leaper: new LeapPilot(track), shunned };
+}
 
 /** Conduce una nave rival: ritmo, trazada, adelantamientos, recarga, boost y ataques. */
 export class RivalDriver {
@@ -127,8 +146,9 @@ export class RivalDriver {
   private flying = false;
   /** Tiempo previsto para la primera vuelta y para el total de `laps`; de ahí en adelante se sigue al mismo ritmo. */
   private readonly plan = { firstLap: 0, race: 0, laps: 0 };
-  private readonly pilot: Autopilot;
-  private readonly leaper: LeapPilot;
+  /** Lo que sabe del camino por el que va: de la pista o del segundo, si lo hay. */
+  private way: Way;
+  private readonly ways: readonly Way[];
   /** Físicas que no recogen a quien se sale: aquí se cuida más. */
   private readonly bare: boolean;
   private readonly edgeMargin: number;
@@ -138,15 +158,14 @@ export class RivalDriver {
   private readonly wary: boolean;
   private readonly ahead = createFrame();
   private readonly command = neutralInput();
-  /** Suelo que rodea si puede. */
-  private readonly shunned: ReadonlyArray<TrackZone & { readonly kind?: GroundKind | 'mine' }>;
+  /** Va a coger el segundo camino en la próxima bifurcación. */
+  private forks = false;
+  private forkChosen = false;
 
   /** @param hunted en Death Race: ni recarga ni deja que lo pillen en la zona de energía (cpu.c, segmentPit) */
-  constructor(private readonly track: Track, private readonly corners: CornerLimits, private readonly random: () => number, private readonly hunted = false, { openMargin, reserve }: Rules = OWN_RULES) {
-    const { grounds, pits, mines } = track.zones;
-    this.shunned = Object.freeze([...grounds, ...(hunted ? pits : []), ...mines.map(({ s, lateral }) => ({ start: track.wrap(s - C.MINE_REACH), length: 2 * C.MINE_REACH, lateral, halfWidth: C.MINE_REACH, kind: 'mine' as const }))]);
-    this.pilot = new Autopilot(track);
-    this.leaper = new LeapPilot(track);
+  constructor(track: Track, corners: CornerLimits, private readonly random: () => number, private readonly hunted = false, { openMargin, reserve }: Rules = OWN_RULES, besides?: CornerLimits) {
+    this.ways = [wayOf(track, corners, hunted), ...(track.side && besides ? [wayOf(track.side.track, besides, hunted)] : [])];
+    [this.way] = this.ways;
     this.wary = track.zones.rails.length > 0;
     this.bare = openMargin === 0;
     this.edgeMargin = openMargin > 0 ? EDGE_MARGIN : BARE_EDGE_MARGIN;
@@ -160,7 +179,8 @@ export class RivalDriver {
     this.lane = this.wantedLane = this.homeLane = surface.lateral;
     this.hunting = hunter;
     this.charging = this.spins = this.boosts = false;
-    this.leaping = this.flying = false;
+    this.leaping = this.flying = this.forks = this.forkChosen = false;
+    [this.way] = this.ways;
     this.band = null;
     this.bonus = 0;
     this.bonusLap = 1;
@@ -178,16 +198,20 @@ export class RivalDriver {
   /** Deja de correr por su cuenta y va a por el jugador. */
   hunt(): void { this.hunting = true; }
 
+  private get track(): Track { return this.way.track; }
+  private get corners(): CornerLimits { return this.way.corners; }
+
   drive(me: Racer, field: RaceField, level: Difficulty): DriveInput {
     const v = me.vehicle;
+    if (this.ways.length > 1) this.takeWay(v, level);
     this.followLeap(me, field);
     if (field.clock % DECISION_STEPS === me.id % DECISION_STEPS) this.decide(me, field, level);
     const pace = this.dodging ? LANE_SPEED * DODGE_URGENCY : LANE_SPEED;
     this.lane += clamp(this.wantedLane - this.lane, -pace, pace);
 
-    Object.assign(this.command, this.pilot.drive(v, this.lane, Infinity, this.leaping, this.dodging ? DODGE_URGENCY : 1));
+    Object.assign(this.command, this.way.pilot.drive(v, this.lane, Infinity, this.leaping, this.dodging ? DODGE_URGENCY : 1));
     const { command } = this;
-    if (this.leaping && this.band) this.leaper.steer(v, this.band, this.aim, command);
+    if (this.leaping && this.band) this.way.leaper.steer(v, this.band, this.aim, command);
     command.accelerate = true;
     // Mantiene la velocidad pedida: la de equilibrio más una corrección por la diferencia.
     const cruise = (this.targetSpeed * (1 - C.DRAG_FORWARD)) / v.stats.thrustHigh;
@@ -213,6 +237,21 @@ export class RivalDriver {
       this.taps -= Math.sign(this.taps);
     }
     return command;
+  }
+
+  /** Al llegar a una bifurcación decide por dónde ir, y al cambiar de camino empieza a contar por el suyo. */
+  private takeWay(v: Racer['vehicle'], level: Difficulty): void {
+    const way = this.ways.find(({ track }) => track === v.track) ?? this.ways[0], [{ track, pilot }] = this.ways, { side } = track;
+    if (way !== this.way) {
+      this.way = way;
+      this.lane = this.wantedLane = v.surface.lateral;
+    }
+    if (!side) return;
+    const near = track.wrap(side.span.start - v.s) < FORK_SIGHT;
+    // Por fuera no hay energía ni muros: quien va justo de una cosa o de la otra, por dentro.
+    if (near && !this.forkChosen) this.forks = this.random() < level.leaps * FORK_NERVE && v.energy > v.stats.maxEnergy * this.pitEnergy;
+    this.forkChosen = near;
+    pilot.aside = near && this.forks;
   }
 
   /** Termina el atajo al volver al asfalto y suma al plan lo ganado: si no, el rival se pararía a esperar su hora. */
@@ -319,7 +358,7 @@ export class RivalDriver {
 
   /** Rodea el hielo, el barro y lo demás que no quiere pisar por el lado más cercano a su carril. Si no dejan paso, sigue recto. */
   private avoidGrounds(lane: number, s: number, halfWidth: number): number {
-    const { shunned } = this;
+    const { shunned } = this.way;
     this.dodging = false;
     if (shunned.length === 0) return lane;
     const near = shunned.filter((z) => this.track.wrap(z.start - s) < GROUND_SIGHT || this.track.wrap(s - z.start) < z.length), limit = halfWidth - WALL_MARGIN;

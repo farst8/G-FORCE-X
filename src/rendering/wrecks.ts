@@ -41,6 +41,8 @@ interface Body {
   readonly mesh: THREE.Mesh;
   readonly shadow: THREE.Object3D;
   used: boolean;
+  /** La calzada por la que rueda: la pista o el segundo camino. */
+  road: Track;
   s: number; lateral: number; height: number;
   /** Velocidad a lo largo de la pista, hacia la izquierda y hacia arriba. */
   along: number; across: number; climb: number;
@@ -104,7 +106,7 @@ export class Wrecks {
         mesh.visible = false;
         this.group.add(mesh);
         return {
-          mesh, shadow: new THREE.Object3D(), used: false, s: 0, lateral: 0, height: 0, along: 0, across: 0, climb: 0,
+          mesh, shadow: new THREE.Object3D(), used: false, road: track, s: 0, lateral: 0, height: 0, along: 0, across: 0, climb: 0,
           turn: new THREE.Quaternion(), spin: new THREE.Vector3(), rest: 5, radius: 10, falling: false,
           pos: new Vec3(), before: new Vec3(), pose: new THREE.Quaternion(), poseBefore: new THREE.Quaternion(),
           up: new Vec3(0, 1, 0), forward: new Vec3(0, 0, -1),
@@ -159,6 +161,7 @@ export class Wrecks {
       b.radius = Math.min(24, geometry.boundingSphere?.radius ?? 12);
       b.rest = piece.rest;
       b.falling = false;
+      b.road = v.track;
       b.turn.copy(this.surface).invert().multiply(view.group.quaternion).multiply(view.attitude);
       // Sitio del trozo en la nave, ya girada: x derecha, y arriba, z atrás.
       this.axis.set(piece.x, piece.y, piece.z).applyQuaternion(b.turn);
@@ -220,7 +223,7 @@ export class Wrecks {
   }
 
   private move(b: Body, effects: Effects | null): void {
-    const f = this.track.sample(b.s, this.frame), resting = Math.abs(b.along) + Math.abs(b.across) + Math.abs(b.climb) < STOPPED;
+    const f = b.road.sample(b.s, this.frame), resting = Math.abs(b.along) + Math.abs(b.across) + Math.abs(b.climb) < STOPPED;
     if (resting && b.height <= b.rest && !b.falling) {
       this.settle(b, 0.06);
       this.place(b);
@@ -262,12 +265,15 @@ export class Wrecks {
 
   /** Muros, y vacío donde no los hay. */
   private collide(b: Body, f: TrackFrame, effects: Effects | null): void {
-    if (Math.abs(f.bend) > Math.PI * 1.4 || b.falling) return;
-    if (this.track.isOpen(b.s)) {
+    if (b.falling) return;
+    // El segundo camino se acaba en su rampa, y por un agujero del suelo se cae.
+    if ((b.road !== this.track && !this.track.isSplit(b.s)) || (b.height <= b.rest && b.road.isHole(b.s, b.lateral))) { b.falling = true; return; }
+    if (b.road.isOpen(b.s, Math.sign(b.lateral))) {
       if (Math.abs(b.lateral) > f.halfWidth) b.falling = true;
       return;
     }
-    const limit = roadHalf(this.track, b.s, f) - b.radius * 0.55, side = Math.sign(b.lateral);
+    if (Math.abs(f.bend) > Math.PI * 1.4) return;
+    const side = Math.sign(b.lateral), limit = roadHalf(b.road, b.s, f, side) - b.radius * 0.55;
     if (Math.abs(b.lateral) <= limit) return;
     b.lateral = side * limit;
     if (b.across * side <= 0) return;
@@ -287,7 +293,7 @@ export class Wrecks {
 
   /** Pasa de coordenadas de la pista al mundo. */
   private place(b: Body): void {
-    const f = this.track.sample(b.s, this.frame), angle = (f.bend / (2 * f.halfWidth)) * b.lateral, { forward, left, up } = f.basis;
+    const f = b.road.sample(b.s, this.frame), angle = (f.bend / (2 * f.halfWidth)) * b.lateral, { forward, left, up } = f.basis;
     Surface.sectionPoint(f, b.lateral, b.height, b.pos);
     this.left.set(0, 0, 0).addScaled(left, Math.cos(angle)).addScaled(up, Math.sin(angle));
     b.up.crossVectors(forward, this.left);

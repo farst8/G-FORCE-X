@@ -1,6 +1,7 @@
 import * as exact from '../math/exact';
 import { Vec3, clamp } from '../math/vec3';
 import type { DrawnPoint } from './circuitBuilder';
+import { loopProfile } from './circuitBuilder';
 
 /** Separación entre dos puntos del trazo. */
 const STEP = 40;
@@ -42,6 +43,9 @@ export class Pen {
     points.push({ x: p.x, y: p.y, z: p.z, up });
   }
 
+  /** En planta, el centro de una curva de ese radio que empezase aquí: positivo si es a la izquierda. */
+  pivot(radius: number): { readonly x: number; readonly z: number } { return { x: this.pos.x + this.left.x * radius, z: this.pos.z + this.left.z * radius }; }
+
   straight(length: number): this {
     const { x, y, z } = this.pos, steps = Math.max(1, Math.round(length / STEP));
     for (let i = 0; i < steps; i++) {
@@ -57,6 +61,17 @@ export class Pen {
 
   /** Curva hacia arriba, con ángulo positivo, o hacia abajo. */
   climb(radius: number, angle: number, sway?: Sway): this { return this.arc(radius, angle, this.up, true, sway); }
+
+  /** Looping completo, en gota, que sale en la misma dirección apartado `shift` a la izquierda. */
+  loop(radius: number, shift: number): this {
+    const profile = loopProfile(radius), last = profile.length - 1, from = new Vec3().copy(this.pos), { forward, up, left } = this;
+    const at = (k: number): Vec3 => new Vec3().copy(from).addScaled(forward, profile[k].along).addScaled(up, profile[k].y).addScaled(left, shift * ease(k / last));
+    // El perfil viene mucho más fino que el trazo.
+    const stride = Math.max(1, Math.floor((STEP * last) / ((Math.PI * 2 * radius) / 0.7)));
+    for (let k = 0; k < last; k += stride) this.put(at(k), new Vec3().copy(up).scale(exact.cos(profile[k].turn)).addScaled(forward, -exact.sin(profile[k].turn)));
+    this.pos.copy(at(last));
+    return this;
+  }
 
   private arc(radius: number, angle: number, inward: Vec3, tips: boolean, sway?: Sway): this {
     const side = Math.sign(angle), size = Math.abs(angle), length = radius * size, steps = Math.max(1, Math.round(length / STEP));

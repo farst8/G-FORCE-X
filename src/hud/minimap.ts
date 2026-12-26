@@ -6,7 +6,7 @@ import type { Hitch } from '../game/frameLog';
 
 const SIZE = 190;
 const PADDING = 14;
-const POINTS = 260;
+const POINTS = 260, FORK_POINTS = 80;
 /** Se mira un poco de lado: así se ven los loopings y qué tramo pasa por encima en un cruce. */
 const TILT = 0.8;
 /** Color de cada jugador en el mapa y en la clasificación. */
@@ -14,6 +14,9 @@ export const PLAYER_COLORS = ['#5df2ff', '#ff7ad9'] as const;
 
 /** El del fantasma: violeta, como en la pista. */
 export const GHOST_COLOR = '#a98bff';
+
+/** El de la segunda ruta, donde la pista se parte en dos. */
+const SIDE_COLOR = '#ffb45c';
 
 /** El de los que quedan por destruir en Death Race. */
 const TARGET_COLOR = '#ff7a5a';
@@ -42,11 +45,10 @@ export class Minimap {
   /** @param own el jugador que lo mira */
   constructor(private readonly track: Track, private readonly own: number) {
     const { frame } = this;
-    const points = Array.from({ length: POINTS }, (_, i) => {
-      const { pos } = track.sample((i / POINTS) * track.length, frame);
-      return [pos.x, pos.z - pos.y * TILT] as const;
-    });
-    const xs = points.map(([x]) => x), zs = points.map(([, z]) => z);
+    const at = (road: Track, s: number): readonly [number, number] => { const { pos } = road.sample(s, frame); return [pos.x, pos.z - pos.y * TILT]; };
+    const points = Array.from({ length: POINTS }, (_, i) => at(track, (i / POINTS) * track.length)), { side } = track;
+    const fork = side ? Array.from({ length: FORK_POINTS + 1 }, (_, i) => at(side.track, side.span.start + (i / FORK_POINTS) * side.span.length)) : [];
+    const all = [...points, ...fork], xs = all.map(([x]) => x), zs = all.map(([, z]) => z);
     this.minX = Math.min(...xs);
     this.minZ = Math.min(...zs);
     const width = Math.max(...xs) - this.minX, height = Math.max(...zs) - this.minZ;
@@ -57,7 +59,7 @@ export class Minimap {
     }
     this.canvas.style.width = `${this.canvas.width / this.ratio}px`;
     this.context = this.canvas.getContext('2d');
-    this.drawRoad(points);
+    this.drawRoad(points, fork);
   }
 
   /** @param players cuántos de los primeros participantes son personas; @param ghost por dónde va el fantasma, si lo hay */
@@ -98,11 +100,18 @@ export class Minimap {
     c.fill();
   }
 
-  private drawRoad(points: ReadonlyArray<readonly [number, number]>): void {
+  private drawRoad(points: ReadonlyArray<readonly [number, number]>, fork: ReadonlyArray<readonly [number, number]>): void {
     const c = this.road.getContext('2d');
     if (!c) return;
     c.scale(this.ratio, this.ratio);
     c.lineJoin = 'round';
+    for (const [width, color] of [[6, 'rgba(8,11,26,0.75)'], [2.2, SIDE_COLOR]] as const) {
+      c.beginPath();
+      for (const [x, z] of fork) c.lineTo(this.x(x), this.z(z));
+      c.lineWidth = width;
+      c.strokeStyle = color;
+      c.stroke();
+    }
     for (const [width, color] of [[7, 'rgba(8,11,26,0.75)'], [3, '#8d97bd']] as const) {
       c.beginPath();
       points.forEach(([x, z], i) => (i === 0 ? c.moveTo(this.x(x), this.z(z)) : c.lineTo(this.x(x), this.z(z))));

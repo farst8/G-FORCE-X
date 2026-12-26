@@ -2,7 +2,7 @@ import type { RaceTheme } from '../audio/localAudio';
 import type { ClassicLook } from '../rendering/classic/look';
 import type { Theme } from '../rendering/palette';
 import {
-  ABYSS_NIGHT, ARENA_NIGHT, BONE_ECLIPSE, CALDERA_NIGHT, CANYON_DUSK, CITY_NIGHT, CLOUD_NIGHT, DESERT_DAY, DISTRICT_NIGHT, DUNE_DUSK, GLACIER_NIGHT, HELIX_NIGHT, MAINFRAME_NIGHT, OCEAN_NIGHT, ORBIT_NIGHT, PORT_NIGHT, STORM_NIGHT,
+  ABYSS_NIGHT, ARENA_NIGHT, BONE_ECLIPSE, CALDERA_NIGHT, CANYON_DUSK, CITY_NIGHT, CLOUD_NIGHT, DESERT_DAY, DISTRICT_NIGHT, DUNE_DUSK, GLACIER_NIGHT, HELIX_NIGHT, HYPERION_GOLD, MAINFRAME_NIGHT, OCEAN_NIGHT, ORBIT_NIGHT, PORT_NIGHT, SKYFALL_NIGHT, STORM_NIGHT, VORTEX_NIGHT,
 } from '../rendering/palette';
 import type { CircuitSpec } from '../track/circuitBuilder';
 import { buildCircuit } from '../track/circuitBuilder';
@@ -28,6 +28,9 @@ import { RIBBON_CIRCUIT } from '../track/ribbonCircuit';
 import { STARWHEEL_CIRCUIT } from '../track/starwheelCircuit';
 import { TEMPLE_CIRCUIT } from '../track/templeCircuit';
 import { TEST_CIRCUIT } from '../track/testCircuit';
+import { HYPERION_CIRCUIT } from '../track/hyperionCircuit';
+import { SKYFALL_CIRCUIT } from '../track/skyfallCircuit';
+import { VORTEX_CIRCUIT } from '../track/vortexCircuit';
 import { WORLDROOT_CIRCUIT } from '../track/worldrootCircuit';
 import { CANOPY_DUSK, FALLS_NIGHT, FLUME_STORM, HOLLOW_NIGHT, ROOT_NIGHT, TEMPLE_DUSK } from '../rendering/jungle/themes';
 import type { MonumentKind } from '../rendering/monuments';
@@ -181,6 +184,21 @@ export const COURSES: readonly HandmadeSpec[] = [
     id: 'rueda', name: 'Starwheel',
     about: 'Inside a giant space wheel until you race upside down, then out along its axle', neon: 0x8fd0ff,
     circuit: STARWHEEL_CIRCUIT, theme: ORBIT_NIGHT, seed: 'rueda', monument: 'starwheel', music: 'sector', pace: 1, lapKey: 'mejor-vuelta.rueda', raceKey: 'mejor-carrera.rueda',
+  },
+  {
+    id: 'vortice', name: 'Vortex Spire',
+    about: 'Loop, ice pipe, and a leap from inside one tube onto the back of another', neon: 0xb06bff,
+    circuit: VORTEX_CIRCUIT, theme: VORTEX_NIGHT, seed: 'vortice', monument: 'spire', music: 'sector', pace: 1, lapKey: 'mejor-vuelta.vortice', raceKey: 'mejor-carrera.vortice',
+  },
+  {
+    id: 'caida', name: 'Skyfall Abyss',
+    about: 'A sheer drop, wall to wall, and a floating ring to thread or to clear', neon: 0x4fd8ff,
+    circuit: SKYFALL_CIRCUIT, theme: SKYFALL_NIGHT, seed: 'caida', monument: 'anchor', music: 'silence', pace: 1, lapKey: 'mejor-vuelta.caida', raceKey: 'mejor-carrera.caida',
+  },
+  {
+    id: 'gemela', name: 'Hyperion Twin',
+    about: 'Two ways along one giant tube: energy inside, speed outside', neon: 0xffc04f,
+    circuit: HYPERION_CIRCUIT, theme: HYPERION_GOLD, seed: 'gemela', monument: 'suns', music: 'portTown', pace: 1, lapKey: 'mejor-vuelta.gemela', raceKey: 'mejor-carrera.gemela',
   },
 ];
 /** La de Death Race: como en el original, es solo suya y no se elige (main_menu.c, COURSE_DEATH_RACE). */

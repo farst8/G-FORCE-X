@@ -81,6 +81,10 @@ export interface Theme {
   readonly dusk?: { readonly sun: readonly [number, number, number]; readonly glow: number; readonly sky?: DuskSky };
   /** En vez de ponerse, el sol está tapado por la luna. */
   readonly eclipse?: boolean;
+  /** En órbita, el planeta de abajo es un gigante de oro con sus anillos, y no el de casa. */
+  readonly ringed?: boolean;
+  /** Sin aros de neón sobre la calzada: ya hay bastante con lo construido alrededor. */
+  readonly hoopless?: boolean;
   /** Lo picado que está el mar, si no es lo normal: 1. */
   readonly chop?: number;
   /** Fondo de un cañón por el que no corre agua. */
@@ -332,6 +336,44 @@ export const ORBIT_NIGHT: Theme = {
   buildings: [], roofLights: [],
   litWindows: 0, spill: 0.46, sun: 0xffe0c0, smog: { warm: 0x04070e, cold: 0x04070e },
   keyLight: 1.9, ambient: 1.55, ambientTop: 0x8a98c0, ambientGround: 0x5a78a8, haze: 0x04070e, tunnel: [0x1c6cff, 0x5fe0ff, 0xff9a3c, 0xe6ecff],
+};
+
+/**
+ * El ojo del ciclón: una metrópoli de acero bajo un temporal violeta que gira alrededor de la aguja, con las calles en rosa y añil y relámpagos en
+ * el horizonte.
+ */
+export const VORTEX_NIGHT: Theme = {
+  place: 'abyss', storm: true, air: [6000, 23000],
+  skyTop: 0x05030d, skyHorizon: 0x2a1746, ground: 0x07050d, groundLine: 0xa65cff,
+  road: 0x2b2a38, mosaic: [0x4c3a86, 0x2a5f84], slab: 0x2a2838, pillar: 0x262333,
+  buildings: [0x3b3850, 0x2e2c42, 0x463c52, 0x28283c, 0x3e4058, 0x4a4256],
+  litWindows: 0.32, spill: 0.46, sun: 0xdcd2ff, smog: { warm: 0x5e1f58, cold: 0x243078 },
+  keyLight: 1.4, ambient: 1.65, ambientTop: 0x9d94d8, ambientGround: 0x7a3c86, haze: 0x150d28, tunnel: [0x6a2cff, 0xd05aff, 0x3cc8ff, 0x3a1470],
+  roofLights: [0xb06bff, 0xff4fb0, 0x5fd8ff],
+};
+
+/**
+ * Por encima de un mar de nubes con luna, y por debajo de él: la salida está al aire limpio de la noche y el resto de la vuelta corre por el fondo,
+ * entre torres que atraviesan las nubes y una bruma encendida desde las calles.
+ */
+export const SKYFALL_NIGHT: Theme = {
+  place: 'abyss', stars: true, hoopless: true, air: [6500, 23500],
+  skyTop: 0x00040c, skyHorizon: 0x123048, ground: 0x04080e, groundLine: 0x4fd8ff,
+  road: 0x28303a, mosaic: [0x2a6c88, 0x4a4f7c], slab: 0x28303a, pillar: 0x232b34,
+  buildings: [0x36444e, 0x2a3640, 0x424a52, 0x263038, 0x384650, 0x46525a],
+  litWindows: 0.3, spill: 0.44, sun: 0xdcecff, smog: { warm: 0x1f5a5e, cold: 0x173f74 },
+  keyLight: 1.5, ambient: 1.7, ambientTop: 0x94bce0, ambientGround: 0x2f7288, haze: 0x0a1a28, tunnel: [0x0c6cff, 0x4fe0ff, 0xe6f6ff, 0x123a78],
+  roofLights: [0x4fd8ff, 0xe6f2ff, 0xffb45c],
+};
+
+/** Dos soles artificiales encendidos entre los anillos de un gigante de oro: el final de una copa. */
+export const HYPERION_GOLD: Theme = {
+  ...ORBIT_NIGHT, ringed: true,
+  dusk: { sun: [0.86, 0.2, 0.47], glow: 0x1a1206 },
+  skyTop: 0x030205, skyHorizon: 0x060309, ground: 0x050305, groundLine: 0x7a5a2a,
+  road: 0x302d32, mosaic: [0x8c6422, 0x34507a], slab: 0x46403c, pillar: 0x383230,
+  sun: 0xffdca4, smog: { warm: 0x0a0605, cold: 0x0a0605 },
+  keyLight: 2.1, ambient: 1.5, ambientTop: 0xb8a890, ambientGround: 0xa8763a, haze: 0x0a0605, tunnel: [0xff8a1c, 0xffd46a, 0xfff2d0, 0x6a3cff],
 };
 
 /** Colores de un casco. */

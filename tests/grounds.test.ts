@@ -52,8 +52,8 @@ describe('hielo y barro', () => {
     expect(v.kmh).toBeGreaterThan(760);
   });
 
-  it('por ahora solo los tiene la pista de la mano', () => {
-    for (const { id, circuit } of COURSES) expect((circuit.grounds ?? []).length > 0).toBe(id === 'mano');
+  it('solo los tienen las pistas en las que se han pedido', () => {
+    for (const { id, circuit } of COURSES) expect((circuit.grounds ?? []).length > 0, id).toBe(['mano', 'vortice', 'gemela'].includes(id));
   });
 
   it('los rivales los rodean cuando pueden', () => {

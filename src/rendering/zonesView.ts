@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { lerp } from '../math/vec3';
 import type { Track, TrackZone } from '../track/track';
 import { createFrame, laneOf } from '../track/track';
+import { sideOnly } from './forkView';
 import { MeshBuilder } from './meshBuilder';
 import { PALETTE } from './palette';
 import { chevronTexture, rechargeTexture } from './textures';
@@ -25,11 +26,11 @@ const PIT_CURTAIN = 0x8f2f60;
 export interface ZonesView { readonly group: THREE.Group; animate(seconds: number): void }
 
 /** Paneles de boost y zonas de recarga: suelo con textura en marcha y cortinas de luz a los lados. */
-export function createZonesView(track: Track): ZonesView {
-  const group = new THREE.Group();
+export function createZonesView(course: Track): ZonesView {
+  const group = new THREE.Group(), aside = sideOnly(course);
   const a = createFrame(), b = createFrame();
   const curtains = new MeshBuilder();
-  const floor = (zones: readonly TrackZone[], tileOf: (zone: TrackZone) => number, texture: THREE.Texture, light: number): void => {
+  const floor = (track: Track, zones: readonly TrackZone[], tileOf: (zone: TrackZone) => number, texture: THREE.Texture, light: number): void => {
     if (zones.length === 0) return;
     const mesh = new MeshBuilder();
     for (const zone of zones) {
@@ -57,8 +58,10 @@ export function createZonesView(track: Track): ZonesView {
   };
   const chevrons = chevronTexture(), energy = rechargeTexture();
   // Un número entero de flechas: ninguna queda cortada por el final.
-  floor(track.zones.boostPads, ({ length, halfWidth }) => length / Math.max(1, Math.round(length / (PAD_TILE * Math.max(1, halfWidth / PAD_HALF)))), chevrons, PALETTE.boostPad);
-  floor(track.zones.pits, () => PIT_TILE, energy, PIT_CURTAIN);
+  for (const track of aside ? [course, aside] : [course]) {
+    floor(track, track.zones.boostPads, ({ length, halfWidth }) => length / Math.max(1, Math.round(length / (PAD_TILE * Math.max(1, halfWidth / PAD_HALF)))), chevrons, PALETTE.boostPad);
+    floor(track, track.zones.pits, () => PIT_TILE, energy, PIT_CURTAIN);
+  }
   const glow = new THREE.MeshBasicMaterial({
     vertexColors: true, transparent: true, ...LIGHT_BLENDING, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false,
   });

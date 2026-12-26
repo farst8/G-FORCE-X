@@ -1,5 +1,5 @@
 import * as exact from '../math/exact';
-import { Basis, Vec3, lerp } from '../math/vec3';
+import { Basis, Vec3, clamp, lerp } from '../math/vec3';
 
 /** Sección de la pista en una distancia `s`, medida en su línea central. */
 export interface TrackFrame {
@@ -36,6 +36,12 @@ export const createSurfacePoint = (): SurfacePoint => ({
   s: 0, lateral: 0, height: 0, halfWidth: 0, curvature: 0, bend: 0, pos: new Vec3(), basis: new Basis(),
 });
 
+export function copySurface(from: SurfacePoint, to: SurfacePoint): void {
+  to.s = from.s; to.lateral = from.lateral; to.height = from.height; to.halfWidth = from.halfWidth; to.curvature = from.curvature; to.bend = from.bend;
+  to.pos.copy(from.pos);
+  to.basis.copy(from.basis);
+}
+
 export interface ControlPoint {
   readonly pos: Vec3;
   readonly halfWidth: number;
@@ -65,6 +71,8 @@ export function padSize(halfRoad: number): Pick<TrackZone, 'length' | 'halfWidth
 }
 /** Tramo de la vuelta, en unidades. */
 export interface TrackSpan { readonly start: number; readonly length: number }
+/** Tramo sin muros, o sin el de un solo lado: 1 el izquierdo, -1 el derecho. */
+export interface OpenSpan extends TrackSpan { readonly side?: 1 | -1 }
 /** Rampa de salto: dónde empieza a subir, dónde está el filo, dónde termina el escalón y, si se sabe, dónde conviene caer, en unidades. */
 export interface JumpZone { readonly start: number; readonly lip: number; readonly end: number; readonly aim?: number }
 /** Dónde se cae al atajar con una banda: el tramo de más adelante, su carril y, si se sabe, desde qué velocidad se llega y con cuál se pasa uno de largo, en km/h. */
@@ -84,7 +92,7 @@ export interface TrackZones {
   readonly boostPads: readonly TrackZone[];
   readonly pits: readonly TrackZone[];
   /** Tramos sin muros, por los que se puede caer (fzx_course.h, TRACK_SHAPE_BORDERLESS_ROAD). */
-  readonly open: readonly TrackSpan[];
+  readonly open: readonly OpenSpan[];
   /** Tramos bajo techo, dentro de un túnel. */
   readonly tunnels: readonly TrackSpan[];
   readonly loops: readonly TrackSpan[];
@@ -96,8 +104,19 @@ export interface TrackZones {
   readonly mines: readonly MineSpot[];
   /** Muros que se pueden saltar, con la altura desde la que se pasa por encima. Los demás no se acaban nunca. */
   readonly rails: readonly RailSpan[];
+  /** Trozos de calzada que faltan sin que se corte la pista: medio tubo sin suelo, por ejemplo. */
+  readonly holes?: readonly TrackZone[];
+  /** Tubos macizos también por fuera: quien llega volando y no entra por la boca, no está dentro. */
+  readonly shells?: readonly TrackSpan[];
+  /** Tubos de cristal de arriba abajo: solo cambia cómo se ven. */
+  readonly glass?: readonly TrackSpan[];
 }
 const NO_ZONES: TrackZones = { boostPads: [], pits: [], open: [], tunnels: [], loops: [], jumps: [], leaps: [], grounds: [], gaps: [], mines: [], rails: [] };
+
+/** Sección del segundo camino respecto a la de la pista en ese mismo punto: apartada a la izquierda, alzada, y girada sobre sí misma en radianes. */
+export interface SideShape { readonly aside: number; readonly lift: number; readonly roll: number; readonly halfWidth: number; readonly bend: number }
+/** Segundo camino: por dónde va entre `start` y el final, dicho desde la pista, y lo que hay en él. */
+export interface SideRoad { readonly span: TrackSpan; readonly shape: (s: number) => SideShape; readonly zones: Partial<TrackZones>; /** Donde es una rampa maciza, que cierra el paso por la calzada de al lado. */ readonly solid?: TrackSpan; /** Carril por el que se sigue por la pista y carril por el que se entra en este. */ readonly lanes: readonly [number, number] }
 
 /** Por dónde va una zona, y lo que mide a cada lado, a `d` unidades de su principio. */
 export const laneOf = ({ length, lateral, halfWidth, end }: TrackZone, d: number): { readonly lateral: number; readonly halfWidth: number } =>
@@ -131,6 +150,10 @@ const SEARCH_STRIDE = 4;
 const GROUND_CLEARANCE = 420;
 /** Antes del filo de un salto, desde dónde se empieza a mirar adónde caer. */
 const AIM_BEFORE = 120;
+/** Muestras que el segundo camino sigue más allá de sus dos puntas, para que en ellas también se sepa hacia dónde va. */
+const SPARE = 8;
+/** Lo que se perdona al entrar volando por la boca de un tubo: quien pega en el canto, entra. */
+const MOUTH = 90;
 
 /**
  * Circuito cerrado sobre una curva Catmull-Rom (course.c, Course_SplineGetPosition),
@@ -145,7 +168,16 @@ export class Track {
   /** Distancia a la que queda cada punto de control. */
   private readonly knots: number[];
   private readonly frames: TrackFrame[] = [];
+  /** En el segundo camino, lo que mide de verdad cada muestra respecto a la distancia que cuenta: la de la pista, que es la que vale en carrera. */
+  private stretch: Float64Array | null = null;
   private readonly spacing: number;
+  /**
+   * Segundo camino en parte de la vuelta. Es una pista entera, igual que esta salvo entre `span`: así una nave solo tiene que saber por
+   * cuál va. Las distancias son las mismas en las dos, de modo que quien ataja por fuera de una curva gana el sitio que ahorra.
+   */
+  side: { readonly track: Track; readonly span: TrackSpan; readonly solid?: TrackSpan; readonly lanes: readonly [number, number] } | null = null;
+  /** Velocidad por debajo de la cual las paredes no sujetan a la nave, en unidades por paso; 0 si sujetan siempre. */
+  cling = 0;
   private readonly delta = new Vec3();
   private readonly frameA = createFrame();
   private readonly frameB = createFrame();
@@ -214,10 +246,58 @@ export class Track {
     }
   }
 
+  /** Traza el segundo camino. Solo se llama al construir la pista. */
+  branch(points: readonly ControlPoint[], clearance: number | undefined, { span, shape, zones, solid, lanes }: SideRoad): void {
+    const side = new Track(points, { ...NO_ZONES, ...zones }, clearance, this.pull), { frames, spacing } = side, count = frames.length;
+    const start = Math.ceil(span.start / spacing), end = Math.floor((span.start + span.length) / spacing), first = start - SPARE, last = end + SPARE;
+    const stretch = new Float64Array(count).fill(1), left = new Vec3(), d = new Vec3();
+    for (let i = first; i <= last; i++) {
+      const f = frames[i], { aside, lift, roll, halfWidth, bend } = shape(clamp(i, start, end) * spacing);
+      left.copy(f.basis.left);
+      // Se levanta a plomo de la calzada aunque esta baje: en una cuesta, seguir su techo echaría el segundo camino hacia delante y lo doblaría sobre sí mismo.
+      const { forward, up } = f.basis;
+      d.set(forward.x, 0, forward.z).normalize();
+      up.addScaled(d, -up.dot(d)).normalize();
+      f.pos.addScaled(left, aside).addScaled(up, lift);
+      f.basis.up.scale(exact.cos(roll)).addScaled(left, exact.sin(roll));
+      f.halfWidth = halfWidth;
+      f.bend = bend;
+    }
+    // El rumbo, con los vecinos del propio camino.
+    const near = (i: number): TrackFrame => frames[clamp(i, first, last)];
+    for (let i = first; i <= last; i++) {
+      d.subVectors(near(i + 1).pos, near(i - 1).pos);
+      stretch[i] = d.length() / ((Math.min(last, i + 1) - Math.max(first, i - 1)) * spacing);
+      frames[i].basis.forward.copy(d).normalize();
+      frames[i].basis.orthonormalizeAroundForward();
+    }
+    for (let i = first; i <= last; i++) {
+      const { forward } = near(i + 1).basis, back = near(i - 1).basis.forward, run = (Math.min(last, i + 1) - Math.max(first, i - 1)) * spacing * stretch[i];
+      frames[i].curvature = d.subVectors(forward, back).dot(frames[i].basis.left) / run;
+      frames[i].rise = d.dot(frames[i].basis.up) / run;
+    }
+    side.stretch = stretch;
+    this.side = { track: side, span: { start: start * spacing, length: (end - start) * spacing }, solid, lanes };
+  }
+
+  /** ¿Hay dos caminos en `s`? */
+  isSplit(s: number): boolean {
+    const { side } = this;
+    return side !== null && this.wrap(s - side.span.start) < side.span.length;
+  }
+
   /** Distancia que corresponde a una fracción de la vuelta medida en planta, sin contar las cuestas. */
   fromPlan(fraction: number): number {
     const x = fraction * (this.knots.length - 1), i = Math.min(this.knots.length - 2, Math.floor(x));
     return lerp(this.knots[i], this.knots[i + 1], x - i);
+  }
+
+  /** Lo contrario: la fracción en planta de una distancia. */
+  toPlan(s: number): number {
+    const { knots } = this;
+    let i = 0;
+    while (i < knots.length - 2 && knots[i + 1] <= s) i++;
+    return (i + (s - knots[i]) / (knots[i + 1] - knots[i])) / (knots.length - 1);
   }
 
   wrap(s: number): number { return ((s % this.length) + this.length) % this.length; }
@@ -266,7 +346,8 @@ export class Track {
       const along = this.delta.dot(f.basis.forward);
       if (Math.abs(along) < 0.05) break;
       // El avance por punto se encoge o se estira según se esté por dentro o por fuera de la curva, también en vertical.
-      s += along / Math.max(0.3, 1 - f.curvature * this.delta.dot(f.basis.left) - f.rise * this.delta.dot(f.basis.up));
+      const step = along / Math.max(0.3, 1 - f.curvature * this.delta.dot(f.basis.left) - f.rise * this.delta.dot(f.basis.up));
+      s += this.stretch ? step / this.stretch[Math.floor(this.wrap(s) / this.spacing) % this.stretch.length] : step;
     }
     out.s = this.wrap(s);
     this.sample(out.s, f);
@@ -313,12 +394,14 @@ export class Track {
       const height = delta.dot(f.basis.up), edge = bare !== margin && this.isOpen(i * this.spacing) ? bare : margin;
       if (height < -depth || height >= lowest) continue;
       if (Math.abs(delta.dot(f.basis.left)) > f.halfWidth + (height < low ? edge : 0) || Math.abs(delta.dot(f.basis.forward)) > along) continue;
+      if (this.isShell(i * this.spacing) && !this.isWithin(f, pos)) continue;
       lowest = height;
       found = i * this.spacing;
     }
     if (found < 0) return false;
     this.locate(pos, found, out);
-    return !this.isGap(out.s) && Math.abs(out.lateral) <= out.halfWidth + (out.height < low ? (this.isOpen(out.s) ? bare : margin) : 0);
+    if (this.isShell(out.s) && !this.isWithin(this.sample(out.s, this.frameB), pos)) return false;
+    return !this.isGap(out.s) && !this.isHole(out.s, out.lateral) && Math.abs(out.lateral) <= out.halfWidth + (out.height < low ? (this.isOpen(out.s) ? bare : margin) : 0);
   }
 
   /** Altura del asfalto más bajo que hay alrededor de un punto; infinita si no hay ninguno. */
@@ -331,9 +414,36 @@ export class Track {
     return lowest;
   }
 
-  /** Indica si en `s` la pista no tiene muros. */
-  isOpen(s: number): boolean {
-    return this.zones.open.some((o) => this.wrap(s - o.start) < o.length);
+  /** Un tubo transparente entero. */
+  isGlass(s: number): boolean {
+    const { glass } = this.zones;
+    return glass !== undefined && glass.some((t) => this.wrap(s - t.start) < t.length);
+  }
+
+  /** Un tubo macizo visto desde el aire. */
+  isShell(s: number): boolean {
+    const { shells } = this.zones;
+    return shells !== undefined && shells.some((t) => this.wrap(s - t.start) < t.length);
+  }
+
+  /** ¿Está el punto dentro del tubo, y no por fuera ni por encima? */
+  private isWithin(f: TrackFrame, pos: Vec3): boolean {
+    // Donde aún se está abriendo o cerrando, casi plana, no hay techo por el que confundirse.
+    if (f.bend < 0.5) return true;
+    const radius = (2 * f.halfWidth) / f.bend, { delta } = this;
+    delta.subVectors(pos, f.pos);
+    return exact.hypot(delta.dot(f.basis.left), delta.dot(f.basis.up) - radius) < radius + MOUTH;
+  }
+
+  /** Indica si en `s` la pista no tiene muros. @param side si solo importa un lado: 1 el izquierdo, -1 el derecho */
+  isOpen(s: number, side = 0): boolean {
+    return this.zones.open.some((o) => (side === 0 || o.side === undefined || o.side === side) && this.wrap(s - o.start) < o.length);
+  }
+
+  /** Indica si ahí falta un trozo de calzada. */
+  isHole(s: number, lateral: number): boolean {
+    const { holes } = this.zones;
+    return holes !== undefined && holes.some((z) => covers(z, this.wrap(s - z.start), lateral));
   }
 
   /** Indica si en `s` no hay pista, sino un hueco. */

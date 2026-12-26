@@ -67,7 +67,7 @@ export function placeLandmarks(track: Track, hoops = true): Landmark[] {
   for (let i = 1; i < count; i++) {
     const s = (i * track.length) / count;
     if (s < START_CLEARANCE || track.length - s < START_CLEARANCE) continue;
-    if (Math.abs(track.sample(s, f).bend) > 0.001 || track.isCovered(s) || track.isLoop(s)) continue;
+    if (Math.abs(track.sample(s, f).bend) > 0.001 || track.isCovered(s) || track.isLoop(s) || track.isSplit(s)) continue;
     if (onEdge && !hoops && Math.abs(f.basis.left.y) > UPRIGHT) continue;
     if (track.zones.jumps.some((jump) => overJump(jump, s)) || overCrest(s)) continue;
     if (track.zones.leaps.some(({ start, landing }) => track.wrap(s - start) < LEAP_FLIGHT || (landing && Math.min(track.wrap(s - landing.s), track.wrap(landing.s - s)) < LEAP_LANDING))) continue;

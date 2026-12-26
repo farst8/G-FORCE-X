@@ -8,6 +8,7 @@ import { createEclipse } from './eclipse';
 import type { Theme } from './palette';
 import { PLANET_SPAN, planetTexture } from './planet';
 import { createOrbitSky } from './station/orbitSky';
+import { createRingedSky } from './station/ringedSky';
 import { createSunset } from './sunset';
 import { glowTexture } from './textures';
 
@@ -112,7 +113,7 @@ export function stars(lowest = 0.5): THREE.Points {
 /** Cielo que sigue a la cámara. La bóveda se dibuja la última de lo opaco, solo donde no hay nada delante. */
 export function createSky(theme: Theme): THREE.Group {
   const group = new THREE.Group();
-  if (theme.place === 'orbit') group.add(...createOrbitSky(theme, lightFrom(theme), SKY_RADIUS, stars(1)));
+  if (theme.place === 'orbit') group.add(...(theme.ringed ? createRingedSky : createOrbitSky)(theme, lightFrom(theme), SKY_RADIUS, stars(1)));
   else if (theme.eclipse) group.add(...createEclipse(theme, lightFrom(theme), SKY_RADIUS, stars()));
   else if (theme.dusk) group.add(...createSunset(theme, lightFrom(theme), SKY_RADIUS));
   else {

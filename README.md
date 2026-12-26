@@ -20,6 +20,8 @@ Nothing to install. On a computer, play with a keyboard or a controller. On a ph
 | **Firefly Hollow.** The jungle closes over the track. Follow the fireflies | **Thunder Falls.** Down the face of a waterfall, back up on a geyser |
 | ![Ships race along the spine of a giant skeleton towards its skull, under a solar eclipse](docs/img/bones.jpg) | ![Ships race through a city that curves up overhead, inside a giant space station](docs/img/starwheel.jpg) |
 | **Leviathan Bones.** Along the spine, out through the jaws and back between the ribs | **Starwheel.** Around the inside of a space station, until the city hangs overhead |
+| ![A ship starts a steep drop between two towers, towards a sea of clouds](docs/img/skyfall.jpg) | ![A ship races along the outside of a giant tube, beside an artificial sun inside a cage of rings](docs/img/hyperion.jpg) |
+| **Skyfall Abyss.** Straight down through the clouds, then from wall to wall | **Hyperion Twin.** Two ways along the same tube: inside it or on its back |
 
 ## What you can do
 

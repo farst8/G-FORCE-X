@@ -137,8 +137,8 @@ export class Race {
     this.pilots = stats.map(() => new Autopilot(track));
     // Un segundo jugador ocupa el sitio del primer rival: los demás conservan su número.
     const entries = RIVALS.slice(extra, extra + rivals);
-    const corners = new CornerLimits(track, rules.freeFlight);
-    this.drivers = entries.map(() => new RivalDriver(track, corners, random, hunt, rules));
+    const corners = new CornerLimits(track, rules.freeFlight), beside = track.side ? new CornerLimits(track.side.track, rules.freeFlight) : undefined;
+    this.drivers = entries.map(() => new RivalDriver(track, corners, random, hunt, rules, beside));
     const machine = (ship: number): MachineStats => {
       if (!hunt) return computeStats(SHIPS[ship], SHIPS[ship].engine);
       const own = computeStats(SHIPS[ship], random() * HUNTED_ENGINE);

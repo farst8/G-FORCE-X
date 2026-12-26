@@ -79,7 +79,7 @@ export class EditorScreen {
   private tool: Tool = 'corners';
   private newPiece: PieceKind = 'jump';
   private newItem: ItemKind = 'boost';
-  private shape: Model = { ribs: [], tall: 1, kilometres: 0 };
+  private shape: Model = { ribs: [], side: null, tall: 1, kilometres: 0 };
   /** Lo que se está arrastrando: algo de la planta o de la tira, o la vista entera. */
   private drag: { readonly from: 'plan' | 'strip' | 'view'; x: number; y: number } | null = null;
   private unsaved = false;

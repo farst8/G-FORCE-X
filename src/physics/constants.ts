@@ -75,6 +75,9 @@ export const AIR_PITCH = 0.15;
 export const RIDGE_PITCH = 0.4;
 /** Velocidad con la que la nave se alinea con la pista. */
 export const ALIGN_RATE = 0.19;
+/** Desde qué coseno entre el techo de la nave y el de la calzada se considera que ha caído del revés, y lo que rueda entonces de lado (propio). */
+export const FLIP_FACING = 0.3;
+export const FLIP_RATE = 0.35;
 
 // --- Bandas de salto (course_gadgets.c, Course_JumpsInit; racer.c, jumpBoost) ---
 /** Fondo y alto de la banda. */
@@ -99,7 +102,16 @@ export const LANDING_DEPTH = 58;
 export const LANDING_BUMP = 4;
 /** Hasta dónde se mira si queda asfalto al que llegar: por debajo del más hondo, es una caída. */
 export const LEAP_REACH = 1500;
+/** Volando sobre un hueco: hasta dónde llega un salto por la pista, y a qué altura sobre un tramo más lejano ya se va a caer en él (propio). */
+export const GAP_REACH = 6000;
+export const GAP_PASSING = 120;
 
+// --- Bifurcaciones (propias: en el original no hay) ---
+/** Hasta dónde, desde que se abre el segundo camino, se puede entrar en él rodando, y el escalón que se sube. */
+export const FORK_ENTRY = 420;
+export const FORK_STEP = 22;
+/** Lo que se queda la nave por fuera de la rampa del segundo camino: media nave. */
+export const RAMP_SKIN = 21;
 // --- Minas (racer.c, RACER_STATE_TOUCHING_LANDMINE) ---
 /** Distancia a la que estalla, golpe hacia arriba y daño. */
 export const MINE_REACH = 30;

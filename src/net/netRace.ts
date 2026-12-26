@@ -95,7 +95,7 @@ export class NetRace implements RaceView {
     this.out = this.log.map(() => false);
     this.orders = blankOrders(players);
     this.given = [...this.orders];
-    this.memento = new Memento([race, dice], [track, race.rules, ...ships.map((ship) => ship.stats)]);
+    this.memento = new Memento([race, dice], [track, ...(track.side ? [track.side.track] : []), race.rules, ...ships.map((ship) => ship.stats)]);
   }
 
   get endless(): boolean { return this.race.endless; }

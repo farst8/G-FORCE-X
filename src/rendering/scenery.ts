@@ -223,7 +223,9 @@ export function createScenery(track: Track, name: string, theme: Theme, landmark
     if (theme.place === 'desert') group.add(createDesertTown(theme, track.ground, line, bounds));
     else raiseCity(own?.city ?? (theme.place === 'city' ? METRO_CITY : theme.place === 'abyss' ? ABYSS_CITY : theme.place === 'arena' ? ARENA_CITY : DISTRICT_CITY), track.ground);
     if (theme.place === 'abyss') {
+      const skyline = plan?.lofty && sky.getObjectByName(SKYLINE);
       living.push(new AbyssMist(theme, track.ground, center, size));
+      if (skyline) living.push(sinkSkyline(skyline, track.ground));
       track.sample(0, f);
       lookout.set(f.pos.x, f.pos.y + 420, f.pos.z);
     }

@@ -18,14 +18,14 @@ const TAPER = 260;
 export const point = (f: TrackFrame, side: number, height: number): Vec3 =>
   Track.sectionPoint(f, side, height, new Vec3());
 
-/** Arcén entre el borde de la física y el muro dibujado, en unidades. */
-export function shoulder(track: Track, s: number, f: TrackFrame): number {
+/** Arcén entre el borde de la física y el muro dibujado, en unidades. @param side si solo importa un lado: 1 el izquierdo, -1 el derecho */
+export function shoulder(track: Track, s: number, f: TrackFrame, side = 0): number {
   let room = 1;
-  for (let d = 0; d <= TAPER && room > 0; d += 20) if (track.isOpen(s + d) || track.isOpen(s - d)) room = Math.min(room, d / TAPER);
+  for (let d = 0; d <= TAPER && room > 0; d += 20) if (track.isOpen(s + d, side) || track.isOpen(s - d, side)) room = Math.min(room, d / TAPER);
   // En el tubo y el cilindro cerrados no hay muros; la transición es continua.
   return WALL_GAP * room * clamp(1.6 - Math.abs(f.bend) / Math.PI, 0, 1);
 }
 
-/** Dónde empieza el muro a cada lado. */
-export const roadHalf = (track: Track, s: number, f: TrackFrame): number => f.halfWidth + shoulder(track, s, f);
+/** Dónde empieza el muro a cada lado; sin decir cuál, en el más estrecho de los dos. */
+export const roadHalf = (track: Track, s: number, f: TrackFrame, side = 0): number => f.halfWidth + shoulder(track, s, f, side);
 

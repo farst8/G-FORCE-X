@@ -3,8 +3,10 @@ import { valueNoise } from '../math/noise';
 import type { Theme } from './palette';
 
 const SIZE = 256;
-/** Alturas de las dos capas sobre las calles, y tamaño de su dibujo. */
-const LAYERS = [{ height: 620, tile: 9000, opacity: 0.62 }, { height: 1180, tile: 14500, opacity: 0.36 }] as const;
+/** Una lámina de bruma: altura sobre las calles, tamaño de su dibujo, lo que tapa y a partir de qué espesor (menos, más cerrada: 0,4 si no se dice). */
+export interface Sheet { readonly height: number; readonly tile: number; readonly opacity: number; readonly from?: number }
+/** Las dos de siempre, al fondo de la ciudad. */
+const LAYERS: readonly Sheet[] = [{ height: 620, tile: 9000, opacity: 0.62 }, { height: 1180, tile: 14500, opacity: 0.36 }];
 
 /** Jirones que se repiten sin costuras. */
 function shreds(): THREE.DataTexture {
@@ -28,14 +30,15 @@ function shreds(): THREE.DataTexture {
   return texture;
 }
 
-/** Bruma del abismo: dos capas de jirones entre las torres, encendidas desde abajo por las calles que no se ven. */
+/** Bruma del abismo: capas de jirones entre las torres, encendidas desde abajo por las calles que no se ven. */
 export class AbyssMist {
   readonly group = new THREE.Group();
   private readonly time = { value: 0 };
 
-  constructor(theme: Theme, ground: number, center: THREE.Vector2, size: number) {
-    const relief = { value: shreds() }, { warm = 0, cold = 0 } = theme.smog ?? {};
-    for (const { height, tile, opacity } of LAYERS) {
+  /** @param tints los dos colores entre los que va, si no son los de la niebla de las calles */
+  constructor(theme: Theme, ground: number, center: THREE.Vector2, size: number, layers: readonly Sheet[] = LAYERS, tints?: { readonly warm: number; readonly cold: number }) {
+    const relief = { value: shreds() }, { warm = 0, cold = 0 } = tints ?? theme.smog ?? {};
+    for (const { height, tile, opacity, from = 0.4 } of layers) {
       const material = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
         uniforms: { relief, time: this.time, warm: { value: new THREE.Color(warm) }, cold: { value: new THREE.Color(cold) } },
@@ -55,7 +58,7 @@ void main() {
   vec2 drift = time * vec2( 26.0, 11.0 );
   float wide = texture2D( relief, ( vPlace.xz + drift ) / ${tile.toFixed(1)} ).r;
   float fine = texture2D( relief, ( vPlace.zx - drift * 1.7 ) / ${(tile * 0.29).toFixed(1)} ).r;
-  float body = wide * 0.68 + fine * 0.32, cover = smoothstep( 0.4, 0.68, body );
+  float body = wide * 0.68 + fine * 0.32, cover = smoothstep( ${from.toFixed(2)}, ${(from + 0.28).toFixed(2)}, body );
   // Los claros dejan pasar la luz de las calles; el cuerpo de la nube queda más oscuro.
   vec3 tint = mix( warm, cold, smoothstep( 0.35, 0.65, texture2D( relief, vPlace.xz / 38000.0 ).r ) );
   float away = distance( vPlace, cameraPosition );

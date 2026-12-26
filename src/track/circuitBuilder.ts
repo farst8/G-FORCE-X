@@ -1,8 +1,8 @@
 import * as exact from '../math/exact';
 import { Vec3, clamp } from '../math/vec3';
-import { LEAP_PAD_LENGTH } from '../physics/constants';
+import { KMH_PER_UNIT, LEAP_PAD_LENGTH } from '../physics/constants';
 import { aimLeap, sightings } from './leapAim';
-import type { ControlPoint, GroundKind, JumpZone, LeapPad, TrackSpan, TrackZone } from './track';
+import type { ControlPoint, GroundKind, JumpZone, LeapPad, OpenSpan, SideShape, TrackSpan, TrackZone, TrackZones } from './track';
 import { Track, createFrame, padSize } from './track';
 
 /** Vértice del trazado en planta, redondeado con un arco de radio `radius`. */
@@ -66,6 +66,24 @@ export interface PlungeSpec {
  */
 export interface LeapSpec { readonly at: number; readonly lateral: number; readonly halfWidth: number; readonly to?: readonly [number, number] | 'find' }
 
+/**
+ * Segundo camino: entre `from` y `to`, y con una rampa maciza hasta `solid`. `shape` dice por dónde va su calzada respecto a la de la
+ * pista en cada sitio. `lanes` son los carriles por los que se sigue por la pista y por los que se entra en él. Los carriles de sus
+ * zonas se miden sobre su propia calzada.
+ */
+export interface SideSpec {
+  readonly from: number;
+  readonly to: number;
+  readonly solid: number;
+  readonly lanes: readonly [number, number];
+  shape(at: number): SideShape;
+  readonly boostPads: readonly ZoneSpec[];
+  readonly pits?: readonly ZoneSpec[];
+  readonly open: CircuitSpec['open'];
+  /** Donde le falta la calzada: del filo de su rampa a donde vuelve a empezar, y dónde conviene caer. */
+  readonly gaps?: ReadonlyArray<readonly [number, number, number]>;
+}
+
 export interface CircuitSpec {
   readonly corners: ReadonlyArray<Corner | Loop> | Oval | Box | Drawn;
   /** Posición de la salida dentro de la recta que cierra el trazado, de 0 a 1. En un óvalo o en lo ya dibujado no cuenta. */
@@ -90,10 +108,21 @@ export interface CircuitSpec {
   readonly padsToScale?: boolean;
   readonly pits: readonly ZoneSpec[];
   readonly grounds?: readonly GroundSpec[];
-  /** Tramos sin muros: [desde, hasta] en fracción de vuelta. */
-  readonly open: ReadonlyArray<readonly [number, number]>;
+  /** Tramos sin muros: [desde, hasta] en fracción de vuelta, y el lado si solo falta uno: 1 el izquierdo, -1 el derecho. */
+  readonly open: ReadonlyArray<readonly [number, number, (1 | -1)?]>;
   /** Tramos dentro de un túnel, igual. */
   readonly tunnels?: ReadonlyArray<readonly [number, number]>;
+  /** Tubos macizos por fuera, que se pueden pasar por encima. */
+  readonly shells?: ReadonlyArray<readonly [number, number]>;
+  /** Tubos de cristal de arriba abajo, igual: solo cambia cómo se ven. */
+  readonly glass?: ReadonlyArray<readonly [number, number]>;
+  /** Trozos de calzada que faltan. */
+  readonly holes?: readonly ZoneSpec[];
+  /** Minas: fracción de vuelta y carril. */
+  readonly mines?: ReadonlyArray<readonly [number, number]>;
+  readonly side?: SideSpec;
+  /** Velocidad, en km/h, por debajo de la cual la nave resbala por las paredes. */
+  readonly cling?: number;
   /** Las fracciones de saltos y zonas se miden en planta, como las alturas. En una pista con muchas cuestas no es lo mismo que por el asfalto. */
   readonly byPlan?: boolean;
   /** Lo que tira la pendiente de las naves, en partes de la gravedad. */
@@ -137,7 +166,7 @@ type LoopProfile = ReadonlyArray<{ readonly along: number; readonly y: number; r
 const LOOPS_KEPT = 32;
 const loopsMade = new Map<number, LoopProfile>();
 /** Perfil de un looping de radio mínimo `radius`: avance, altura e inclinación en cada paso. */
-function loopProfile(radius: number): LoopProfile {
+export function loopProfile(radius: number): LoopProfile {
   const made = loopsMade.get(radius) ?? drawLoop(radius);
   if (loopsMade.size >= LOOPS_KEPT && !loopsMade.has(radius)) loopsMade.clear();
   loopsMade.set(radius, made);
@@ -413,14 +442,15 @@ export function buildCircuit(spec: CircuitSpec, proven = true): Track {
     return { start: zone.start, length: Math.max(z.length, size.length), lateral: clamp(z.lateral, -room, room), halfWidth };
   };
   const ramps = findJumps(bare, jumps, along);
-  const stretch = ([from, to]: readonly [number, number]): TrackSpan => ({ start: along(from), length: along(to) - along(from) });
+  const stretch = ([from, to]: readonly [number, number, ...unknown[]]): TrackSpan => ({ start: along(from), length: along(to) - along(from) });
+  const openStretch = (o: CircuitSpec['open'][number]): OpenSpan => ({ ...stretch(o), ...(o[2] ? { side: o[2] } : {}) });
   const leaps = (spec.leaps ?? []).map(({ at, lateral, halfWidth, to }): LeapPad => ({
     start: along(at), length: LEAP_PAD_LENGTH, lateral, halfWidth, landing: to && to !== 'find' ? { s: along(to[0]), lateral: to[1] } : null,
   }));
-  const track = new Track(points, {
+  const zones: TrackZones = {
     boostPads: spec.boostPads.map(placePad),
     pits: spec.pits.map(place),
-    open: spec.open.map(stretch),
+    open: spec.open.map(openStretch),
     tunnels: (spec.tunnels ?? []).map(stretch),
     // En el cuadrado de pie toda la vuelta es un looping, y en lo ya dibujado puede serlo: no hay ninguno que distinguir del resto.
     loops: spec.roll || twisted ? [] : findLoops(bare),
@@ -428,8 +458,24 @@ export function buildCircuit(spec: CircuitSpec, proven = true): Track {
     grounds: (spec.grounds ?? []).map((g) => ({ ...place(g), kind: g.kind })),
     leaps,
     gaps: ramps.filter((_, i) => jumps[i].hollow).map(({ lip, end }) => ({ start: lip, length: end - lip })),
-    mines: [], rails: [],
-  }, spec.clearance, spec.pull);
+    mines: (spec.mines ?? []).map(([at, lateral]) => ({ s: along(at), lateral })), rails: [],
+    ...(spec.holes ? { holes: spec.holes.map(place) } : {}),
+    ...(spec.shells ? { shells: spec.shells.map(stretch) } : {}),
+    ...(spec.glass ? { glass: spec.glass.map(stretch) } : {}),
+  };
+  const track = new Track(points, zones, spec.clearance, spec.pull);
+  if (spec.cling) track.cling = spec.cling / KMH_PER_UNIT;
+  if (spec.side) {
+    const { side } = spec, span = stretch([side.from, side.to]), away = ({ start }: TrackSpan): boolean => start < span.start || start >= span.start + span.length;
+    track.branch(points, spec.clearance, {
+      span, lanes: side.lanes, solid: stretch([side.from, side.solid]), shape: (s) => side.shape(spec.byPlan ? bare.toPlan(s) : s / length),
+      // Fuera de él vale lo mismo que por la pista.
+      zones: {
+        boostPads: [...zones.boostPads.filter(away), ...side.boostPads.map(place)], pits: [...zones.pits.filter(away), ...(side.pits ?? []).map(place)], open: [...zones.open.filter(away), ...side.open.map(openStretch)],
+        jumps: [...zones.jumps.filter(({ lip }) => away({ start: lip, length: 0 })), ...(side.gaps ?? []).map(([lip, end, aim]) => ({ start: span.start, lip: along(lip), end: along(end), aim: along(aim) }))], gaps: [...zones.gaps.filter(away), ...(side.gaps ?? []).map(stretch)], grounds: zones.grounds.filter(away), holes: zones.holes?.filter(away), shells: zones.shells?.filter(away), tunnels: zones.tunnels, mines: zones.mines.filter(({ s }) => away({ start: s, length: 0 })),
+      },
+    });
+  }
   // Para saber dónde caen hay que volarlas en la pista ya hecha.
   spec.leaps?.forEach(({ to }, i) => { if (to === 'find') leaps[i] = { ...leaps[i], landing: proven ? aimLeap(track, leaps[i]) : sightings(track, leaps[i])[0]?.landing ?? null }; });
   return track;

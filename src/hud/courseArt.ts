@@ -19,11 +19,13 @@ export const UNITS_PER_KM = (3600 * STEPS_PER_SECOND) / KMH_PER_UNIT;
 
 /** Mancha de hielo o de barro: qué parte del ancho ocupa, de 0 en el borde izquierdo a 1 en el derecho. */
 interface Patch { readonly kind: 'ice' | 'mud'; readonly from: number; readonly to: number }
-interface Rib { readonly left: Vec3; readonly right: Vec3; readonly mark: 'road' | 'pad' | 'leap' | 'pit' | 'start'; readonly open: boolean; /** Aquí no hay pista: se pasa volando. */ readonly gap: boolean; readonly patch: Patch | null }
+interface Rib { readonly left: Vec3; readonly right: Vec3; readonly mark: 'road' | 'pad' | 'leap' | 'pit' | 'start'; /** Sin muro a la izquierda y a la derecha. */ readonly open: readonly [boolean, boolean]; /** Aquí no hay pista: se pasa volando. */ readonly gap: boolean; readonly patch: Patch | null }
 
 /** Maqueta de un trazado: la cinta de la pista centrada en el origen y con radio 1. */
 export interface Model {
   readonly ribs: readonly Rib[];
+  /** El segundo camino, si la pista se parte en dos, y en qué parte de la vuelta empieza y acaba. */
+  readonly side: { readonly ribs: readonly Rib[]; readonly from: number; readonly to: number } | null;
   readonly kilometres: number;
   /** Lo más que se aparta del centro en la pantalla, a lo alto, mientras gira. */
   readonly tall: number;
@@ -45,31 +47,34 @@ export function modelOf(course: CourseSpec): Model {
 export const lengthOf = (course: CourseSpec): string => `${modelOf(course).kilometres.toFixed(1)} km${course.laps ? `, ${course.laps} laps` : ''}`;
 
 export function buildModel(track: Track): Model {
-  const { length, zones } = track, frame = createFrame(), points = Math.round(clamp(length / POINT_EVERY, ...POINTS));
+  const { length, side } = track, frame = createFrame(), points = Math.round(clamp(length / POINT_EVERY, ...POINTS));
   const inside = (list: readonly TrackZone[], s: number): boolean => list.some(({ start, length: long }) => track.wrap(s - start + length / points) < long + length / points);
-  const patchAt = (s: number, halfWidth: number): Patch | null => {
-    const zone = zones.grounds.find((one) => inside([one], s));
+  const patchAt = (road: Track, s: number, halfWidth: number): Patch | null => {
+    const zone = road.zones.grounds.find((one) => inside([one], s));
     if (!zone) return null;
     const across = (lateral: number): number => Math.min(1, Math.max(0, 0.5 - lateral / (halfWidth * 2)));
     return { kind: zone.kind, from: across(zone.lateral + zone.halfWidth), to: across(zone.lateral - zone.halfWidth) };
   };
-  const raw = Array.from({ length: points }, (_, i) => {
-    const s = (i / points) * length, { pos, basis: { left, up }, halfWidth } = track.sample(s, frame);
+  const ribAt = (road: Track, i: number) => {
+    const s = (i / points) * length, { zones } = road, { pos, basis: { left, up }, halfWidth } = road.sample(s, frame);
     return {
-      pos: new Vec3().copy(pos), left: new Vec3().copy(left), up: new Vec3().copy(up), halfWidth, open: track.isOpen(s), gap: track.isGap(s), patch: patchAt(s, halfWidth),
+      pos: new Vec3().copy(pos), left: new Vec3().copy(left), up: new Vec3().copy(up), halfWidth, open: [road.isOpen(s, 1), road.isOpen(s, -1)] as const, gap: road.isGap(s), patch: patchAt(road, s, halfWidth),
       mark: i === 0 ? 'start' as const : inside(zones.leaps, s) ? 'leap' as const : inside(zones.pits, s) ? 'pit' as const : inside(zones.boostPads, s) ? 'pad' as const : 'road' as const,
     };
-  });
+  };
+  const first = side ? Math.ceil((side.span.start / length) * points) : 0, last = side ? Math.floor(((side.span.start + side.span.length) / length) * points) : -1;
+  const raw = Array.from({ length: points }, (_, i) => ribAt(track, i)), fork = side ? Array.from({ length: last - first + 1 }, (_, i) => ribAt(side.track, first + i)) : [];
   const middle = (axis: 'x' | 'y' | 'z'): number => (Math.min(...raw.map(({ pos }) => pos[axis])) + Math.max(...raw.map(({ pos }) => pos[axis]))) / 2;
   const centre = new Vec3(middle('x'), middle('y'), middle('z'));
   // Hasta el borde de la calzada: una explanada ancha en la punta también tiene que caber.
-  const reach = Math.max(...raw.map(({ pos, halfWidth }) => new Vec3().subVectors(pos, centre).length() + halfWidth * WIDEN));
-  const ribs = raw.map(({ pos, left, halfWidth, mark, open, gap, patch }) => {
+  const reach = Math.max(...[...raw, ...fork].map(({ pos, halfWidth }) => new Vec3().subVectors(pos, centre).length() + halfWidth * WIDEN));
+  const thread = (list: typeof raw): Rib[] => list.map(({ pos, left, halfWidth, mark, open, gap, patch }) => {
     const at = new Vec3().subVectors(pos, centre).scale(1 / reach), wide = Math.max(THINNEST, (halfWidth * WIDEN) / reach);
     return { left: new Vec3().copy(at).addScaled(left, wide), right: new Vec3().copy(at).addScaled(left, -wide), mark, open, gap, patch };
   });
-  const tall = Math.max(...ribs.flatMap(({ left, right }) => [left, right]).map(({ x, y, z }) => Math.hypot(x, z) * Math.sin(LEAN) + Math.abs(y) * Math.cos(LEAN)));
-  return { ribs, tall, kilometres: length / UNITS_PER_KM };
+  const ribs = thread(raw), aside = thread(fork);
+  const tall = Math.max(...[...ribs, ...aside].flatMap(({ left, right }) => [left, right]).map(({ x, y, z }) => Math.hypot(x, z) * Math.sin(LEAN) + Math.abs(y) * Math.cos(LEAN)));
+  return { ribs, tall, side: side && { ribs: aside, from: first / points, to: last / points }, kilometres: length / UNITS_PER_KM };
 }
 
 type Point = readonly [x: number, y: number, ...rest: number[]];
@@ -80,7 +85,7 @@ const PAINT = { pad: [255, 214, 64], leap: [77, 255, 142], pit: [255, 122, 190],
  * Dibuja la maqueta como un holograma, girada y algo ladeada para que se lean los loopings y los cruces.
  * @param angle giro, en radianes; @param color el de la pista; @param shown parte de la vuelta que ya se ha trazado, de 0 a 1
  */
-export function drawModel(canvas: HTMLCanvasElement, { ribs, tall }: Model, angle: number, color: number, shown = 1): void {
+export function drawModel(canvas: HTMLCanvasElement, { ribs, side, tall }: Model, angle: number, color: number, shown = 1): void {
   const c = canvas.getContext('2d');
   if (!c) return;
   const { width, height } = canvas, size = Math.min(width * 0.5, height * 0.74, (height * TALLEST) / tall), sin = Math.sin(angle), cos = Math.cos(angle), tip = Math.sin(LEAN), flat = Math.cos(LEAN);
@@ -89,11 +94,11 @@ export function drawModel(canvas: HTMLCanvasElement, { ribs, tall }: Model, angl
     const across = x * cos - z * sin, deep = x * sin + z * cos, near = deep * flat + y * tip, scale = size / (1 - near * 0.16);
     return [width / 2 + across * scale, height / 2 + (deep * tip - y * flat) * scale, near];
   };
-  const edges = ribs.map(({ left, right, mark, open, gap, patch }) => ({ left: project(left), right: project(right), mark, open, gap, patch }));
-  const pieces = edges.slice(0, Math.ceil(edges.length * shown)).map((from, i) => {
-    const to = edges[(i + 1) % edges.length];
-    return { from, to, near: (from.left[2] + from.right[2] + to.left[2] + to.right[2]) / 4 };
-  }).filter(({ from }) => !from.gap).sort((a, b) => a.near - b.near);
+  const flatten = ({ left, right, mark, open, gap, patch }: Rib) => ({ left: project(left), right: project(right), mark, open, gap, patch }), edges = ribs.map(flatten), fork = side?.ribs.map(flatten) ?? [];
+  type Edge = (typeof edges)[number];
+  const piece = (from: Edge, to: Edge) => ({ from, to, near: (from.left[2] + from.right[2] + to.left[2] + to.right[2]) / 4 });
+  const branch = side ? fork.slice(0, -1).filter((_, i) => side.from + (i / fork.length) * (side.to - side.from) < shown).map((from, i) => piece(from, fork[i + 1])) : [];
+  const pieces = [...edges.slice(0, Math.ceil(edges.length * shown)).map((from, i) => piece(from, edges[(i + 1) % edges.length])), ...branch].filter(({ from }) => !from.gap).sort((a, b) => a.near - b.near);
   c.clearRect(0, 0, width, height);
   c.lineCap = 'round';
   c.lineJoin = 'round';
@@ -129,14 +134,16 @@ export function drawModel(canvas: HTMLCanvasElement, { ribs, tall }: Model, angl
       c.fill();
     }
     // Sin muro, el borde se queda en un hilo.
-    c.lineWidth = line * (0.7 + 0.5 * light) * (from.open ? 0.45 : 1);
-    c.strokeStyle = `rgba(${main.map((v) => Math.round(v + (255 - v) * 0.35)).join()}, ${((0.35 + 0.65 * light) * (from.open ? 0.4 : 1)).toFixed(2)})`;
-    c.beginPath();
-    c.moveTo(from.left[0], from.left[1]);
-    c.lineTo(to.left[0], to.left[1]);
-    c.moveTo(from.right[0], from.right[1]);
-    c.lineTo(to.right[0], to.right[1]);
-    c.stroke();
+    const rail = (open: boolean, sides: readonly (readonly [Point, Point])[]): void => {
+      c.lineWidth = line * (0.7 + 0.5 * light) * (open ? 0.45 : 1);
+      c.strokeStyle = `rgba(${main.map((v) => Math.round(v + (255 - v) * 0.35)).join()}, ${((0.35 + 0.65 * light) * (open ? 0.4 : 1)).toFixed(2)})`;
+      c.beginPath();
+      for (const [p, q] of sides) { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); }
+      c.stroke();
+    };
+    const [openLeft, openRight] = from.open, left = [from.left, to.left] as const, right = [from.right, to.right] as const;
+    if (openLeft === openRight) rail(openLeft, [left, right]);
+    else { rail(openLeft, [left]); rail(openRight, [right]); }
   }
 }
 

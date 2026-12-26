@@ -1,7 +1,7 @@
 import * as exact from '../math/exact';
 import { Basis, Vec3, clamp, lerp } from '../math/vec3';
-import type { GroundKind, Track } from '../track/track';
-import { createFrame, createSurfacePoint, isClosedSection, isDive, isSteep } from '../track/track';
+import type { GroundKind, SurfacePoint, Track } from '../track/track';
+import { copySurface, createFrame, createSurfacePoint, isClosedSection, isDive, isSteep } from '../track/track';
 import type { DriveInput } from '../input/driveInput';
 import { neutralInput } from '../input/driveInput';
 import * as C from './constants';
@@ -107,8 +107,13 @@ export class Vehicle {
   /** Indica si un punto cae dentro de un edificio: contra ellos se estrella quien vuela o cae fuera de la pista. */
   obstructed: ((pos: Vec3) => boolean) | null = null;
   private readonly coasting = neutralInput();
+  /** Por dónde va: la pista, o el segundo camino si lo hay y lo ha cogido. */
+  track: Track;
+  /** Superficie del otro camino, para saber si la nave ha pasado a él. */
+  private readonly beside = createSurfacePoint();
 
-  constructor(private readonly track: Track, public stats: MachineStats, private readonly rules: Rules = OWN_RULES) {
+  constructor(private readonly course: Track, public stats: MachineStats, private readonly rules: Rules = OWN_RULES) {
+    this.track = course;
     this.energy = stats.maxEnergy;
     this.spinOutSteps = rules.spinOut;
     this.reset(0);
@@ -120,6 +125,8 @@ export class Vehicle {
   get kmh(): number { return this.speed * C.KMH_PER_UNIT; }
   get s(): number { return this.surface.s; }
   get height(): number { return this.surface.height; }
+  /** Va por el segundo camino. */
+  get aside(): boolean { return this.track !== this.course; }
   /** En pleno salto y sin pista debajo. */
   get aloft(): boolean { return (this.leaping || this.roaming) && this.overVoid; }
   /** Una banda de salto la está empujando hacia arriba. */
@@ -138,6 +145,7 @@ export class Vehicle {
 
   reset(s: number, lateral = 0): void {
     const { surface } = this;
+    this.track = this.course;
     const start = this.track.sample(s, createFrame());
     this.pos.copy(start.pos).addScaled(start.basis.up, C.HOVER_HEIGHT).addScaled(start.basis.left, lateral);
     this.track.locate(this.pos, s, surface);
@@ -235,6 +243,9 @@ export class Vehicle {
     this.applyZones();
 
     // Alineación progresiva con la superficie (racer.c, 0.19 · tiltUp).
+    // Quien entra volando en un tubo y da con el techo se pone boca abajo de lado, sin que el morro se le vaya hacia atrás.
+    const flips = this.track.zones.shells !== undefined && !this.overVoid && this.basis.up.dot(this.tiltUp) < C.FLIP_FACING;
+    if (flips) this.basis.up.addScaled(this.basis.left, -(Math.sign(this.surface.lateral) || 1) * C.FLIP_RATE);
     this.basis.up.addScaled(this.tiltUp, C.ALIGN_RATE);
     this.basis.orthonormalizeAroundUp();
     this.localForward = this.vel.dot(this.basis.forward);
@@ -462,6 +473,9 @@ export class Vehicle {
   private applySlope(): void {
     const pull = this.track.pull * this.rules.slope, { forward } = this.surface.basis;
     if (pull > 0 && !this.airborne && this.status !== 'falling') this.acc.addScaled(forward, -pull * forward.y);
+    // Por una pared se corre mientras se va deprisa: por debajo de cierta velocidad, la nave resbala hacia el borde de abajo.
+    const { cling } = this.track, { left, up } = this.surface.basis;
+    if (cling > this.speed && !this.airborne && this.status === 'racing' && isSteep(up) && Math.abs(this.surface.bend) < C.TUBE_GRAVITY_BEND) this.acc.addScaled(left, -left.y * C.GRAVITY * (1 - this.speed / cling));
   }
 
   /** Acelera en `dir` sin componente contra la gravedad. */
@@ -485,12 +499,14 @@ export class Vehicle {
 
   private collideWithTrack(pitch: number): void {
     const { surface, rules } = this;
+    if (this.course.side) this.choosePath();
     // En un salto, en cuanto se supera la altura de los muros, vale cualquier tramo que quede debajo.
     if ((this.leaping || this.roaming) && this.status !== 'falling' && (this.overVoid || surface.height > C.LEAP_CLEARANCE)) {
       const { s } = surface;
-      if (!this.track.locateBelow(this.pos, surface, rules.landingDepth, C.AIR_BLEND_HEIGHT, C.LANDING_MARGIN, rules.openMargin)) {
+      // En pleno hueco, lo que se cruza muy por debajo es otro tramo de la vuelta, no el sitio donde se cae.
+      if (!this.findBelow() || (this.course.isGap(s) && surface.height > C.GAP_PASSING && this.course.wrap(surface.s - s) > C.GAP_REACH)) {
         // Sobre un hueco se sabe por dónde iría la pista: se sigue avanzando por ella.
-        if (this.track.zones.gaps.length > 0) this.track.locate(this.pos, s, surface);
+        if (this.track.zones.gaps.length > 0 || this.course.side) this.track.locate(this.pos, s, surface);
         this.soar(pitch);
         return;
       }
@@ -503,16 +519,16 @@ export class Vehicle {
         return;
       }
     }
-    const { up } = surface.basis, bare = this.track.isOpen(surface.s);
-    const beyondEdge = !isClosedSection(surface.bend) && Math.abs(surface.lateral) > surface.halfWidth;
+    const { up } = surface.basis, bare = this.track.isOpen(surface.s, Math.sign(surface.lateral)), holed = this.track.isHole(surface.s, surface.lateral);
+    const beyondEdge = holed || (!isClosedSection(surface.bend) && Math.abs(surface.lateral) > surface.halfWidth);
     // Por encima de un muro bajo ya no hay quien sujete a la nave: puede volver a la pista, o caer en otro tramo (racer.c, func_8008E54C).
     const free = rules.freeFlight && this.status === 'racing' && this.isFree(bare);
-    const over = beyondEdge && this.status === 'racing' && !isSteep(up) && surface.height > this.track.wallTop(surface.s), open = over || bare || (free && beyondEdge);
+    const over = beyondEdge && this.status === 'racing' && !isSteep(up) && surface.height > this.track.wallTop(surface.s), open = over || bare || holed || (free && beyondEdge);
     if (over) this.leaping = true;
     if (free) this.roaming = true;
     if (surface.height > C.AIR_BLEND_HEIGHT) this.flown = true;
     // Volviendo de un vuelo, el borde recoge a quien cae rozándolo; quien se sale rodando, cae como siempre.
-    const caught = this.flown && beyondEdge && this.status !== 'falling' && Math.abs(surface.lateral) < surface.halfWidth + (bare ? rules.openMargin : C.LANDING_MARGIN)
+    const caught = this.flown && beyondEdge && !holed && this.status !== 'falling' && Math.abs(surface.lateral) < surface.halfWidth + (bare ? rules.openMargin : C.LANDING_MARGIN)
       && surface.height < C.AIR_BLEND_HEIGHT && surface.height > -rules.landingDepth;
     this.overVoid = this.status === 'falling' || (open && beyondEdge && !caught);
     // En una pared o en un techo, quien se sale no se hunde bajo la pista: cae a lo largo de ella o se separa. Se da por perdido al alejarse de lado.
@@ -520,6 +536,7 @@ export class Vehicle {
     const strayed = steep && Math.abs(surface.lateral) > surface.halfWidth + C.STEEP_STRAY;
     // Volando libre, quien se sale por un lado puede caer aún en cualquier tramo que quede debajo.
     if (this.overVoid && !held) this.roaming = this.status === 'racing';
+    // Por un agujero se cae hacia abajo, esté el tubo como esté: basta con haberse hundido lo mismo.
     if (this.overVoid && (surface.height < -rules.fallDepth || strayed)) this.fall();
     // Fuera de un cilindro la pista atrae hasta cierta altura; más allá se cae, salvo que la pista quede debajo.
     // Lo mismo en una carretera puesta de canto o boca abajo: quien se separa demasiado ya no vuelve.
@@ -543,12 +560,14 @@ export class Vehicle {
     }
 
     this.airborne = surface.height > C.AIRBORNE_HEIGHT;
-    if (this.airborne && (loose || Math.abs(surface.bend) < C.TUBE_GRAVITY_BEND)) {
+    // Quien entra volando en un tubo suelto sigue cayendo hacia su suelo, aunque roce el techo; en cuanto se posa, ya se corre por dentro.
+    const threading = this.flown && (this.airborne || up.y < 0) && this.track.isShell(surface.s);
+    if (threading || this.airborne && (loose || Math.abs(surface.bend) < C.TUBE_GRAVITY_BEND)) {
       this.pitchInFlight(pitch);
       // En vuelo la gravedad vuelve a la vertical del mundo; con la pista de canto sigue tirando hacia ella.
       if (steep && !soaring) this.gravityUp.copy(up);
       else this.levelGravity();
-      if (surface.height < C.AIR_BLEND_HEIGHT) {
+      if (surface.height < C.AIR_BLEND_HEIGHT && !(threading && up.y < 0)) {
         const t = (surface.height - C.AIRBORNE_HEIGHT) / (C.AIR_BLEND_HEIGHT - C.AIRBORNE_HEIGHT);
         this.gravityUp.lerpVectors(up, this.gravityUp, t);
         // Recién despegada, el morro responde más, no menos (racer.c, func_8008E54C entre 15 y 30).
@@ -564,8 +583,9 @@ export class Vehicle {
     }
 
     if (beyondEdge) this.hitWall(Math.sign(surface.lateral), surface.halfWidth);
+    if (this.course.side?.solid) this.hitRamp();
     if (caught) this.scrapeEdge(Math.sign(surface.lateral));
-    if (!this.airborne) this.flown = false;
+    if (!this.airborne && !threading) this.flown = false;
   }
 
   /** Aterrizaje rozando el borde: se nota y cuesta un poco, pero la nave se queda en la pista. */
@@ -582,6 +602,47 @@ export class Vehicle {
     this.levelGravity();
     this.surface.height = this.pos.y - Math.min(this.track.lowestAround(this.pos, C.LEAP_REACH), this.track.farSide(this.surface.s));
     if (this.surface.height < -this.rules.fallDepth) this.fall();
+  }
+
+  /** Busca pista debajo por los dos caminos, si los hay, y se queda con el que tenga más cerca. */
+  private findBelow(): boolean {
+    const { course: { side }, surface, beside, rules, pos } = this, course = this.course;
+    const below = (track: Track, out: SurfacePoint): boolean => track.locateBelow(pos, out, rules.landingDepth, C.AIR_BLEND_HEIGHT, C.LANDING_MARGIN, rules.openMargin);
+    if (!side) return below(course, surface);
+    const here = below(course, surface), there = below(side.track, beside) && course.isSplit(beside.s);
+    if (!there || (here && surface.height <= beside.height)) {
+      if (here) this.track = course;
+      return here;
+    }
+    this.track = side.track;
+    copySurface(beside, surface);
+    return true;
+  }
+
+  /** Donde hay dos caminos: pasa al segundo quien se mete en él por su principio, y vuelve al primero cuando se acaba. */
+  private choosePath(): void {
+    const { course, surface, beside, pos } = this, { side } = course;
+    if (!side) return;
+    if (this.track === course) {
+      if (this.airborne || this.overVoid || !course.isSplit(surface.s) || course.wrap(surface.s - side.span.start) > C.FORK_ENTRY) return;
+      side.track.locate(pos, surface.s, beside);
+      if (Math.abs(beside.lateral) < beside.halfWidth && Math.abs(beside.height - surface.height) < C.FORK_STEP) this.track = side.track;
+    } else if (!course.isSplit(surface.s)) {
+      // Por delante se acaba en el aire: lo que haya debajo ya es la pista.
+      this.track = course;
+      this.leaping = this.overVoid = true;
+    }
+  }
+
+  /** La rampa del segundo camino es maciza: por la calzada de al lado se roza su costado como un muro. */
+  private hitRamp(): void {
+    const { course, surface, beside, pos } = this, { side } = course;
+    if (!side?.solid || this.track !== course || course.wrap(surface.s - side.solid.start) >= side.solid.length) return;
+    side.track.locate(pos, surface.s, beside);
+    const depth = beside.halfWidth + C.RAMP_SKIN - Math.abs(beside.lateral);
+    if (depth <= 0 || beside.height > -C.FORK_STEP) return;
+    const towards = -Math.sign(beside.lateral) || 1;
+    this.hitWall(towards, towards * surface.lateral - depth);
   }
 
   /** Vuela tan alto que la pista ya no la sujeta (racer.c, func_8008E54C: 40 sobre los muros y 30 donde no los hay; func_8008F550: 200 sobre un cilindro). */

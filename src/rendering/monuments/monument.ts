@@ -23,6 +23,8 @@ export interface MonumentPlan {
   readonly land?: JungleLand;
   /** Dónde cruza la pista una cascada, en fracción de la vuelta en planta. */
   readonly veils?: readonly number[];
+  /** Se corre tan por encima de las calles que el perfil lejano de la ciudad tiene que quedarse abajo. */
+  readonly lofty?: boolean;
   /** @param ground altura del suelo o del agua; @param heightAt la del terreno en cada sitio */
   raise(track: Track, ground: number, heightAt: (x: number, z: number) => number): Monument;
 }
@@ -87,6 +89,15 @@ void main() {
   #include <colorspace_fragment>
 }`,
   });
+}
+
+/** Más allá de esto, lo enorme se dibuja más cerca y más pequeño: se ve igual, y ni la bruma ni el final del dibujo se lo comen. */
+const HORIZON = 13500;
+/** Acerca un grupo a la cámara sin que cambie lo que se ve de él. @param heart dónde está de verdad */
+export function pullCloser(group: THREE.Group, { x, y, z }: THREE.Vector3, camera: THREE.Camera): void {
+  const { position: eye } = camera, k = Math.min(1, HORIZON / Math.hypot(eye.x - x, eye.y - y, eye.z - z));
+  group.scale.setScalar(k);
+  group.position.copy(eye).multiplyScalar(1 - k);
 }
 
 /** Cuerpo de revolución con el eje vertical. @param profile radio y altura, de abajo arriba */

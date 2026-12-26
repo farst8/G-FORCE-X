@@ -145,7 +145,7 @@ export class RaceSession {
     const track = trackOf(spec);
     progress(0.12);
     await breathe();
-    const session = new RaceSession(layer, { ...spec, track }, placeLandmarks(track, spec.theme.place !== 'jungle'), desk);
+    const session = new RaceSession(layer, { ...spec, track }, placeLandmarks(track, spec.theme.place !== 'jungle' && !spec.theme.hoopless), desk);
     let done = 0.45;
     progress(done);
     await breathe();

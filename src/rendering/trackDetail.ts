@@ -6,6 +6,7 @@ import type { Track, TrackFrame } from '../track/track';
 import { createFrame, isClosedSection, isSteep } from '../track/track';
 import { createFlashes } from './cityLife';
 import { TrackClearance } from './clearance';
+import { onSideRoad } from './forkView';
 import { MeshBuilder, mixedMaterial } from './meshBuilder';
 import type { Theme } from './palette';
 import { SLAB_DEPTH, WALL_HEIGHT, WALL_WIDTH, point, roadHalf } from './roadShape';
@@ -86,7 +87,7 @@ class TrackDresser {
     for (let i = 0; i < count; i++) {
       const s = ((i + 0.5) * track.length) / count, side = i % 2 ? 1 : -1;
       track.sample(s, a); track.sample(s + 8, b);
-      if (Math.abs(a.bend) > 0.15 || track.isCovered(s) || track.isGap(s) || this.landmarks.some((l) => Math.abs(l.s - s) < (l.kind === 'portal' ? 420 : 130)) || track.isLoop(s) || s < 260 || track.length - s < 200) continue;
+      if (Math.abs(a.bend) > 0.15 || track.isCovered(s) || track.isGap(s) || track.isSplit(s) || this.landmarks.some((l) => Math.abs(l.s - s) < (l.kind === 'portal' ? 420 : 130)) || track.isLoop(s) || s < 260 || track.length - s < 200) continue;
       const w = roadHalf(track, s, a);
       // En una pista más estrecha que su brazo, la lámpara colgaría sobre el medio y el haz taparía a las naves.
       if (w < LAMP_MIN_HALF) continue;
@@ -201,6 +202,10 @@ class TrackDresser {
     const p = (f: TrackFrame, i: number, r: number): Vec3 => new Vec3().copy(f.pos)
       .addScaled(f.basis.up, radius - Math.cos(angle(i)) * (radius + r)).addScaled(f.basis.left, Math.sin(angle(i)) * (radius + r));
     for (let i = 0; i < sides; i++) {
+      // Ni en medio del segundo camino, que va pegado por fuera, ni bajo un hueco del suelo.
+      if (track.isSplit(s) && onSideRoad(track, s, p(a, i + 0.5, gap + thick), 40)) continue;
+      const across = ((i + 0.5) / sides) * 2 - (i + 0.5 > sides / 2 ? 2 : 0);
+      if (track.isHole(s, across * a.halfWidth)) continue;
       solid.box((x, y, z) => p(z ? a : b, i + (x ? 0 : 1), gap + (y ? thick : 0)), i % 2 ? STEEL : DARK);
       if (i % 3 !== 2) glow.quad(p(a, i + 0.12, gap + thick * 0.42), p(a, i + 0.88, gap + thick * 0.42), p(a, i + 0.88, gap + thick * 0.62), p(a, i + 0.12, gap + thick * 0.62), color);
     }
