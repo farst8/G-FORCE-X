@@ -1,8 +1,8 @@
-# Antigravity Racing
+# G-FORCE X
 
 A futuristic racing game that runs in your browser: 30 ships on the track at once, with loops, tubes and long jumps. Race alone, with a friend on a split screen, or against someone on another computer or phone.
 
-### [▶ Play it now](https://farst8.github.io/antigravity-racing/)
+### [▶ Play it now](https://farst8.github.io/G-FORCE-X/)
 
 Nothing to install. On a computer, play with a keyboard or a controller. On a phone, hold it sideways and play with your thumbs.
 
