@@ -4,14 +4,37 @@
 .editor .plan { position: absolute; left: 25.5vw; top: 0; width: 74.5vw; height: 77dvh; cursor: grab; touch-action: none; }
 .editor .plan:active { cursor: grabbing; }
 .editor .strip { position: absolute; left: 25.5vw; bottom: 5dvh; width: 74.5vw; height: 17dvh; background: #04050f90; touch-action: none; }
-.editor .list { width: 23vw; left: 1.4em; top: 1.2em; bottom: 1.2em; gap: 0.3em; overflow: hidden; }
+.editor .list { width: 23vw; left: 1.4em; top: 1.2em; bottom: 1.2em; gap: 0.3em; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: #3a4672 transparent; }
 .courses.editor h2 { margin: 0 0 0.45em; font-size: 2.1em; line-height: 1.05; font-weight: 800; letter-spacing: -0.02em; color: #fff; text-shadow: 0 0 0.5em var(--neon); }
 .editor .menu { margin: 0; gap: 0.28em; }
 .editor .menu[hidden] { display: none; }
 .editor .row { min-height: 2.35em; padding: 0 0.7em; font-size: 1.12em; background: #0f1530d8; }
 .editor .row.focused { background: #26305a; }
 .editor .row.action.focused { background: #ffc61a; }
-.editor .row:first-child { background: color-mix(in srgb, var(--neon) 24%, #0b0f1e); }
+/* Filas que lo enseñan todo a la vez: las herramientas, como pestañas, y lo que se puede añadir, con su dibujo. */
+.editor .row.tiled { display: block; padding: 0.35em 0.45em 0.45em; background: #0f1530d8; }
+.editor .row.tiled .label { display: block; padding: 0 0.25em 0.3em; font-size: 0.82em; color: #aab3ce; }
+.editor .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.28em; }
+.editor .tiles:has(:nth-child(5):last-child) { grid-template-columns: repeat(5, 1fr); }
+.editor .tiles button { display: grid; justify-items: center; align-content: center; gap: 0.15em; min-width: 0; min-height: 3.3em; padding: 0.3em 0.1em; border: 0; background: #212c58; color: #dfe4f2; font: inherit; font-size: 0.82em; font-weight: 700; line-height: 1.05; text-align: center; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.editor .tiles button:hover { background: #33417e; color: #fff; }
+.editor .tiles svg { width: 2.7em; height: 1.7em; pointer-events: none; }
+.editor .row.tiled.focused { background: #161d3f; }
+.editor .row.tiled.focused .lit { box-shadow: inset 0 0 0 0.16em #ffc61a; }
+.editor .row.tiled:first-child { background: color-mix(in srgb, var(--neon) 24%, #0b0f1e); padding: 0.4em; }
+.editor .row.tiled:first-child .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.editor .row.tiled:first-child .tiles { grid-template-columns: repeat(3, 1fr); }
+.editor .row.tiled:first-child button { min-height: 2.1em; font-size: 0.9em; cursor: pointer; background: #0b0f1ea8; }
+.editor .row.tiled:first-child button:hover { background: #26305a; }
+.editor .row.tiled:first-child .lit { background: var(--neon); color: #0b0f1e; box-shadow: none; }
+.editor .row.tiled:first-child.focused { box-shadow: inset 0 0 0 0.12em #ffc61a; }
+.editor .row.opens :is(.label, .value) { cursor: pointer; }
+/* Lo que se lleva de la lista a la pista. */
+.editor .carried { position: absolute; left: 0.9em; top: -2.4em; z-index: 5; display: flex; align-items: center; gap: 0.5em; padding: 0.35em 0.7em; background: #0f1530e8; color: #aab3ce; font-weight: 700; font-size: 1.1em; white-space: nowrap; pointer-events: none; }
+.editor .carried[hidden] { display: none; }
+.editor .carried svg { width: 2.4em; height: 1.5em; }
+.editor .carried.ready { background: #ffc61a; color: #12151f; }
+.editor .carried.ready path { stroke: #12151f; }
 .editor .row .value { width: 9.6em; font-size: 0.95em; }
 .editor .row .arrow { width: 1.3em; height: 1.6em; font-size: 1.2em; }
 .editor .model { left: auto; right: 0.6em; top: 0.4em; width: 17vw; height: 19dvh; pointer-events: none; opacity: 0.9; }
@@ -20,6 +43,7 @@
 .editor .state .length { font-size: 1.5em; font-weight: 800; }
 .editor .state .good { color: #7dffa0; }
 .editor .state .wait { color: #aab3ce; }
+.editor .state .said { color: #ffd86a; font-weight: 700; text-wrap: balance; }
 .editor .state .bad { color: #ff9a86; font-weight: 700; text-wrap: balance; }
 .editor > .hint { position: absolute; left: 25.5vw; right: 1.2em; bottom: 0; height: 5dvh; margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 1.5em; font-size: 0.98em; white-space: nowrap; }
 .editor > .hint kbd { margin-left: 0.5em; }

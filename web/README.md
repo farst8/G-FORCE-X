@@ -1,4 +1,4 @@
-# Antigravity Racing: the published page
+# G-FORCE X: the published page
 
 This branch holds only what the page serves: `index.html` is the front page, `play/` is the game, in a single file, and `licences.txt` lists the libraries, the typeface and the sounds.
 

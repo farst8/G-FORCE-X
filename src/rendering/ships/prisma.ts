@@ -76,7 +76,7 @@ function build(livery: Paint): THREE.BufferGeometry {
   facet(slate, jamb, latch, nape, hip, knee);
 
   // Cabina: tres cristales planos por lado y el techo, entre montantes gruesos.
-  const pane = (tone: number, ...rim: Vec3[]): Panel => facet(shade(0x7fa6b8, tone), ...rim);
+  const pane = (tone: number, ...rim: Vec3[]): Panel => facet(b.glass(shade(0x7fa6b8, tone)), ...rim);
   const screen = pane(1.08, axis(sill), axis(brow), brow, sill), roof = pane(1.24, axis(brow), axis(crown), crown, brow);
   const upper = pane(0.78, brow, crown, latch, jamb);
   band(pane(0.66, sill, brow, jamb), 0x8fb0be, [0.62, 0.16], [0.74, 0.16], [0.72, 0.6], [0.56, 0.6]);

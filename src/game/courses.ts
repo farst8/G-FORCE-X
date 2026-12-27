@@ -2,7 +2,7 @@ import type { RaceTheme } from '../audio/localAudio';
 import type { ClassicLook } from '../rendering/classic/look';
 import type { Theme } from '../rendering/palette';
 import {
-  ABYSS_NIGHT, ARENA_NIGHT, BONE_ECLIPSE, CALDERA_NIGHT, CANYON_DUSK, CITY_NIGHT, CLOUD_NIGHT, DESERT_DAY, DISTRICT_NIGHT, DUNE_DUSK, GLACIER_NIGHT, HELIX_NIGHT, HYPERION_GOLD, MAINFRAME_NIGHT, OCEAN_NIGHT, ORBIT_NIGHT, PORT_NIGHT, SKYFALL_NIGHT, STORM_NIGHT, VORTEX_NIGHT,
+  ABYSS_NIGHT, ARENA_NIGHT, BONE_ECLIPSE, CALDERA_NIGHT, CANYON_DUSK, CIRCUS_NIGHT, CITY_NIGHT, CLOUD_NIGHT, DESERT_DAY, DISTRICT_NIGHT, DRAGON_NIGHT, DUNE_DUSK, GLACIER_NIGHT, HELIX_NIGHT, HYPERION_GOLD, MAINFRAME_NIGHT, OCEAN_NIGHT, ORBIT_NIGHT, PORT_NIGHT, SKYFALL_NIGHT, STORM_NIGHT, VORTEX_NIGHT,
 } from '../rendering/palette';
 import type { CircuitSpec } from '../track/circuitBuilder';
 import { buildCircuit } from '../track/circuitBuilder';
@@ -11,6 +11,8 @@ import { CALDERA_CIRCUIT } from '../track/calderaCircuit';
 import { CANOPY_CIRCUIT } from '../track/canopyCircuit';
 import { CANYON_CIRCUIT } from '../track/canyonCircuit';
 import { CAUSEWAY_CIRCUIT } from '../track/causewayCircuit';
+import { CIRCUS_CIRCUIT } from '../track/circusCircuit';
+import { DRAGON_CIRCUIT } from '../track/dragonCircuit';
 import { EIGHT_CIRCUIT } from '../track/eightCircuit';
 import { FALLS_CIRCUIT } from '../track/fallsCircuit';
 import { FLUME_CIRCUIT } from '../track/flumeCircuit';
@@ -194,6 +196,16 @@ export const COURSES: readonly HandmadeSpec[] = [
     id: 'caida', name: 'Skyfall Abyss',
     about: 'A sheer drop, a curve along the wall, and a floating ring to thread or to clear', neon: 0x4fd8ff,
     circuit: SKYFALL_CIRCUIT, theme: SKYFALL_NIGHT, seed: 'caida', monument: 'anchor', music: 'silence', pace: 1, lapKey: 'mejor-vuelta.caida2', raceKey: 'mejor-carrera.caida2',
+  },
+  {
+    id: 'dragon', name: 'Dragon Gate',
+    about: 'Dead flat and square. Leap the battlements one by one, or two at a time if you are fast enough', neon: 0xff5a3c,
+    circuit: DRAGON_CIRCUIT, theme: DRAGON_NIGHT, seed: 'dragon', monument: 'gate', music: 'muteCity', pace: 1, lapKey: 'mejor-vuelta.dragon', raceKey: 'mejor-carrera.dragon',
+  },
+  {
+    id: 'circo', name: 'Circus Maximus',
+    about: 'Somersaults without a net: a leap into a giant loop, and a plunge into a double one', neon: 0xffb52e,
+    circuit: CIRCUS_CIRCUIT, theme: CIRCUS_NIGHT, seed: 'circo', monument: 'circus', music: 'sector', pace: 1.06, lapKey: 'mejor-vuelta.circo', raceKey: 'mejor-carrera.circo',
   },
 ];
 /**

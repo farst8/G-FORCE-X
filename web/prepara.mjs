@@ -34,10 +34,10 @@ writeFileSync(join(site, 'README.md'), page('README.md'));
 // Sin esto, GitHub trataría la página como un blog de Jekyll.
 writeFileSync(join(site, '.nojekyll'), '');
 // El icono del juego es el mismo que el de la portada, y no sale en los buscadores por su cuenta.
-writeFileSync(join(site, 'play/index.html'), readFileSync(join(game, 'index.html'), 'utf8').replace('<title>', `<!-- Antigravity Racing, AGPL-3.0-only. Source code: ${source} -->\n    <link rel="icon" href="../icon.svg" type="image/svg+xml" />\n    <link rel="apple-touch-icon" href="../img/icon-180.png" />\n    <link rel="manifest" href="../manifest.webmanifest" />\n    <meta name="robots" content="noindex" />\n    <title>`));
+writeFileSync(join(site, 'play/index.html'), readFileSync(join(game, 'index.html'), 'utf8').replace('<title>', `<!-- G-FORCE X, AGPL-3.0-only. Source code: ${source} -->\n    <link rel="icon" href="../icon.svg" type="image/svg+xml" />\n    <link rel="apple-touch-icon" href="../img/icon-180.png" />\n    <link rel="manifest" href="../manifest.webmanifest" />\n    <meta name="robots" content="noindex" />\n    <title>`));
 writeFileSync(join(site, 'licences.txt'), [
   'LICENCES AND CREDITS', '',
-  '== Antigravity Racing ==', `Free software under the GNU Affero General Public License, version 3 (LICENSE). Source code: ${source}`, '',
+  '== G-FORCE X ==', `Free software under the GNU Affero General Public License, version 3 (LICENSE). Source code: ${source}`, '',
   '== three.js (https://threejs.org) ==', read('node_modules/three/LICENSE'), '',
   '== Trystero and noble-secp256k1 ==', read('src/net/LICENCIAS.txt'), '',
   '== New Rocker typeface ==', read('src/hud/letras/LICENCIA-New-Rocker.txt'), '',

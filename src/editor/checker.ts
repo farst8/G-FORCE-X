@@ -13,6 +13,8 @@ const TEXTS: Readonly<Record<Fault, string>> = {
 };
 /** Dos fallos iguales más cerca que esto son el mismo. */
 const SAME = 2500;
+/** Lo que ocupan el filo de una rampa y el pie de su bajada. En una calzada con peralte, lo que dobla hacia abajo o hacia arriba parece doblar de lado: no es una curva cerrada, que sería más larga. */
+const CREST = 200, FOOT = 320;
 /** Aquí se deja hacer más que a las pistas que salen solas: cuestas como las de Scarlet Canyon (canyonCircuit.ts) y tramos casi pegados. */
 const RIGOUR = { steepest: 0.62, aside: 90 } as const;
 
@@ -20,6 +22,7 @@ const RIGOUR = { steepest: 0.62, aside: 90 } as const;
 export function lookOver(track: Track): Warning[] {
   const spans: Array<{ readonly fault: Fault; from: number; to: number }> = [];
   for (const { fault, s } of flawsOfShape(track, RIGOUR)) {
+    if (fault === 'tight' && track.zones.jumps.some(({ lip, end }) => track.wrap(s - lip + CREST) < CREST * 2 || track.wrap(s - end + FOOT) < FOOT * 2)) continue;
     const span = spans.find((one) => one.fault === fault && s - one.to < SAME);
     if (span) span.to = s;
     else spans.push({ fault, from: s, to: s });

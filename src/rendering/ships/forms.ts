@@ -66,7 +66,11 @@ export interface Glazing { readonly tint: number; readonly frame: number; readon
 
 export function glazing(b: ShipBuilder, rows: readonly Rib[], { tint, frame: rail, size = 0.8, posts = [], opaque }: Glazing): Vec3[][] {
   const points = ribs(rows), last = points[0].length - 1;
-  skin(b, points, (i, k) => opaque?.(i, k) ?? shade(tint, k === 0 ? 1.12 + 0.16 * (i % 2) : k === last - 1 ? 0.62 + 0.08 * (i % 2) : 0.86));
+  skin(b, points, (i, k) => {
+    const solid = opaque?.(i, k);
+    if (solid !== undefined) return solid;
+    return b.glass(shade(tint, k === 0 ? 1.12 + 0.16 * (i % 2) : k === last - 1 ? 0.62 + 0.08 * (i % 2) : 0.86));
+  });
   frame(b, points.map((p) => p[last]), size, rail);
   for (const i of posts) frame(b, points[i], size * 0.8, rail);
   return points;

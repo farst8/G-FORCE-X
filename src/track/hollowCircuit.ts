@@ -60,12 +60,12 @@ export const HOLLOW_CIRCUIT: CircuitSpec = {
   boostPads: [
     pad(3000, 0),
     // Por la trazada que marcan las luciérnagas.
-    pad(13300, -190), pad(17500, 180), pad(24000, -190), pad(29900, -190), pad(34900, 180), pad(40300, 0),
-    // En el tronco, siguiendo la pared hacia donde empuja la curva, y el del salto.
-    pad(43300, 0), pad(44500, 250), pad(45700, 250), pad(47400, 0), pad(48500, 0),
+    pad(13300, -190), pad(24000, -190), pad(29900, -190), pad(40300, 0),
+    // En el tronco, en la pared hacia donde empuja la curva, y el del salto.
+    pad(44500, 250), pad(48500, 0),
     pad(53600, 330), pad(53600, -330),
     // En la cuna, donde la velocidad sube a las naves por la pared de fuera.
-    pad(57600, 0), pad(60900, -330), pad(63700, 0), pad(66500, -330), pad(72500, 330), pad(77400, 330), pad(81200, 0), pad(84400, 0),
+    pad(57600, 0), pad(66500, -330), pad(72500, 330), pad(81200, 0),
   ],
   pits: [{ at: 91300 / LAP, length: 4000, lateral: 245, halfWidth: 80 }, { at: 54200 / LAP, length: 2100, lateral: 0, halfWidth: 90 }],
   open: [],

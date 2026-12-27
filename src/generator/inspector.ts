@@ -28,6 +28,8 @@ const TESTERS = [{ lane: 0, engine: 0.5, chases: true }, { lane: 0, engine: 0.5 
 /** Con qué margen sobre el límite de cada curva va el que busca los turbos, y a qué distancia los ve. */
 const DARING = 1.12;
 const PAD_SIGHT = 2600;
+/** Y a qué distancia ve un salto al vacío. */
+const GAP_SIGHT = 900;
 /** Pasos que se pierden al arrancar desde parado. */
 const STANDING_START = 110;
 /** Pasos que se le dan a cada uno por vuelta: a menos de 330 km/h de media algo va mal. */
@@ -82,7 +84,8 @@ function* testLap(track: Track, stats: MachineStats, corners: CornerLimits, lane
   for (let steps = 1; steps < most; steps++) {
     const wanted = (chases && !track.isOpen(v.s) ? padLane(track, v.s) : null) ?? lane * v.surface.halfWidth;
     const input = pilot.drive(v, wanted, corners.at(v.s) * KMH_PER_UNIT * (chases ? DARING : 1));
-    if (chases && v.airborne) input.pitch = -1;
+    // En el aire baja el morro para volver antes al suelo; sobre un vacío, eso es caerse en él.
+    if (chases && v.airborne && !track.gapAhead(v.s, GAP_SIGHT)) input.pitch = -1;
     v.step(input);
     v.energy = 100;
     if (v.status !== 'racing') return { lost: before };

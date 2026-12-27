@@ -55,7 +55,7 @@ function build(livery: Paint): THREE.BufferGeometry {
   // Cabina en píldora: media esfera delante, cuerpo y tapa.
   const GLASS = accent, pill = (z: number, w: number, h: number): Vec3[] => half(z, w, h, 15.4).slice(0, 6);
   const glass = [pill(-31, 0.6, 0.6), pill(-29.6, 3.6, 3.6), pill(-25.6, 5.8, 5.6), pill(-19, 6.8, 6.8), pill(0, 6.8, 6.8), pill(6, 5.4, 5.2), pill(9, 1.2, 1.2)];
-  skin(b, glass, (i, k) => shade(GLASS, i > 2 && i < 4 ? [1.5, 1.04, 1.3, 0.86, 0.76][k] : (i + k) % 2 ? 1.1 : 0.84));
+  skin(b, glass, (i, k) => b.glass(shade(GLASS, i > 2 && i < 4 ? [1.5, 1.04, 1.3, 0.86, 0.76][k] : (i + k) % 2 ? 1.1 : 0.84)));
   frame(b, glass.slice(1, 6).map((r) => v(r[5].x, r[5].y, r[5].z)), 0.5, 0x24141c);
   b.both(v(0, 15, -34), v(5.4, 14.6, -30), v(8, 15, -20), v(0, 16, -20), dusk);
 

@@ -55,10 +55,10 @@ function build(livery: Paint): THREE.BufferGeometry {
   // Cabina en flecha: punta delante y dos alas de cristal que bajan hasta los hombros.
   const [nose, brow, wing, back] = [v(0, 9.9, -20), v(8, 10.3, -14.4), v(15.6, 7.8, 4.6), v(8, 13.6, 13)];
   const crown = v(0, 13.8, -0.4);
-  b.both(nose, brow, v(8, 13.4, -0.4), crown, 0x2b4090);
-  b.both(brow, wing, v(8, 13.4, -0.4), v(8, 13.4, -0.4), 0x1a2862);
-  b.both(crown, v(8, 13.4, -0.4), back, v(0, 13.8, 0.4), 0x3a54a8);
-  b.both(v(8, 13.4, -0.4), wing, back, back, 0x22347c);
+  b.both(nose, brow, v(8, 13.4, -0.4), crown, b.glass(0x2b4090));
+  b.both(brow, wing, v(8, 13.4, -0.4), v(8, 13.4, -0.4), b.glass(0x1a2862));
+  b.both(crown, v(8, 13.4, -0.4), back, v(0, 13.8, 0.4), b.glass(0x3a54a8));
+  b.both(v(8, 13.4, -0.4), wing, back, back, b.glass(0x22347c));
   frame(b, [nose, brow, wing, back, v(0, 13.9, 0.2)], 0.7, 0x24262e);
   frame(b, [brow, v(8, 13.5, -0.4), back], 0.5, 0x24262e);
   b.beam(v(-8, 13.5, -0.4), v(8, 13.5, -0.4), 0.6, 0.5, 0x24262e, metalDark, false);

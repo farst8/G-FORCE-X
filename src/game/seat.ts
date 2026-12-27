@@ -81,6 +81,7 @@ export class Seat {
   /** Sacudidas y vibración de lo que le ha pasado a su nave en este paso. @param energyBefore la que tenía antes de él */
   feel(v: Vehicle, energyBefore: number): void {
     const { chase } = this, hand = this.hand();
+    this.hud.meter.update(v);
     if (v.wallHit > 0.8) chase.shake(6 * clamp(v.wallHit / 10, 0.2, 1));
     if (v.boosting && !this.wasBoosting) chase.shake(6);
     if (hand) this.haptics.step(v, energyBefore, hand.rumble);

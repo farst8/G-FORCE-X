@@ -81,6 +81,8 @@ export class Vehicle {
 
   private readonly acc = new Vec3();
   private readonly tiltUp = new Vec3(0, 1, 0);
+  /** Hacia dónde iba la calzada bajo la nave en el paso anterior. */
+  private readonly lane = new Vec3();
   /** Lo que queda del empujón de la banda (racer.c, jumpBoost). */
   private lift = 0;
   /** Lo mismo, pero sin banda: vuela tan alto que la pista ya no la sujeta. Solo con reglas de vuelo libre. */
@@ -238,7 +240,10 @@ export class Vehicle {
     this.applyThrust(accelerate, directionChange, strafeForce);
     this.applySlope();
     this.integrate();
+    const { surface } = this, from = surface.s;
+    this.lane.copy(surface.basis.forward);
     this.collideWithTrack(input.pitch);
+    if (!this.airborne && this.track.isTwisted(surface.s)) this.followTwist(from);
     if ((this.aloft || this.status === 'falling') && this.obstructed?.(this.pos)) this.crash();
     this.applyZones();
 
@@ -250,6 +255,17 @@ export class Vehicle {
     this.basis.orthonormalizeAroundUp();
     this.localForward = this.vel.dot(this.basis.forward);
     this.localLateral = this.vel.dot(this.basis.left);
+  }
+
+  /**
+   * En una carretera retorcida la calzada es un helicoide: quien va derecho fuera del centro sube o baja mientras ella gira, y así el morro
+   * se le va solo hacia el muro, cada vez más deprisa. Aquí sigue a la calzada, y solo se tuerce si se gira (propio).
+   */
+  private followTwist(from: number): void {
+    const { surface, basis } = this, gone = this.track.wrap(surface.s - from + this.track.length / 2) - this.track.length / 2;
+    // Lo que se ha girado de lado la calzada en este paso, menos lo que es curva del trazado.
+    basis.forward.addScaled(basis.left, -(this.lane.dot(surface.basis.left) + surface.curvature * gone));
+    basis.orthonormalizeAroundUp();
   }
 
   private advanceEnding(): void {

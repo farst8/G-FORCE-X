@@ -77,9 +77,9 @@ function build(livery: Paint): THREE.BufferGeometry {
 
   // Cabina en la frente: luna y dos cristales en ala.
   const lens = (p: Vec3, k = 0.3): Vec3 => v(p.x + k * 0.5, p.y + k, p.z - k * 0.3), [a, c] = [lens(hump[1][1]), lens(hump[3][1])], [d, e] = [v(9.4, 9.7, -33), v(10.6, 14.4, -20.4)];
-  b.both(v(0, 9, -42.8), v(0, 16.2, -30), c, a, 0x2c4290);
-  b.both(v(0, 12.6, -36.4), v(0, 16.2, -30), c, between(a, c, 0.5), 0x3a56a6);
-  b.both(a, c, e, d, 0x1c2a62);
+  b.both(v(0, 9, -42.8), v(0, 16.2, -30), c, a, b.glass(0x2c4290));
+  b.both(v(0, 12.6, -36.4), v(0, 16.2, -30), c, between(a, c, 0.5), b.glass(0x3a56a6));
+  b.both(a, c, e, d, b.glass(0x1c2a62));
   frame(b, [v(0, 9, -42.8), a, d, e, c, v(0, 16.2, -30)], 0.7, 0x26282f);
   frame(b, [a, c], 0.5, 0x26282f);
 

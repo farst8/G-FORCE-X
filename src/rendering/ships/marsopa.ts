@@ -55,10 +55,10 @@ function build(livery: Paint): THREE.BufferGeometry {
 
   // Cabina: cristal verdoso en cuesta, con marco crema.
   const [g0, g1, g2, g3] = [v(1.6, 8.7, -17), v(4.6, 9.4, -5), v(4.4, 17.6, 5), v(6.8, 11, 4)], mid = (p: Vec3): Vec3 => v(0, p.y + 0.5, p.z);
-  b.both(mid(g0), g0, between(g0, g2, 0.5), mid(between(g0, g2, 0.5)), GLASS);
-  b.both(mid(between(g0, g2, 0.5)), between(g0, g2, 0.5), g2, mid(g2), shade(GLASS, 1.16));
-  b.both(g0, g1, between(g0, g2, 0.5), between(g0, g2, 0.5), shade(GLASS, 0.8));
-  b.both(g1, g3, g2, between(g0, g2, 0.5), shade(GLASS, 0.9));
+  b.both(mid(g0), g0, between(g0, g2, 0.5), mid(between(g0, g2, 0.5)), b.glass(GLASS));
+  b.both(mid(between(g0, g2, 0.5)), between(g0, g2, 0.5), g2, mid(g2), b.glass(shade(GLASS, 1.16)));
+  b.both(g0, g1, between(g0, g2, 0.5), between(g0, g2, 0.5), b.glass(shade(GLASS, 0.8)));
+  b.both(g1, g3, g2, between(g0, g2, 0.5), b.glass(shade(GLASS, 0.9)));
   frame(b, [g0, g2], 0.7, accent);
   frame(b, [mid(g0), g0, g1, g3, g2, mid(g2)], 0.6, 0x3a3a34);
   b.both(v(1.4, 8.6, -18.4), v(4.4, 8.4, -9), v(8.4, 9.4, 4), v(6.9, 11, 4), accent);

@@ -103,14 +103,14 @@ export const HELIX_CIRCUIT: CircuitSpec = {
   padsToScale: true,
   boostPads: [
     pad(0.025, 0),
-    // Por dentro: uno a cada lado, cruzando la pista de punta a punta mientras gira.
-    pad(0.098, 170), pad(0.135, -170), pad(0.171, 170),
+    // Por dentro, uno al entrar y otro al salir, mientras la pista gira.
+    pad(0.098, 170), pad(0.171, 170),
     // De canto: el primero, por fuera de la curva, donde sobra pista; el segundo, por dentro.
     pad(0.234, -170), pad(0.282, 170),
     // Para subir el medio looping con fuerza, y otro ya boca abajo.
     pad(0.392, 0), pad(0.464, -190),
-    // En el hueco, los cuatro sobre la línea recta que cruza las ondas: quien la clave los coge todos.
-    pad(0.647, -120), pad(0.672, 130), pad(0.702, -130), pad(0.731, 120),
+    // En el hueco, los dos sobre la línea recta que cruza las ondas.
+    pad(0.647, -120), pad(0.702, -130),
     // Y el último, por fuera antes de la horquilla.
     pad(0.853, -170),
   ],

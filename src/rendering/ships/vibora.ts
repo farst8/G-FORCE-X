@@ -56,8 +56,8 @@ function build(livery: Paint): THREE.BufferGeometry {
   const crown = [v(0, 5.6, -40), v(0, 8.4, -36), v(0, 12.4, -27), v(0, 14.6, -16), v(0, 14, -7), v(0, 12.6, -4)];
   for (let i = 0; i < 5; i++) {
     const waist = [between(crown[i], seat[i], 0.55), between(crown[i + 1], seat[i + 1], 0.55)].map((p, k) => v(p.x, p.y + ((i + k) % 5 ? 1 : 0), p.z));
-    b.both(crown[i], crown[i + 1], waist[1], waist[0], shade(GLASS, [0.86, 1.2, 1.06, 1.34, 0.9][i]));
-    b.both(waist[0], waist[1], seat[i + 1], seat[i], shade(GLASS, [0.76, 0.9, 1.1, 0.8, 0.7][i]));
+    b.both(crown[i], crown[i + 1], waist[1], waist[0], b.glass(shade(GLASS, [0.86, 1.2, 1.06, 1.34, 0.9][i])));
+    b.both(waist[0], waist[1], seat[i + 1], seat[i], b.glass(shade(GLASS, [0.76, 0.9, 1.1, 0.8, 0.7][i])));
   }
   frame(b, seat, 0.56, 0x1a1420);
   // Membrana naranja entre las dos colas.

@@ -57,10 +57,10 @@ export const HAND_CIRCUIT: CircuitSpec = {
   tight: true,
   padsToScale: true,
   boostPads: [
-    pad(0.012, 0), pad(0.044, -230),
+    pad(0.012, 0),
     // Entre las manchas de hielo y de barro, en el carril limpio.
-    pad(0.1115, -270), pad(0.165, 220), pad(0.188, -220), pad(0.246, 0), pad(0.313, 0), pad(0.4005, -170),
-    pad(0.485, 0), pad(0.557, 230), pad(0.72, -60), pad(0.77, -200), pad(0.8445, 210), pad(0.8965, -210),
+    pad(0.1115, -270), pad(0.165, 220), pad(0.246, 0), pad(0.313, 0), pad(0.4005, -170),
+    pad(0.485, 0), pad(0.557, 230), pad(0.72, -60), pad(0.8445, 210), pad(0.8965, -210),
   ],
   pits: [{ at: 0.934, length: 3700, lateral: 285, halfWidth: 100 }],
   grounds: [

@@ -51,11 +51,11 @@ function build(livery: Paint): THREE.BufferGeometry {
   // Cabina: gema de cristal granate, más ancha en el centro, con reborde verde agua.
   const ring = [v(0, 4.8, -25), v(4.2, 5.8, -24), v(8.4, 7.8, -15), v(8.8, 9, -4), v(5, 9.6, 3), v(0, 9.8, 4)];
   const crown = [v(0, 9.6, -20), v(3.4, 10.4, -18.6), v(5, 12.8, -12), v(5, 13.8, -5), v(2.8, 12.4, 0), v(0, 12.6, 0.6)];
-  for (let i = 0; i < 5; i++) b.both(ring[i], ring[i + 1], crown[i + 1], crown[i], shade(GLASS, [0.8, 1.16, 0.92, 1.1, 0.8][i]));
-  b.both(crown[0], crown[1], crown[2], v(0, 13.4, -12), shade(GLASS, 1.3));
-  b.both(v(0, 13.4, -12), crown[2], crown[3], v(0, 14.4, -5), shade(GLASS, 1.12));
-  b.both(v(0, 14.4, -5), crown[3], crown[4], crown[5], shade(GLASS, 0.94));
-  b.both(between(crown[1], crown[2], 0.2), between(crown[1], crown[2], 0.8), v(1.4, 13, -12), v(1, 10.8, -17.6), shade(GLASS, 1.7));
+  for (let i = 0; i < 5; i++) b.both(ring[i], ring[i + 1], crown[i + 1], crown[i], b.glass(shade(GLASS, [0.8, 1.16, 0.92, 1.1, 0.8][i])));
+  b.both(crown[0], crown[1], crown[2], v(0, 13.4, -12), b.glass(shade(GLASS, 1.3)));
+  b.both(v(0, 13.4, -12), crown[2], crown[3], v(0, 14.4, -5), b.glass(shade(GLASS, 1.12)));
+  b.both(v(0, 14.4, -5), crown[3], crown[4], crown[5], b.glass(shade(GLASS, 0.94)));
+  b.both(between(crown[1], crown[2], 0.2), between(crown[1], crown[2], 0.8), v(1.4, 13, -12), v(1, 10.8, -17.6), b.glass(shade(GLASS, 1.7)));
   frame(b, ring, 0.8, dark);
 
   // Lomo: escalón tras la cabina, tapa plana y costados inclinados con el rótulo y el dorsal.

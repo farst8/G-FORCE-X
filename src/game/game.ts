@@ -1035,8 +1035,11 @@ export class Game {
     if (this.stage === 'race' && !this.halted) this.session?.time(elapsed, this.work);
     this.spend(elapsed);
     const { stage, session } = this, racing = stage === 'race' && session !== null, t = this.halted ? 1 : this.accumulator / STEP_MS;
-    if (racing) session.draw(t);
-    else if (stage === 'ships' || stage === 'setup') this.hangar.draw(t, start / 1000);
+    if (racing) {
+      // Antes de dibujar: cambiar el tamaño del lienzo lo borra, y hecho después se vería un fotograma en negro.
+      if (elapsed < 250 && !this.halted) session.adaptResolution(elapsed, this.work);
+      session.draw(t);
+    } else if (stage === 'ships' || stage === 'setup') this.hangar.draw(t, start / 1000);
     else if (stage === 'courses') this.courses.draw(start / 1000);
     else if (stage === 'originals') this.originals.draw(start / 1000);
     else if (stage === 'generator') this.generator.draw(start / 1000);
@@ -1058,10 +1061,7 @@ export class Game {
     if (this.metering) this.showMeter();
     this.awake.update(start, this.input.lastUse);
     this.work = performance.now() - start;
-    if (elapsed < 250) {
-      status.countFrame(elapsed);
-      if (racing && !this.halted) session.adaptResolution(elapsed, this.work);
-    }
+    if (elapsed < 250) status.countFrame(elapsed);
   }
 
   /** Un paso de 1/60 s. */

@@ -77,8 +77,8 @@ function build(livery: Paint): THREE.BufferGeometry {
 
   // Cabina tallada: punta delante, dos hombros y corte en diagonal detrás.
   const g = [v(0, 6.1, -12), v(8, 6.2, -6.4), v(12.5, 4.9, 0.7), v(11.7, 7, 15.4), v(5, 13, 9.8), v(0, 13.1, 9.8)];
-  b.both(g[0], g[1], g[4], g[5], 0x0d2c3a);
-  b.both(g[1], g[2], g[3], g[4], 0x071a24);
+  b.both(g[0], g[1], g[4], g[5], b.glass(0x0d2c3a));
+  b.both(g[1], g[2], g[3], g[4], b.glass(0x071a24));
   b.both(g[4], g[3], v(5.3, 12.8, 15.4), v(5.3, 12.8, 15.4), hull);
   frame(b, [g[0], g[1], g[2], g[3], g[4], g[5]], 0.6, 0x1a1c22);
   frame(b, [g[1], g[4]], 0.45, 0x1a1c22);

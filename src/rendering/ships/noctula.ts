@@ -60,9 +60,9 @@ function build(livery: Paint): THREE.BufferGeometry {
   // Cristal de almendra, con el reflejo naranja y una ceja del color del casco por detrás.
   const eye = [v(0, 8.9, -28), v(3.8, 9.6, -20), v(5.6, 11, -10), v(4.2, 13.4, -1), v(0, 16.2, 3)];
   const dome = [v(0, 9, -28), v(0, 12, -19.6), v(0, 15, -9.6), v(0, 16.6, -1.4), v(0, 16.4, 3)];
-  [1.2, 0.95, 1.08, 0.8].forEach((k, i) => b.both(dome[i], eye[i], eye[i + 1], dome[i + 1], shade(accent, k)));
-  b.both(between(dome[1], eye[1], 0.2), between(dome[1], eye[1], 0.7), between(dome[2], eye[2], 0.6), between(dome[2], eye[2], 0.1), 0xf0b89a);
-  b.both(between(dome[2], eye[2], 0.4), between(dome[2], eye[2], 0.9), between(dome[3], eye[3], 0.8), between(dome[3], eye[3], 0.4), shade(accent, 0.62));
+  [1.2, 0.95, 1.08, 0.8].forEach((k, i) => b.both(dome[i], eye[i], eye[i + 1], dome[i + 1], b.glass(shade(accent, k))));
+  b.both(between(dome[1], eye[1], 0.2), between(dome[1], eye[1], 0.7), between(dome[2], eye[2], 0.6), between(dome[2], eye[2], 0.1), b.glass(0xf0b89a));
+  b.both(between(dome[2], eye[2], 0.4), between(dome[2], eye[2], 0.9), between(dome[3], eye[3], 0.8), between(dome[3], eye[3], 0.4), b.glass(shade(accent, 0.62)));
   frame(b, eye, 0.7, hullLight);
   b.both(v(0, 17.1, -5), v(3.4, 14.4, -5.4), v(5, 13.2, 0), v(0, 17.6, 4), hull);
   frame(b, [v(0, 17.2, -5), v(3.4, 14.5, -5.4), v(5, 13.3, 0)], 0.5, hullLight);

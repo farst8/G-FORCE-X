@@ -83,7 +83,7 @@ export interface PackActions {
 }
 
 /** Dónde está el código del juego: la licencia obliga a decirlo (LICENSE, apartado 13). */
-const SOURCE = 'https://github.com/farst8/antigravity-racing';
+const SOURCE = 'https://github.com/farst8/G-FORCE-X';
 
 /** Los mandos de la pantalla. */
 const TOUCH_CONTROLS: ReadonlyArray<readonly [string, string]> = [

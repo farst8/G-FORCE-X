@@ -20,7 +20,9 @@ export function sketchOf(circuit: CircuitSpec, { name, place, music, neon }: Loo
   const drawn = circuit.corners as ReadonlyArray<Corner | Loop>, { route, loops } = routeOf(drawn, circuit.startAt), { total } = route, { jumps = [] } = circuit;
   const corners = drawn.filter((c): c is Corner => !('loop' in c)), pieces: Piece[] = [], items: Item[] = [];
   drawn.filter((c): c is Loop => 'loop' in c).forEach(({ loop, shift }, i) => pieces.push({ kind: 'loop', radius: loop, shift, ...route.spotAt(loops[i]) }));
-  for (const { at, rise, drop } of jumps) pieces.push({ kind: 'jump', rise, drop, ...route.spotAt(at * total) });
+  for (const { at, rise, drop, fall, hollow } of jumps) pieces.push({ ...(hollow ? { kind: 'gap' as const, length: fall } : { kind: 'jump' as const }), rise, drop, ...route.spotAt(at * total) });
+
+  for (const { at, length, turn, hold, on } of circuit.twists ?? []) pieces.push({ kind: 'twist', length, turn: Math.round(turn * 360), hold, on, ...route.spotAt(at * total) });
 
   // Los tramos redondos traen su anchura: en lo que se edita la llevan ellos, y no la calzada.
   const bends = pointsOf(circuit.bends, total);

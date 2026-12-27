@@ -57,8 +57,8 @@ function build(livery: Paint): THREE.BufferGeometry {
   const lipAt = [v(0, 8, -25), v(5, 8, -24.6), v(9.6, 8, -23), v(13.4, 8, -20), v(16.2, 8, -15.6), v(17.4, 7.6, -11.6)];
   const bulge = shell[0].map((p, k) => { const m = between(p, lipAt[k], 0.5); return v(m.x * 1.03, m.y + 3 * (1 - k / 5), m.z - 3 * (1 - k / 5)); });
   for (let k = 0; k < 5; k++) {
-    b.both(shell[0][k], shell[0][k + 1], bulge[k + 1], bulge[k], shade(accent, [1.2, 0.94, 1.32, 0.9, 1.1][k]));
-    b.both(bulge[k], bulge[k + 1], lipAt[k + 1], lipAt[k], shade(accent, [0.9, 1.24, 0.82, 1.1, 0.78][k]));
+    b.both(shell[0][k], shell[0][k + 1], bulge[k + 1], bulge[k], b.glass(shade(accent, [1.2, 0.94, 1.32, 0.9, 1.1][k])));
+    b.both(bulge[k], bulge[k + 1], lipAt[k + 1], lipAt[k], b.glass(shade(accent, [0.9, 1.24, 0.82, 1.1, 0.78][k])));
   }
   for (const [k, tone] of [[0, 0xd8906c], [2, 0xb87a9c], [3, 0xd8906c]] as const) patch(b, [shell[0][k], shell[0][k + 1], bulge[k + 1], bulge[k]], [0.3, 0.14, 0.62, 0.94], tone, 0.14);
   frame(b, lipAt, 0.6, 0x1a141c);

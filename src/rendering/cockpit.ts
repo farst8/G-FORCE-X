@@ -140,7 +140,10 @@ function buildNose(look: ShipLook): THREE.BufferGeometry {
     b.strip(spine, stripe, () => trim);
     b.strip(stripe, shoulder, (i) => (i ? paint : light));
   }
-  return b.build();
+  // Facetada, y con el mismo material que el casco, que toma la luz de las normales.
+  const nose = b.build().toNonIndexed();
+  nose.computeVertexNormals();
+  return nose;
 }
 
 /** Posición de cada pantalla, de izquierda a derecha, en la coordenada u. */

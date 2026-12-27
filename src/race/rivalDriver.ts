@@ -68,6 +68,8 @@ const LEAP_SIGHT = 3600;
 const LEAP_CHECK = 1700;
 const LEAP_KMH = 700;
 const LEAP_ASIDE = 80;
+/** Desde aquí se da prisa en apartarse de una banda que no va a usar: a la salida de una esquina se cae encima de ella, y sin velocidad no se llega a ningún sitio. */
+const LEAP_SHY = 1900;
 /** Lo que le puede faltar entonces para la velocidad que pide la banda: aún queda recta para cogerla, y casi siempre un turbo. */
 const LEAP_SLACK = 60;
 /** Y lo que tiene que faltarle para la que lo haría pasarse de largo: de ahí a la banda aún se acelera. */
@@ -209,7 +211,8 @@ export class RivalDriver {
     const pace = this.dodging ? LANE_SPEED * DODGE_URGENCY : LANE_SPEED;
     this.lane += clamp(this.wantedLane - this.lane, -pace, pace);
 
-    Object.assign(this.command, this.way.pilot.drive(v, this.lane, Infinity, this.leaping, this.dodging ? DODGE_URGENCY : 1));
+    const shy = !this.leaping && !v.airborne && this.track.leapAhead(v.s, LEAP_SHY) !== null;
+    Object.assign(this.command, this.way.pilot.drive(v, this.lane, Infinity, this.leaping, this.dodging || shy ? DODGE_URGENCY : 1));
     const { command } = this;
     if (this.leaping && this.band) this.way.leaper.steer(v, this.band, this.aim, command);
     command.accelerate = true;
@@ -260,6 +263,7 @@ export class RivalDriver {
     if (leaping && !this.flying) {
       this.takeoff.distance = me.distance;
       this.takeoff.clock = field.clock;
+      if (!this.leaping) this.makeTheBest(me);
     }
     if (!leaping && this.flying) {
       const pace = this.track.length / this.plan.firstLap, gained = me.distance - this.takeoff.distance - (field.clock - this.takeoff.clock) * pace;
@@ -273,6 +277,17 @@ export class RivalDriver {
     // Desde la segunda vuelta el plan parte del tiempo real de la primera, que ya cuenta sus atajos.
     if (this.bonusLap === 1 && me.lap > 1) this.bonus = 0;
     this.bonusLap = me.lap;
+  }
+
+  /** Quien pisa una banda sin querer, porque ha caído justo delante o lo han empujado, ya vuela: que al menos apunte a donde lleva. */
+  private makeTheBest(me: Racer): void {
+    const { s, speed, kmh } = me.vehicle, band = this.track.zones.leaps.find(({ start, length }) => this.track.wrap(s - start) < length + speed * 2);
+    // Solo si se sabe desde qué velocidad se llega, y va a ella: si no, con las manos quietas se cae más cerca y mejor.
+    if (!band?.landing?.kmh || kmh < band.landing.kmh - LEAP_SLACK) return;
+    this.band = band;
+    this.leaping = true;
+    this.aim.s = band.landing.s;
+    this.aim.lateral = band.landing.lateral;
   }
 
   /** Elige si saltará la banda que viene. Quien va retrasado se arriesga más; quien llega lento o descolocado, se echa atrás. */

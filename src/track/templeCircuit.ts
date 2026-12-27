@@ -52,8 +52,8 @@ export const TEMPLE_CIRCUIT: CircuitSpec = {
     pad(0.05, 0),
     // Uno a la salida de cada horquilla, por dentro: lo coge quien ha frenado antes.
     pad(0.133, 150), pad(0.224, -150), pad(0.316, 150), pad(0.403, 0),
-    // Por la escalinata.
-    pad(0.446, 0), pad(0.463, 0), pad(0.48, 0), pad(0.497, 0), pad(0.514, 0),
+    // En lo alto de la escalinata y al pie.
+    pad(0.446, 0), pad(0.514, 0),
     pad(0.62, 0), pad(0.71, 250), pad(0.77, -120), pad(0.81, 130), pad(0.865, 0), pad(0.94, 0),
   ],
   pits: [{ at: 0.147, length: 2300, lateral: -265, halfWidth: 85 }, { at: 0.33, length: 2300, lateral: -265, halfWidth: 85 }, { at: 0.962, length: 3000, lateral: -245, halfWidth: 80 }],

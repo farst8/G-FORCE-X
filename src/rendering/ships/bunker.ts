@@ -80,7 +80,7 @@ function build(livery: Paint): THREE.BufferGeometry {
     [-5.6, [0, 21.9], [6.5, 21.7], [11.3, 15.3]],
     [5, [0, 21.9], [6.5, 21.7], [11.3, 15.3]],
     [20.3, [0, 21.9], [6.5, 21.7], [11.3, 15.3]],
-  ], (i, k) => (i === 2 ? (k ? hull : lit) : i === 0 ? (k ? 0x20306e : 0x35509c) : k ? 0x1b2860 : 0x2c4186), undefined, hullDeep);
+  ], (i, k) => (i === 2 ? (k ? hull : lit) : i === 0 ? (k ? b.glass(0x20306e) : b.glass(0x35509c)) : k ? b.glass(0x1b2860) : b.glass(0x2c4186)), undefined, hullDeep);
   frame(b, [v(0, 15.7, -13.8), cab[0][1], cab[1][1], v(0, 21.9, -5.6)], 0.8, metalDark);
   frame(b, [cab[1][1], cab[2][1], cab[2][2], cab[0][2]], 0.8, metalDark);
   b.beam(v(0, 15.7, -13.8), v(0, 21.9, -5.6), 0.6, 0.6, metalDark, metal, false);

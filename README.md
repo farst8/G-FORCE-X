@@ -6,11 +6,11 @@ A futuristic racing game that runs in your browser: 30 ships on the track at onc
 
 Nothing to install. On a computer, play with a keyboard or a controller. On a phone, hold it sideways and play with your thumbs.
 
-![Three ships light up on a boost pad at the foot of the Neon Eight loop](docs/img/loop.jpg)
+![Two ships light up on a boost pad at the foot of the Neon Eight loop](docs/img/loop.jpg)
 
 | | |
 | --- | --- |
-| ![A tight pack of ships side by side on a wide purple track](docs/img/pack.jpg) | ![A blue ship in the air above the landing strip of a spaceport](docs/img/jump.jpg) |
+| ![A red ship overtakes three rivals on a wide purple track in a night city](docs/img/pack.jpg) | ![A red ship in the air above the landing strip of a spaceport, next to a rocket](docs/img/jump.jpg) |
 | **Neon Eight.** Thirty ships, and all of them can hit you | **Catapult Bay.** The ramp throws you 360 metres up |
 | ![A grey ship crosses a frozen track under the northern lights](docs/img/ice.jpg) | ![Three ships dive into a red canyon at sunset](docs/img/canyon.jpg) |
 | **Titan's Hand.** Ice, mud and hairpins with no walls | **Scarlet Canyon.** A roller coaster at sunset |
@@ -30,12 +30,12 @@ Nothing to install. On a computer, play with a keyboard or a controller. On a ph
 - **Death Race:** you against 29 rivals inside the Kill Box. It ends when nobody else is left.
 - **VS Battle:** two players on a split screen, with 28 rivals.
 - **Online Race:** make a room, send its six-letter code to a friend and race. The two devices talk to each other directly, with no game server; if your networks refuse that, a small bridge (the `bridge/` folder, a free Cloudflare Worker) passes the race along.
-- **Course Generator and Course Editor:** a new course every time, shared with a short code, or one built by you. Ask for leap bands to cut corners through the air, for more or fewer boosts, easy or hard to chain, and for as many energy zones as you like.
+- **Course Generator and Course Editor:** a new course every time, shared with a short code, or one built by you, piece by piece: loops, tubes, jumps over the void, twists and corners banked as far as you like. Ask for leap bands to cut corners through the air, for more or fewer boosts, easy or hard to chain, and for as many energy zones as you like.
 - **Ship Builder:** your own ship, part by part, to race in any mode.
 
 | | |
 | --- | --- |
-| ![Two players inside a tunnel of lit hexagons, side by side](docs/img/split-screen.jpg) | ![The track climbs a wall under a red sky, with 29 rivals left](docs/img/death-race.jpg) |
+| ![Two players side by side, each racing along the top of a pipe above the sea](docs/img/split-screen.jpg) | ![The track climbs a wall in a red arena, with 28 rivals left](docs/img/death-race.jpg) |
 | **VS Battle** | **Death Race** |
 | ![The Course Generator, with a new course and its code](docs/img/generator.jpg) | ![The Course Editor, with a course seen from above](docs/img/editor.jpg) |
 | **Course Generator** | **Course Editor** |

@@ -28,14 +28,14 @@ export const MAINFRAME_CIRCUIT: CircuitSpec = {
   tight: true,
   padsToScale: true,
   boostPads: [
-    // En la avenida, por parejas a los lados; el último, por dentro: quien lo coge entra en la primera esquina muy cerrado.
-    pad(0.03, 0), pad(0.058, 270), pad(0.058, -270), pad(0.084, -290),
-    pad(0.15, 270), pad(0.19, -270), pad(0.345, 200), pad(0.405, 0), pad(0.476, 170), pad(0.508, -170),
-    // Tres seguidos en el túnel, camino de una esquina de noventa grados.
-    pad(0.605, 0), pad(0.637, 120), pad(0.669, -120),
-    // En la escalera, uno en medio de cada recta: los pisa quien la baja en diagonal.
-    pad(0.765, 0), pad(0.823, 0),
-    pad(0.905, 250), pad(0.965, -200),
+    // En la avenida, dos; el segundo, por dentro: quien lo coge entra en la primera esquina muy cerrado.
+    pad(0.03, 0), pad(0.084, -290),
+    pad(0.15, 270), pad(0.345, 200), pad(0.405, 0), pad(0.476, 170),
+    // En el túnel, camino de una esquina de noventa grados.
+    pad(0.605, 0),
+    // En la escalera, en medio de la recta: lo pisa quien la baja en diagonal.
+    pad(0.765, 0),
+    pad(0.905, 250),
   ],
   // Dos: la primera, en el brazo de abajo de la espiral, por fuera; la segunda, a la entrada de la avenida, por dentro.
   pits: [{ at: 0.264, length: 4600, lateral: 275, halfWidth: 90 }, { at: 0.882, length: 4600, lateral: -325, halfWidth: 90 }],

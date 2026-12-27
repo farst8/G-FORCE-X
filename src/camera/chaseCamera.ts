@@ -89,6 +89,10 @@ export const createPose = (cockpit = false): CameraPose => ({ eye: new Vec3(), t
 
 /** Inercia que conserva la cámara en cada paso de una caída. */
 const FALL_DRIFT = 0.975;
+/** Quien se queda corto en un salto se hunde bajo la pista del otro lado: la cámara frena esto antes de llegar a ella, para no acabar metida en el asfalto. */
+const BRINK_ROOM = 60;
+/** Pasado el hueco, hasta dónde se sigue dando por hecho que se cayó por él. */
+const BRINK_REACH = 700;
 /** Caída desde una pared o el techo: por debajo de esta vertical la cámara se endereza y baja detrás de la nave. */
 const PLUNGE_UP = 0.6;
 const PLUNGE_ROLL = 0.045;
@@ -124,6 +128,8 @@ export class ChaseCamera {
   private readonly up = new Vec3(0, 1, 0);
   private readonly back = new Vec3();
   private plunging = false;
+  /** Inercia que conserva en la caída en curso; 0 si no se está cayendo. */
+  private glide = 0;
   private readonly anchor = new Vec3();
   private readonly delta = new Vec3();
 
@@ -179,7 +185,8 @@ export class ChaseCamera {
     }
     // Al caer la cámara acompaña a la nave mientras pierde inercia y la ve hundirse; si explota, se queda quieta.
     if (v.status === 'falling' || !v.present) {
-      this.drift.scale(FALL_DRIFT);
+      if (this.glide === 0) this.glide = this.brink(v);
+      this.drift.scale(this.glide);
       if (v.status === 'falling') this.chase.eye.addScaled(this.drift, 1);
       this.chase.target.lerpVectors(this.chase.target, v.pos, 0.25);
       if (v.status === 'falling' && this.plunging) this.plunge(v);
@@ -187,6 +194,7 @@ export class ChaseCamera {
       return;
     }
     this.plunging = v.surface.basis.up.y < PLUNGE_UP;
+    this.glide = 0;
     this.drift.copy(v.vel);
     this.drift.y = 0;
     const preset = VIEWS[this.view];
@@ -227,6 +235,15 @@ export class ChaseCamera {
     this.chase.up.copy(this.up);
     if (!v.airborne) this.shake(RUSH * clamp((kmh - RUSH_START_KMH) / (DIVE_END_KMH - RUSH_START_KMH), 0, 1));
     this.applyTremor(v);
+  }
+
+  /** Con qué inercia hay que seguir a quien cae para quedarse sobre el hueco: el recorrido que falta es velocidad·f/(1−f). */
+  private brink({ s, pos, track }: Vehicle): number {
+    const gap = track.zones.gaps.find((g) => track.wrap(s - g.start) < g.length + BRINK_REACH);
+    if (!gap) return FALL_DRIFT;
+    const { eye } = this.chase, behind = Math.hypot(pos.x - eye.x, pos.z - eye.z);
+    const room = Math.max(1, gap.length - track.wrap(s - gap.start) + behind - BRINK_ROOM);
+    return Math.min(FALL_DRIFT, room / (this.drift.length() + room));
   }
 
   /** Quien cae boca abajo tarda en llegar a la calle: la vista gira hasta poner el suelo abajo y la nave no se pierde de vista. */

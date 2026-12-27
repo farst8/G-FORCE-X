@@ -145,7 +145,7 @@ export class RaceSession {
     const track = trackOf(spec);
     progress(0.12);
     await breathe();
-    const session = new RaceSession(layer, { ...spec, track }, placeLandmarks(track, spec.theme.place !== 'jungle' && !spec.theme.hoopless), desk);
+    const session = new RaceSession(layer, { ...spec, track }, placeLandmarks(track, spec.theme.place !== 'jungle' && !spec.theme.hoopless, spec.theme.eaves), desk);
     let done = 0.45;
     progress(done);
     await breathe();
@@ -355,6 +355,7 @@ export class RaceSession {
     const { race, active, marks } = this;
     this.renderer.draw(race, active.map((seat) => seat.pose), t);
     for (const seat of active) seat.updateHud(race, race.hunt ? this.record.steps : race.endless ? fastest(race.racers[seat.id].lapSteps) : marks.lap.steps);
+    this.renderer.drawMeters(active.map((seat) => seat.hud.meter));
   }
 
   /** Un paso de 1/60 s. */

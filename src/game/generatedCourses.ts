@@ -116,9 +116,9 @@ export const listOf = (parts: readonly string[]): string => (parts.length > 1 ? 
 
 const ORDER = ['tube', 'cylinder', 'half pipe'] as const;
 /** Lo que tiene una pista, dicho cosa por cosa. */
-export function thingsOf({ jumps, loops, sections, tunnel, drops, crossings, ice, mud, leaps = 0, stops = 0 }: Features): string[] {
+export function thingsOf({ jumps, loops, sections, tunnel, drops, crossings, ice, mud, leaps = 0, stops = 0, gaps = 0, twists = 0 }: Features & { readonly gaps?: number; readonly twists?: number }): string[] {
   return [
-    ...(crossings ? [some(crossings, 'flyover')] : []), ...(jumps ? [some(jumps, 'jump')] : []), ...(leaps ? [some(leaps, 'leap band')] : []), ...(loops ? [some(loops, 'loop')] : []),
+    ...(crossings ? [some(crossings, 'flyover')] : []), ...(jumps ? [some(jumps, 'jump')] : []), ...(gaps ? [some(gaps, 'gap jump')] : []), ...(leaps ? [some(leaps, 'leap band')] : []), ...(loops ? [some(loops, 'loop')] : []), ...(twists ? [some(twists, 'twist')] : []),
     ...ORDER.flatMap((kind) => { const count = sections.filter((one) => one === kind).length; return count ? [some(count, kind)] : []; }),
     ...(tunnel ? ['a tunnel'] : []), ...(drops ? [drops === 1 ? 'a stretch without walls' : `${NUMBERS[drops] ?? drops} stretches without walls`] : []),
     ...(ice ? ['ice'] : []), ...(mud ? ['mud'] : []), ...(stops > 1 ? [some(stops, 'energy zone')] : []),

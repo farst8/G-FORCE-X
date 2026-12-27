@@ -11,7 +11,7 @@ import { createFrame } from '../track/track';
 import type { Compiled } from './compile';
 import { extentOf } from './edit';
 import type { Item, Sketch } from './sketch';
-import { LIMITS, isRound } from './sketch';
+import { LIMITS, isRamp, isRound } from './sketch';
 
 const STEP = 100;
 /** Lo que se deja libre alrededor de cada pieza y de cada banda de salto, y detrás del filo de una rampa, donde aún se vuela. */
@@ -27,14 +27,14 @@ class Ruler implements Ground {
   private readonly radii: number[] = [];
   private readonly busy: Uint8Array;
 
-  constructor({ route }: Compiled, track: Track, { pieces, items }: Sketch, solid: (piece: Sketch['pieces'][number]) => boolean) {
+  constructor({ route, placeOf }: Compiled, track: Track, { pieces, items }: Sketch, solid: (piece: Sketch['pieces'][number]) => boolean) {
     this.total = route.total;
     const count = Math.floor(route.total / STEP) + 1, frame = createFrame();
     this.busy = new Uint8Array(count);
     for (let i = 0; i < count; i++) this.radii.push(1 / Math.max(1e-9, Math.abs(track.sample(track.fromPlan(Math.min(1, (i * STEP) / route.total)), frame).curvature)));
     for (const piece of pieces) if (solid(piece)) {
-      const [behind, ahead] = extentOf(piece), at = route.distanceOf(piece);
-      this.take(at - behind - MARGIN, at + ahead + (piece.kind === 'jump' ? FLIGHT : MARGIN));
+      const [behind, ahead] = extentOf(piece), at = placeOf(piece);
+      this.take(at - behind - MARGIN, at + ahead + (isRamp(piece) ? FLIGHT : MARGIN));
     }
     for (const item of items) if (item.kind !== 'boost' && item.kind !== 'energy') { const at = route.distanceOf(item); this.take(at - MARGIN, at + item.length + MARGIN); }
   }
@@ -51,7 +51,7 @@ const itemOf = (kind: 'boost' | 'energy', { route }: Compiled, { at, length, lat
 
 /** Vuelve a repartir los turbos por toda la vuelta, como el generador. Los que había se quitan. */
 export function relayPads(sketch: Sketch, compiled: Compiled, track: Track, pads: Traits['pads'], chain: Traits['chain'], random: Random): void {
-  const ruler = new Ruler(compiled, track, sketch, ({ kind }) => kind === 'jump' || kind === 'loop'), { total } = ruler, { middling } = ruler, speed = middling > FAST ? 'fast' : middling < SLOW ? 'twisty' : 'balanced';
+  const ruler = new Ruler(compiled, track, sketch, (piece) => isRamp(piece) || piece.kind === 'loop'), { total } = ruler, { middling } = ruler, speed = middling > FAST ? 'fast' : middling < SLOW ? 'twisty' : 'balanced';
   const rounds = sketch.pieces.filter(isRound).map((piece) => ({ from: compiled.route.distanceOf(piece), to: compiled.route.distanceOf(piece) + piece.length, half: SECTIONS[piece.kind].half }));
   const energy = sketch.items.filter(({ kind }) => kind === 'energy').map((item) => ({ ...item, from: compiled.route.distanceOf(item) }));
   const laid = layPads(random, { pads, chain, speed }, ruler, (d) => rounds.find(({ from, to }) => d > from && d < to)?.half ?? compiled.halfAt(d), STEP * 10, total - PIT.before - 1200, (d, lateral) =>
@@ -60,8 +60,12 @@ export function relayPads(sketch: Sketch, compiled: Compiled, track: Track, pads
   sketch.items = [...others, ...laid.slice(0, LIMITS.things[1] - others.length).map(({ d, lateral }) => itemOf('boost', compiled, { at: d / total, length: PAD.length, lateral, halfWidth: PAD.halfWidth }))];
 }
 
-/** Vuelve a repartir la energía: una zona al final de la vuelta y las demás por el camino. */
+/** Vuelve a repartir la energía: una zona al final de la vuelta y las demás por el camino. Con cero, se quita toda. */
 export function relayPits(sketch: Sketch, compiled: Compiled, track: Track, count: number, width: Traits['pitWidth'], random: Random): void {
+  if (count === 0) {
+    sketch.items = sketch.items.filter(({ kind }) => kind !== 'energy');
+    return;
+  }
   const ruler = new Ruler(compiled, track, sketch, ({ kind }) => kind !== 'tunnel'), { total } = ruler, zones: ZoneSpec[] = [];
   const add = (from: number, length: number, sides: readonly number[]): void => { zones.push(...strips(width, compiled.halfAt(from + length / 2), from / total, length, sides)); };
   // La del final, en el último trecho casi recto antes de la salida; si no lo hay, justo antes de ella.

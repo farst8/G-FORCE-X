@@ -112,9 +112,9 @@ export const SKYFALL_CIRCUIT: CircuitSpec = {
   boostPads: [
     ...[0.12, 0.45, 0.78].map((t) => pad(AT.dive + FACE[0] + t * FACE[1], 0, 90)),
     // Pegados al borde: cuanto más arriba, más cerca de salirse.
-    ...[0.1, 0.32, 0.54, 0.76].map((t, i) => pad(TROUGHED[0] + t * (TROUGHED[1] - TROUGHED[0]), (i % 2 ? 1 : -1) * (TROUGH - 170), 90)),
+    ...[0.1, 0.43, 0.76].map((t, i) => pad(TROUGHED[0] + t * (TROUGHED[1] - TROUGHED[0]), (i % 2 ? 1 : -1) * (TROUGH - 170), 90)),
     pad(AT.landing + 500, 0, 100), pad(AT.coil + COIL * Math.PI, 0, 90),
-    pad(AT.strip + 2500, 0, 105), pad(AT.strip + 4200, 0, 105), pad(AT.top + 1200, 0, 80),
+    pad(AT.strip + 2500, 0, 105), pad(AT.top + 1200, 0, 80),
   ],
   // Al anillo se entra volando y se cae más allá de su mitad: la energía llega hasta la rampa de salida.
   pits: [{ at: (AT.ring + 500) / LAP, length: RING.length - 500, lateral: 0, halfWidth: 860 }, { at: AT.bloom / LAP, length: RING.bloom + 300, lateral: 0, halfWidth: 330 }],

@@ -65,9 +65,9 @@ export const WORLDROOT_CIRCUIT: CircuitSpec = {
     pad(0.03, 0),
     // En la rampa, por fuera: arriba de la canaleta, donde solo sube quien va deprisa.
     pad(0.11, -230), pad(0.16, -250), pad(0.21, 0), pad(0.26, -250), pad(0.31, -230),
-    pad(0.41, 0), pad(0.436, 0),
+    pad(0.436, 0),
     // Por la raíz, en espiral.
-    pad(0.59, 0), pad(0.61, 280), pad(0.63, 560), pad(0.65, -560), pad(0.67, -280), pad(0.69, 0),
+    pad(0.59, 0), pad(0.63, 560), pad(0.67, -280),
     pad(0.765, 150), pad(0.82, -150), pad(0.885, 0), pad(0.985, -120),
   ],
   pits: [{ at: 0.395, length: 3400, lateral: -235, halfWidth: 80 }, { at: 0.905, length: 3400, lateral: 245, halfWidth: 80 }],

@@ -50,6 +50,15 @@ const FLAME_PER_SPEED = 1.15;
 const FLAME_IDLE = 1.1;
 /** Media anchura mínima, en la escala de la nave: con menos, una tobera pequeña daría una aguja que no se ve. */
 const FLAME_WIDTH = 3.4;
+/**
+ * Barras y ranuras: lo que sale la luz por detrás de su carcasa, en la escala de la nave. Más adentro, el marco la tapa desde la
+ * cámara de juego y con la nave parada no se ve.
+ */
+const BAR_OUT = 2.8;
+const SLIT_OUT = 2;
+/** Fuego que asoma por ellas en parado, en la escala de la nave. */
+const BAR_IDLE = 13;
+const SLIT_IDLE = 8;
 /** Un motor en barra echa fuego por toda ella: la tobera que quede justo en su centro no saca otra llama aparte. */
 const BAR_CENTRE = 1;
 
@@ -213,7 +222,7 @@ export class ShipEffects {
       // Llama, disco incandescente en la boca y resplandor alrededor.
       const radius = n.radius * rise, reach = radius * FLAME_IDLE + flame;
       if (n.wide) {
-        this.drawSlit(n, n.wide * rise, reach, batch, view, color, lit);
+        this.drawSlit(n, n.wide * rise, flame, rise, batch, view, color, lit);
         continue;
       }
       if (!bar || Math.abs(n.x) > BAR_CENTRE) {
@@ -241,18 +250,18 @@ export class ShipEffects {
    * destello horizontal. Es lo que más se ve de la nave desde la cámara de persecución.
    */
   private drawEngineBar({ y, z, halfWidth, halfHeight }: EngineBar, batch: SpriteBatch, view: ShipView, color: Tint, power: number, flame: number, rise: number): void {
-    const { heat } = this, lit = Math.min(1, 0.35 + 0.65 * power) * rise;
-    view.toWorld(0, y, z + 0.6, this.at);
-    view.toWorld(halfWidth, y, z + 0.6, this.a);
-    view.toWorld(0, y + halfHeight, z + 0.6, this.b);
+    const { heat } = this, lit = Math.min(1, 0.45 + 0.55 * power) * rise, out = z + BAR_OUT * this.size;
+    view.toWorld(0, y, out, this.at);
+    view.toWorld(halfWidth, y, out, this.a);
+    view.toWorld(0, y + halfHeight, out, this.b);
     this.a.addScaled(this.at, -1);
     this.b.addScaled(this.at, -1);
     // Fuego: sale de la banda con todo su ancho.
-    view.toWorld(0, y, z + 30, this.to);
+    view.toWorld(0, y, out + 30, this.to);
     this.back.subVectors(this.to, this.at).normalize();
-    this.drawSheet(batch, this.a, this.b, 10 * this.size * rise + flame, color, (0.5 + 0.26 * lit) * lerp(1, 0.85, heat) * rise);
+    this.drawSheet(batch, this.a, this.b, BAR_IDLE * this.size * rise + flame, color, (0.5 + 0.26 * lit) * lerp(1, 0.85, heat) * rise);
     // La banda: el sprite tiene el núcleo en el 62 % central de su ancho.
-    batch.quad(SPRITE.bar, this.at, this.wide.copy(this.a).scale(1.5), this.tall.copy(this.b).scale(5.2 + 1.5 * heat), color, lit * lerp(1, 0.85, heat), this.core);
+    batch.quad(SPRITE.bar, this.at, this.wide.copy(this.a).scale(1.5), this.tall.copy(this.b).scale(5.6 + 1.4 * heat), color, lit * lerp(1, 0.85, heat), this.core);
     batch.billboard(SPRITE.glow, this.at, halfWidth * (2.1 + 0.6 * lit + 0.45 * heat), color, 0.14 + 0.08 * lit, 0);
     batch.horizontal(SPRITE.streak, this.at, halfWidth * (3 + 1.6 * power + 2.8 * heat), halfWidth * (0.9 + 0.3 * heat), color, lit * (0.4 + 0.25 * heat), this.core);
   }
@@ -300,15 +309,17 @@ export class ShipEffects {
     batch.quad(SPRITE.ring, this.ground, this.a.copy(left).scale(r), this.b.copy(forward).scale(r * 1.2), WAKE, 0.8 * (1 - k) ** 1.5, 0.6);
   }
 
-  /** Escape en ranura: lámina de luz ancha y fina. */
-  private drawSlit(n: Nozzle, wide: number, reach: number, batch: SpriteBatch, view: ShipView, color: Tint, lit: number): void {
-    view.toWorld(n.x + wide, n.y, n.z - 1, this.a);
+  /** Escape en ranura: lámina de luz ancha y fina, por fuera de su carcasa. */
+  private drawSlit({ x, y, z, radius }: Nozzle, wide: number, flame: number, rise: number, batch: SpriteBatch, view: ShipView, color: Tint, lit: number): void {
+    const out = z + SLIT_OUT * this.size;
+    view.toWorld(x, y, out, this.at);
+    view.toWorld(x + wide, y, out, this.a);
     this.a.addScaled(this.at, -1);
-    view.toWorld(n.x, n.y + n.radius, n.z - 1, this.b);
+    view.toWorld(x, y + radius, out, this.b);
     this.b.addScaled(this.at, -1);
-    this.drawSheet(batch, this.a, this.b, reach, color, (0.5 + 0.3 * lit) * lerp(1, 0.85, this.heat));
-    batch.quad(SPRITE.bar, this.at, this.wide.copy(this.a).scale(1.6), this.tall.copy(this.b).scale(4 + 2 * this.heat), color, 0.55 + 0.45 * lit, this.core);
-    batch.billboard(SPRITE.glow, this.at, wide * (2.1 + 0.8 * lit), color, 0.16 + 0.08 * lit, 0.1);
+    this.drawSheet(batch, this.a, this.b, SLIT_IDLE * this.size * rise + flame, color, (0.5 + 0.3 * lit) * lerp(1, 0.85, this.heat));
+    batch.quad(SPRITE.bar, this.at, this.wide.copy(this.a).scale(1.6), this.tall.copy(this.b).scale(4.6 + 1.6 * this.heat), color, 0.6 + 0.4 * lit, this.core);
+    batch.billboard(SPRITE.glow, this.at, wide * (2.3 + 0.8 * lit), color, 0.22 + 0.08 * lit, 0.1);
   }
 
   /** Arco eléctrico entre las dos turbinas: cambia de forma en cada paso. */

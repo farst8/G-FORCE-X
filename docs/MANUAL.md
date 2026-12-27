@@ -1,4 +1,4 @@
-# Antigravity Racing: manual
+# G-FORCE X: manual
 
 Todo lo que hace el juego, con detalle. La presentación, en inglés, está en el [README](../README.md).
 
@@ -77,7 +77,7 @@ pista que toca y el ajuste de la nave; al final, el podio.
 - **Copas nuestras:** dieciocho pistas hechas a mano, seis en cada una. *Titan Cup* (Blue Tide, Neon Eight, Silent Ribbon, Scarlet Canyon, Abyss Leap y Dark Mainframe), *Spade Cup*
   (Midnight Metro, Hourglass Dunes, Broken Causeway, Twin Helix, Ember Caldera y Catapult Bay) y *Jade Cup*, la de la selva (Canopy Run, Thunder Falls, Serpent Temple, Firefly Hollow,
   Monsoon Flume y Worldroot). Titan's Hand, Leviathan Bones, Starwheel,
-  Vortex Spire y Skyfall Abyss no están en ninguna: se corren sueltas.
+  Vortex Spire, Skyfall Abyss, Dragon Gate y Circus Maximus no están en ninguna: se corren sueltas.
 - **Cambiar sus pistas:** están en una lista en `src/game/cups.ts`; hay que volver a generar el juego con `npm run build`. Al cambiarla, la copa a medias se pierde.
 
 **Fantasma (Time Attack):** al acabar una carrera se guarda entera si es la más rápida de esa pista, y en las siguientes corre a tu lado un
@@ -222,20 +222,22 @@ F-Zero GX y las cuatro primeras, que no salen de ninguna, unos nuestros en la mi
 | Titan's Hand (Mano del Titán) | Homenaje a Big Hand: el contorno de una mano abierta alrededor de un coloso mecánico caído en un lago helado, bajo la aurora. Llana de principio a fin, sin peraltes: una horquilla en cada yema y otra entre dedo y dedo, y cinco de las nueve, como la muñeca, no tienen muros. A todo gas y sin L o R, ahí se cae al lago. No está en ninguna copa. Es la única de esta lista con **hielo**, que desliza (la nave gira pero el rumbo no cambia, y L y R casi no empujan), y con **barro**, que frena |
 | Catapult Bay (Bahía Catapulta) | Homenaje a Port Town (High Jump), en un puerto espacial de noche: una primera sección estrecha y cuesta abajo, con una chicane de dos ángulos casi rectos y tres horquillas, y una rampa de 30 grados en la que solo caben tres naves en paralelo, con 16 turbos seguidos. Se despega a unos 1.100 km/h y a 360 metros de altura (con el morro un poco bajo se llega antes y más rápido), se cae en una explanada y espera una curva a izquierdas enorme, la única con peralte, que se pasa entre 1.250 y 1.350 km/h; más deprisa, o girando de más, se derrapa. La recarga está a los dos lados de la recta de vuelta |
 | Dark Mainframe (Ordenador Central) | Doce ángulos completamente rectos y todo llano, sin un solo peralte: una espiral cuadrada alrededor de un procesador del tamaño de un barrio, un túnel que pasa por debajo de ella y una escalera de esquinas seguidas. En cada esquina hay que derrapar con L o R, o soltar gas. Dos zonas de energía y dos tramos sin muros |
-| Hourglass Dunes (Dunas del Reloj) | Un reloj de arena, en el dibujo y en la anchura: la calzada se abre hasta que caben veinte naves y se cierra hasta tres. Los turbos van por fuera y la energía, por dentro, en tres zonas. Se cae por el primer cuello, cuesta abajo y con cuatro turbos en fila, y se vuelve a subir por el otro, que no tiene muros. Solo está peraltada la curva grande de abajo |
+| Hourglass Dunes (Dunas del Reloj) | Un reloj de arena, en el dibujo y en la anchura: la calzada se abre hasta que caben veinte naves y se cierra hasta tres. Los turbos van por fuera y la energía, por dentro, en tres zonas. Se cae por el primer cuello, cuesta abajo y con un turbo a la entrada, y se vuelve a subir por el otro, que no tiene muros. Solo está peraltada la curva grande de abajo |
 | Broken Causeway (Viaducto Roto) | Un puente colgante al que un temporal le ha arrancado cinco trozos, de 130 a 320 metros: ahí no hay pista, y se pasa volando. Con el morro muy abajo y poca velocidad no se llega. Entre salto y salto, una chicane estrecha; tres zonas de energía |
-| Twin Helix (Hélice Gemela) | La ida se enrosca alrededor de un eje, aplastado contra el suelo o de canto; al fondo, medio looping y medio giro para ponerse derecho, y la vuelta cruza a toda velocidad el hueco de la hélice, con los rivales de la ida girando alrededor. Ahí la pista serpentea lo justo: quien clava la línea recta coge los cuatro turbos seguidos. Dos zonas de energía, una en la hélice y otra durante el medio giro |
+| Twin Helix (Hélice Gemela) | La ida se enrosca alrededor de un eje, aplastado contra el suelo o de canto; al fondo, medio looping y medio giro para ponerse derecho, y la vuelta cruza a toda velocidad el hueco de la hélice, con los rivales de la ida girando alrededor. Ahí la pista serpentea lo justo: quien clava la línea recta coge los dos turbos. Dos zonas de energía, una en la hélice y otra durante el medio giro |
 | Ember Caldera (Caldera de Ascuas) | Vuelta y media en espiral hacia el fondo de un volcán en erupción, por un canal como el de un trineo: cuanto más deprisa, más arriba de la pared, que es donde están los turbos. Se sale por un túnel que pasa bajo la espiral y se sube por fuera en curvas llanas, una de ellas con el peralte al revés. Dos zonas de energía |
 | Canopy Run (Carrera de las Copas) | Motocross por encima de la selva, al atardecer: trece saltos dobles. De montículo en montículo hay uno en medio: quien llega con velocidad (de 650 km/h en adelante) lo pasa entero por el aire y cae en la bajada del siguiente, ya colocado para otro; quien va lento o suelta el gas se lo come. Con el morro algo abajo se cae antes, justo en la bajada; con el morro recto se pasa de largo. La pista pasa por la rotura de un carguero estrellado |
 | Thunder Falls (Cataratas del Trueno) | Arriba, dos saltos por los escalones del río. Luego la pista se tira en picado por la cara de la catarata grande, casi 270 metros, da la vuelta sobre el lago a toda velocidad, atraviesa la cortina de agua y sube por dentro de la roca hasta salir disparada entre los chorros de un géiser |
 | Worldroot (Raíz del Mundo) | Vuelta y media alrededor de un árbol gigante, tumbada hacia el tronco, hasta la copa; y de ahí, por dentro de una raíz hueca, cuesta abajo y con turbos en espiral. Lo que se tarda en subir se baja en seis segundos |
-| Serpent Temple (Templo de la Serpiente) | Una pirámide que se sube en zigzag por horquillas llanas, donde manda el freno, y se baja de una vez por la escalinata, con cinco turbos en fila. Abajo, una curva inmensa a fondo alrededor del lago |
+| Serpent Temple (Templo de la Serpiente) | Una pirámide que se sube en zigzag por horquillas llanas, donde manda el freno, y se baja de una vez por la escalinata, con un turbo arriba y otro al pie. Abajo, una curva inmensa a fondo alrededor del lago |
 | Firefly Hollow (Hondonada de las Luciérnagas) | Lo hondo de la selva, cerrada por encima de la pista. Una galería de hojas con seis curvas enlazadas, a oscuras, en la que las luciérnagas dibujan la trazada y llevan a los turbos; un claro, un tronco hueco que se corre entero por dentro y, de su boca, un salto sobre un cenote con cascadas. Al otro lado, una segunda galería de raíces, con la calzada en cuna y los turbos en lo alto de la pared |
 | Monsoon Flume (Torrente del Monzón) | Una presa gigante en plena tormenta, corrida de todas las maneras: por la coronación, con el embalse a un lado y el abismo al otro; aliviadero abajo, por un canal que cae 285 metros; de canto por su cara, con el agua de los mascarones pasando por encima; y de vuelta arriba por una tubería que se corre por dentro, entre dos colosos |
 | Leviathan Bones (Huesos del Leviatán) | El esqueleto de un animal de más de dos kilómetros, encallado en un mar somero, durante un eclipse. Se sube por el rabo y se corre por encima del espinazo, sobre un lomo sin muros y con curvas que echan hacia fuera; se atraviesa el cráneo y se salta por la boca abierta. De vuelta, abajo, la misma línea por dentro de las costillas, con la calzada en cuna y los turbos a un lado y a otro de la pared, y una horquilla entre vértebras sueltas. Al salir por la boca, el morro recto llega bien; todo abajo y despacio, se cae al agua |
 | Starwheel (Rueda de Estrellas) | Una estación espacial en forma de rueda. Se corre por la cara de dentro del aro, que gira sin parar hacia arriba: una ciudad, un parque muy ancho con energía en las dos orillas, los talleres y un observatorio sin muros en el que ya se va boca abajo. Entre sector y sector, un mamparo que estrecha la calzada. De ahí, por un radio hueco hasta el cubo; por fuera del eje, un cilindro entero con los turbos en espiral; un picado de 600 metros hacia el planeta y un salto a través del hangar |
 | Vortex Spire (Aguja del Vórtice) | Alrededor de una aguja retorcida que sujeta un ciclón violeta. Picado a 35 grados con dos turbos, looping con una tira de energía arriba, boca abajo, y un tubo con el suelo helado: los turbos están en el techo. De dentro del tubo se salta a la espalda de un cilindro, que baja en ese; los turbos dan dos vueltas a su alrededor, y las minas van en la hélice contraria. De ahí, sin muros, medio tonel para pasar boca abajo por encima de la salida, el otro medio, y una curva a 75 grados hasta la meta |
 | Skyfall Abyss (Abismo del Cielo) | Una ciudad por encima y por debajo de un mar de nubes. Caída a 65 grados entre dos torres, con tres turbos, que se recoge en llano; una curva amplia a derechas y otra a izquierdas que se corre de lado, por la pared, las dos sin barrera por abajo. Luego, un medio tubo enorme sin vallas, con los turbos junto al borde, y un salto con un anillo flotante en medio: a velocidad normal se entra, se recarga y se sale con otro salto; con turbo y el morro arriba, desde unos 1.150 km/h en el filo, se pasa por encima y se ganan unos tres segundos. Al final, dos vueltas y media de sacacorchos hacia arriba, estrecho y sin barrera por dentro |
+| Dragon Gate (Puerta del Dragón) | Todo llano, sin un solo peralte y con las veintiocho esquinas a escuadra, sobre una ciudad de noche. Siete bandas de salto que ocupan solo un lado de la calzada, así que cada vuelta se elige. Dos cortan un quiebro en diagonal. Tres van seguidas, cada una con su almena: la primera cae en el carril de la siguiente, y quien llega a más de 1.200 km/h con el morro recto se salta dos de golpe. La última, desde unos 900 km/h, cruza volando la puerta y se ahorra el rodeo; pero la energía está en el rodeo. La pista empieza ancha y con muros, y acaba estrecha y sin ellos. Dos dragones de luz siguen las almenas y otro se enrosca en la puerta |
+| Circus Maximus (Circo Máximo) | Una feria de medianoche en la que casi no hay curvas: todo son alturas. Una rampa larga lanza a las naves por tres aros de fuego y las deja caer en una cuesta que acaba dentro de un looping gigante, sin un solo muro. Luego, una curva de 270 grados que se va estrechando hasta el tren fantasma, con la calavera alrededor de la entrada; una subida de más de 400 metros que pasa por el ojo del primer looping; una curva sin muros en lo más alto; una caída a 72 grados y, de ella, a dos volteretas seguidas alrededor de una noria. Arriba de cada una, boca abajo, hay energía pegada al borde, justo donde falta el muro. A meta se baja entre minas, por una cuesta ancha y sin muros. Tiene solo tres turbos en toda la vuelta |
 
 En las seis de la selva hay hojas que se levantan al paso de las naves, luciérnagas, pájaros y agua que salpica y suena al cruzar la catarata. Es solo ambiente: a la conducción no le cambia nada.
 
@@ -279,27 +281,69 @@ en un escenario, con una corta en algún momento y una larga para acabar.
 
 **Editor de pistas:** en el cartel *Course Editor* del menú, o en *My Courses* al final de la elección de pista. *New course* empieza una desde el
 generador (se pide lo que se quiera en *Settings* y se pulsa *Edit this course*) o desde un óvalo llano. A la derecha está la pista vista desde arriba, a escala, y
-debajo su perfil; a la izquierda, los valores de lo que hay cogido. La primera fila, *Editing*, elige qué se toca:
+debajo su perfil; a la izquierda, los valores de lo que hay cogido. Las seis pestañas de arriba eligen qué se toca:
 
-| Editing | Qué se cambia |
+| Pestaña | Qué se cambia |
 | --- | --- |
-| Corners | Las curvas: dónde están, su radio y su peralte. Se añaden, se quitan y se meten chicanes |
+| Corners | Las curvas: dónde están, su radio, su peralte y cuánto se alarga por la recta. Se añaden, se quitan y se meten chicanes |
 | Heights y Width | Puntos de altura y de anchura a lo largo de la vuelta. También se puede allanar todo o dejar el mismo ancho en toda la pista |
-| Pieces | Saltos, loopings, tubos, cilindros, medios tubos, túneles y tramos sin muros, cada uno con sus medidas |
-| Boosts and leaps | Turbos, bandas de salto, recarga, hielo y barro: sitio, carril, largo y ancho |
-| The whole course | Nombre, escenario, música, color, peralte general y línea de salida. También reparte de una vez los turbos (cuántos y si se encadenan fácil o difícil) y las zonas de energía (cuántas y cómo de anchas) por toda la vuelta |
+| Pieces | Se añaden y se quitan saltos, saltos al vacío, loopings, tramos retorcidos, tubos, cilindros, medios tubos, túneles y tramos sin muros, cada uno con sus medidas |
+| Boosts & leaps | Se añaden y se quitan turbos, bandas de salto, recarga, hielo y barro: sitio, carril, largo y ancho |
+| Whole course | Nombre, escenario, música, color, peralte general y línea de salida. También reparte de una vez los turbos (cuántos y si se encadenan fácil o difícil) y las zonas de energía (cuántas y cómo de anchas) por toda la vuelta |
 
 | Acción | Mando | Teclado y ratón |
 | --- | --- | --- |
 | Coger otra cosa | LB y RB | Q y E, o un clic en ella |
 | Moverla | Palanca derecha | Arrastrarla, o Mayúsculas y flechas |
-| Añadir | Fila *Add* | Fila *Add*, o doble clic en la pista |
-| Quitar | Fila *Remove* | Lo mismo, o Supr |
+| Cambiar de pestaña | Izquierda y derecha en la primera fila | Un clic en ella |
+| Añadir | En *Add a piece* o *Add to the road*, se elige con izquierda y derecha y se añade con A | Un clic en la pieza, o arrastrarla hasta la pista. También doble clic en la pista, que pone otra como la última |
+| Quitar | Fila *Remove* | Lo mismo, o las teclas Supr y Retroceso |
 | Acercar y alejar | RT y LT | Rueda, o + y −. Arrastrar el fondo mueve la vista, y V encuadra todo |
-| Deshacer y rehacer | X | Ctrl+Z y Ctrl+Y, o U e Y |
+| Deshacer y rehacer | X, o las filas *Undo* y *Redo* | Ctrl+Z y Ctrl+Y, U e Y, o las mismas filas |
 | Probarla | Y | G |
 
-**Bandas de salto:** en *Boosts and leaps*, con *Leap band* en la fila *Add*. La nueva se pone sola antes de la primera curva que se pueda cortar volando, por el lado que toca, y una
+**Dónde caen:** con un clic, la pieza se pone sola en el primer sitio bueno detrás de lo que hay cogido o, si eso no se ve en el plano, donde se esté mirando. Arrastrada o con doble clic va
+justo donde se suelta. Si ahí no puede ir, porque pisa a otra o porque es un looping en una curva, va al sitio libre más cercano, y se dice. Los loopings piden una recta: en una larga caben
+varios seguidos, se hacen algo menores si hace falta y salen por el lado que no tenga otra recta cerca. Si no queda sitio en toda la pista, no se añade nada y se avisa. Detrás de la línea de salida se colocan las naves antes de la
+carrera: ahí se puede poner un looping o un salto a mano, pero sale un aviso.
+
+**Saltos al vacío:** en *Pieces*, con *Gap jump*: una rampa que no tiene pista detrás, y quien se queda corto se cae. También se consigue con cualquier salto ya puesto, en su fila *Behind the
+ramp*: *Road* deja la pista y *Nothing, fly over* la quita. La fila *Gap length* da lo que mide el hueco y dice debajo desde qué velocidad se pasa, probado en vuelo con la nave equilibrada; hace
+falta menos subiendo la rampa (*Ramp height*) o bajando el otro lado (*Landing drop*). En el plano el hueco se ve con el borde a trazos, y su extremo se puede arrastrar. Con un clic se pone donde se llega lanzado y se pasa seguro; lo que
+hubiera pintado en ese trozo, como un turbo, pasa a justo antes de la rampa. Si a mano queda un hueco que nadie puede pasar, o en el que se caen los pilotos de pruebas, sale un aviso.
+
+**Peralte que sigue en la recta:** en *Corners*. La curva cogida tiene dos puntos naranjas en la calzada, uno donde empieza y otro donde acaba. Al arrastrarlos por la recta,
+el peralte se mantiene hasta ahí. Al sacar uno aparece otro más pequeño, hueco: es donde la calzada vuelve a estar llana, y cuanto más lejos se lleva, más suave es el cambio.
+Para dejarlo como al principio se mete el punto naranja en la curva. En el plano, la calzada inclinada se ve naranja, más clara por el lado alto, y la tira de abajo enseña lo que
+se inclina toda la vuelta: hacia arriba, a la izquierda; hacia abajo, a la derecha. En ella se arrastran los mismos puntos, y subir o bajar el de una curva cambia su peralte. Con el mando, son filas:
+
+| Fila | Qué hace |
+| --- | --- |
+| Banking | Lo que se inclina la curva, por abierta que sea. Un paso por debajo de cero vuelve al de toda la pista |
+| Banking starts y Banking ends | Cuánto antes de la curva empieza el peralte, y cuánto después acaba |
+| Tilts over y Levels over | En cuánto se inclina y se endereza la calzada. Avisa si es tan de golpe que se puede salir volando |
+
+Entre dos curvas hacia el mismo lado se puede ir inclinado de la una a la otra. Si van a lados distintos, se pasa de un peralte al otro en medio. Una recta inclinada lejos de
+cualquier curva se hace con *Twist*: pocos grados, *Rolling back* y *Stays twisted*.
+
+En una calzada inclinada, una cuesta también es una curva: en una cima se gira hacia el lado bajo, y en un valle, hacia el alto. Por eso en *Heights* una cinta naranja debajo de las
+alturas señala dónde va inclinada, y la fila *Height* dice hacia dónde se gira en ese punto y con qué radio. Una banda de salto en una calzada muy inclinada lanza hacia fuera: si los
+pilotos de pruebas se caen por eso, sale un aviso.
+
+**Pista retorcida:** en *Pieces*, con *Twist*. La carretera gira sobre sí misma, aparte del peralte de las curvas, y al final vuelve a quedar derecha. La nueva da una vuelta entera, como un sacacorchos, y se cambia en estas filas:
+
+| Fila | Qué hace |
+| --- | --- |
+| Twist | Hasta dónde gira, de 15 en 15 grados: 90 la pone de canto, 180 boca abajo, 360 da la vuelta entera y 720 da dos |
+| Direction | Hacia la izquierda o hacia la derecha |
+| Comes out | *Rolling on* se endereza sin dejar de girar, hasta completar la vuelta; *Rolling back* se vuelve por donde vino |
+| Stays twisted | Lo que sigue de canto o boca abajo antes de enderezarse. Tras una vuelta entera ya está derecha, así que no sale |
+| Twist length | Lo que mide de principio a fin. Debajo dice si se corre bien a cualquier velocidad o si es tan brusca que las naves más rápidas pueden salir despedidas |
+
+Al cambiar cuánto gira, la pieza se alarga o se acorta sola para seguir igual de suave. Con un clic se pone donde la pista va recta, con muros y sin bandas de salto. Si a mano queda una banda dentro, sale un aviso, porque echa a las
+naves fuera. En el plano se ve estrecharse donde se pone de canto y más oscura donde va boca abajo.
+
+**Bandas de salto:** en *Boosts & leaps*, con *Leap band*. La que se añade con un clic se pone sola antes de la primera curva que se pueda cortar volando, por el lado que toca, y una
 línea verde enseña dónde se cae. La fila *Shortcut* dice a qué velocidad sale bien, probado en vuelo con la nave equilibrada, y con izquierda y derecha lleva la banda a la curva
 anterior o a la siguiente que se pueda atajar. Si pone *None*, solo es un salto hacia delante. Los rivales también usan los atajos.
 
@@ -355,6 +399,10 @@ esas:
 
 **Cámaras:** la tecla V o R3 pasa de normal a media, cerca, lejos y cabina; también se elige en la pausa, y se recuerda. En la cabina los
 instrumentos marcan energía, velocidad, puesto y vuelta, y la tira de luz del salpicadero avisa de recarga, turbo y poca energía.
+
+**Energía:** la barra de abajo a la derecha es un depósito de plasma. Las muescas van de quince en quince por ciento, lo que cuesta un boost. En la primera vuelta
+es azul; en cuanto se puede gastar se pone verde y le salen llamas, que rugen con el turbo. Lo que se pierde de un golpe se queda ardiendo un momento antes de
+consumirse, en la zona de recarga corre en rosa, y con poca energía late en rojo.
 
 **Turbos:** los motores se sobrecargan, con descargas eléctricas por el casco y el asfalto. En amarillo, el que dan los paneles de la pista; en
 verde, el boost que se paga con la energía de la nave (desde la vuelta 2).
@@ -443,7 +491,7 @@ se conserva hasta que empieza otra carrera.
 | `src/audio` | Mezcla de grabaciones (`grabaciones/`) y sonido generado por código; `engineVoices.ts` da a cada nave su motor; `localAudio.ts` lee la música y las voces del jugador |
 | `src/input` | Teclado y mandos, cuál lleva cada jugador (`hands`) y su vibración (`rumble`) |
 | `src/camera` | Cámara de persecución con inercia y FOV dinámico, cabina y plano de los restos; planos de presentación y de meta |
-| `src/rendering` | Three.js: pista, sobrecarga de los turbos (`overcharge`), envoltura de recarga (`chargeShell`), ciudad (`city`, `cityLife`), mar e islas (`sea`, `seaLife`, `islands`), nubes y ciudad esférica (`clouds`, `sphereCity`), aros y túnel de luz (`ringGates`, `lightTunnel`), el aspecto fiel de las pistas originales (`classic`: colores en `look`, cielo, horizonte, suelos, calzada, bordillos y lo que hay a los lados), cañón (`canyon`, `canyonTerrain`, `rock`), su estructura de montaña rusa (`trestle`) y su atardecer (`sunset`), looping, rampas y bandas de salto (`loopFrame`, `jumpRamps`, `leapBands`), bruma del abismo (`abyssMist`), hielo y barro (`groundView`), lago helado, coloso, excavación y aurora (`frozenLake`, `titan`, `glacier`, `icefield`, `aurora`), pantalla de salida (`startScreen`), hangar de la elección (`showroom`), ambiente, asfalto mojado (`wetRoad`, `stage`), naves (`ships/`), cabina, restos (`wreckModel`, `wrecks`), fuego, estelas y explosiones |
+| `src/rendering` | Three.js: pista, sobrecarga de los turbos (`overcharge`), envoltura de recarga (`chargeShell`), ciudad (`city`, `cityLife`), mar e islas (`sea`, `seaLife`, `islands`), nubes y ciudad esférica (`clouds`, `sphereCity`), aros y túnel de luz (`ringGates`, `lightTunnel`), el aspecto fiel de las pistas originales (`classic`: colores en `look`, cielo, horizonte, suelos, calzada, bordillos y lo que hay a los lados), cañón (`canyon`, `canyonTerrain`, `rock`), su estructura de montaña rusa (`trestle`) y su atardecer (`sunset`), looping, rampas y bandas de salto (`loopFrame`, `jumpRamps`, `leapBands`), bruma del abismo (`abyssMist`), hielo y barro (`groundView`), lago helado, coloso, excavación y aurora (`frozenLake`, `titan`, `glacier`, `icefield`, `aurora`), pantalla de salida (`startScreen`), hangar de la elección (`showroom`), ambiente, asfalto mojado (`wetRoad`, `stage`), naves (`ships/`: cada una se monta dos veces, con las planchas justas para verla de lejos y con todo el detalle para verla de cerca; de eso se encargan `refine`, que bisela los cantos, y `dress`, que pone planchas, registros y rejillas en relieve donde el diseño deja sitio), barra de energía (`energyBar`), cabina, restos (`wreckModel`, `wrecks`), fuego, estelas y explosiones |
 | `src/hud` | Indicadores de carrera, rótulos, minimapa, portada (`cover`, `titleScreen`), menú principal (`modeMenu`, con los carteles del jugador en `boardArt` y los de repuesto en `neon` y `pilotArt`), elección y ajuste de la nave (`hangar`, `shipCard`), elección de pista (`courseSelect`, `courseArt`) y de copa (`cupSelect`, con los escudos en `crests`), generador de pistas (`generatorScreen`, `codeEntry`), pistas originales (`originalScreen`), correr a distancia (`onlineScreen`), pistas propias y su editor (`ownScreen`, `editorScreen`, `planView`, `heightStrip`), carga (`loading`) y pantallas con opciones (`screens`) |
 
 **Licencia:** el código, los modelos, las pistas y los dibujos son AGPL-3.0 ([LICENSE](../LICENSE)): quien publique una versión cambiada tiene que dar también su código. Las bibliotecas, la letra

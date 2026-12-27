@@ -48,12 +48,12 @@ function build(livery: Paint): THREE.BufferGeometry {
 
   // Cabina: parabrisas en pico con marco gris y dos cristales planos.
   const [c0, c1, c2, c3] = [v(1.7, 5.4, -28), v(3, 11, -16), v(3.4, 13, -4), v(3, 12.4, 0)], [s1, s2] = [v(4.7, 7.4, -17), v(5.2, 8.8, -4)], mid = (p: Vec3): Vec3 => v(0, p.y + 0.4, p.z);
-  b.both(mid(c0), c0, c1, mid(c1), GLASS);
-  b.both(c0, s1, c1, c1, shade(GLASS, 0.82));
-  b.both(mid(c1), c1, c2, mid(c2), shade(GLASS, 0.86));
-  b.both(c1, s1, s2, c2, shade(GLASS, 0.7));
-  b.both(between(mid(c0), mid(c1), 0.3), between(c0, c1, 0.4), between(c0, c1, 0.86), between(mid(c0), mid(c1), 0.8), shade(GLASS, 1.26));
-  b.both(between(mid(c1), mid(c2), 0.2), between(c1, c2, 0.24), between(c1, c2, 0.5), between(mid(c1), mid(c2), 0.56), shade(GLASS, 1.2));
+  b.both(mid(c0), c0, c1, mid(c1), b.glass(GLASS));
+  b.both(c0, s1, c1, c1, b.glass(shade(GLASS, 0.82)));
+  b.both(mid(c1), c1, c2, mid(c2), b.glass(shade(GLASS, 0.86)));
+  b.both(c1, s1, s2, c2, b.glass(shade(GLASS, 0.7)));
+  b.both(between(mid(c0), mid(c1), 0.3), between(c0, c1, 0.4), between(c0, c1, 0.86), between(mid(c0), mid(c1), 0.8), b.glass(shade(GLASS, 1.26)));
+  b.both(between(mid(c1), mid(c2), 0.2), between(c1, c2, 0.24), between(c1, c2, 0.5), between(mid(c1), mid(c2), 0.56), b.glass(shade(GLASS, 1.2)));
   frame(b, [mid(c0), c0, s1, s2], 0.9, metalDark);
   frame(b, [mid(c1), c1, s1], 0.8, 0x3c3f49);
   frame(b, [c0, c1, c2], 0.4, metal);

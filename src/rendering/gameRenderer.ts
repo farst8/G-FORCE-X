@@ -14,12 +14,15 @@ import { LAPS } from '../race/race';
 import type { Landmark } from '../track/landmarks';
 import type { Track } from '../track/track';
 import { createFrame } from '../track/track';
+import type { EnergyMeter } from '../hud/energyMeter';
 import { installAtmosphere } from './atmosphere';
 import { classicTheme } from './classic/look';
 import { createClassicTrack } from './classic/road';
 import { createClassicScenery } from './classic/scenery';
 import { Effects } from './effects';
+import { EnergyBars } from './energyBar';
 import { Cockpit } from './cockpit';
+import { TONES } from './overcharge';
 import { QualityKeeper } from './quality';
 import { captureCity } from './reflections';
 import { lakeMirrorMaterial, seaMirrorMaterial, wetRoadMaterial } from './wetRoad';
@@ -89,6 +92,7 @@ export class GameRenderer {
   private readonly cockpit: Cockpit;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly stage: Stage;
+  private readonly bars: EnergyBars;
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(75, 1, 4, 24000);
   private readonly track: TrackView;
@@ -126,6 +130,7 @@ export class GameRenderer {
     this.shadows = new ShipShadows([...this.ships.map((ship) => ship.shadow), ...this.wrecks.shadows]);
     this.renderer = createRenderer();
     this.stage = new Stage(this.renderer);
+    this.bars = new EnergyBars(this.renderer, { pad: TONES.pad.hex, energy: TONES.energy.hex });
     container.appendChild(this.renderer.domElement);
     const gl = this.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
     this.gpu = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 60);
@@ -368,6 +373,9 @@ export class GameRenderer {
     });
     stage.end();
   }
+
+  /** Barras de energía, sobre la imagen de este fotograma. */
+  drawMeters(meters: readonly EnergyMeter[]): void { this.bars.draw(meters, performance.now() / 1000); }
 
   private project({ tanY, shift }: Lens): void {
     const { camera } = this;

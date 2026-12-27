@@ -60,10 +60,10 @@ export const COCKPITS: ReadonlyArray<(seat: Seat) => void> = [
     const wide = Math.min(w * 1.12, 7.4);
     const rows = body(b, glass([[z - 9, 0.2, wide * 0.8], [z - 3, 4.4, wide * 0.94], [z + 6, 4.6, wide], [z + 13, 0.4, wide * 0.8]]), (row, strip) => (strip === 0 ? (row === 1 ? hues.hull : hues.lit) : row === 1 ? hues.second : hues.deep));
     patch(b, cell(rows, 0, 0), [0.5, 0, 0.96, 0.96], COAL, LIFT.line);
-    patch(b, cell(rows, 0, 0), [0.6, 0, 0.88, 0.9], shade(hues.glass, 1.3), LIFT.badge);
+    patch(b, cell(rows, 0, 0), [0.6, 0, 0.88, 0.9], b.glass(shade(hues.glass, 1.3)), LIFT.badge);
     patch(b, cell(rows, 0, 1), [0.56, 0.04, 0.98, 0.5], COAL, LIFT.line);
     patch(b, cell(rows, 1, 1), [0, 0.04, 0.5, 0.5], COAL, LIFT.line);
-    patch(b, cell(rows, 1, 1), [0.06, 0.12, 0.42, 0.42], shade(hues.glass, 1.2), LIFT.badge);
+    patch(b, cell(rows, 1, 1), [0.06, 0.12, 0.42, 0.42], b.glass(shade(hues.glass, 1.2)), LIFT.badge);
   },
   // Dos plazas, una a cada lado.
   ({ b, hues, z, w, frame }) => {

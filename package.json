@@ -1,13 +1,13 @@
 {
-  "name": "antigravity-racing",
+  "name": "g-force-x",
   "private": true,
   "version": "0.1.0",
   "description": "A futuristic racing game for the browser, with 30 ships on the track",
   "license": "AGPL-3.0-only",
-  "homepage": "https://farst8.github.io/antigravity-racing/",
+  "homepage": "https://farst8.github.io/G-FORCE-X/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/farst8/antigravity-racing.git"
+    "url": "git+https://github.com/farst8/G-FORCE-X.git"
   },
   "type": "module",
   "scripts": {

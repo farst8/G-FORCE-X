@@ -100,12 +100,13 @@ const PULL_GROWTH = 5e-7;
  * redondea la profundidad de otra manera). Cada vértice se mueve un dedo por la misma línea por la que se mira: en pantalla
  * sigue en el mismo sitio, pero siempre gana la misma cara. El material tiene que llevar el color de cuatro componentes de
  * MeshBuilder; el cuarto es cero en lo que brilla.
+ * @param back lo más que se aparta lo pintado: menos de lo que sobresale una pieza de la de debajo, o la taparía
  */
-export function settleDepth(shader: THREE.WebGLProgramParametersWithUniforms): void {
+export function settleDepth(shader: THREE.WebGLProgramParametersWithUniforms, back = PAINT_BACK): void {
   shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
   {
     float hue = fract( dot( color.rgb, vec3( 838.0, 346.6, 179.8 ) ) );
-    float pull = color.a < 0.5 ? ${GLOW_AHEAD.toFixed(2)} + ${GLOW_SPREAD.toFixed(2)} * hue : -${PAINT_BACK.toFixed(2)} * hue;
+    float pull = color.a < 0.5 ? ${GLOW_AHEAD.toFixed(2)} + ${GLOW_SPREAD.toFixed(2)} * hue : -${back.toFixed(2)} * hue;
     float reach = max( 4.0, length( mvPosition.xyz ) );
     gl_Position = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - pull * ( 1.0 / reach + ${PULL_GROWTH.toExponential()} * reach ) ), 1.0 );
   }`);

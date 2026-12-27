@@ -85,7 +85,7 @@ export const VORTEX_TUBE = CLOSED;
 export const VORTEX_BARREL = ROUND;
 
 /** Turbos en espiral alrededor del cilindro: dos vueltas enteras a lo largo de la ese. */
-const SPIRAL = 11;
+const SPIRAL = 11, PANELS = 7;
 const around = (turns: number): number => { const t = turns - Math.round(turns); return t * 2 * OUTSIDE; };
 const spiralAt = (i: number): number => ROUND[0] + 700 + (i * (ROUND[1] - ROUND[0] - 1700)) / (SPIRAL - 1);
 
@@ -105,9 +105,10 @@ export const VORTEX_CIRCUIT: CircuitSpec = {
   boostPads: [
     pad(AT.dive + 1250, 150, 80), pad(AT.dive + 2250, -150, 80),
     // En el techo del tubo: el suelo es de hielo.
-    ...[0.1, 0.28, 0.46, 0.64, 0.82].map((t, i) => pad(CLOSED[0] + t * (CLOSED[1] - CLOSED[0]), i % 2 ? INSIDE - 100 : 100 - INSIDE, 80)),
+    ...[0.1, 0.46, 0.82].map((t, i) => pad(CLOSED[0] + t * (CLOSED[1] - CLOSED[0]), i % 2 ? INSIDE - 100 : 100 - INSIDE, 80)),
     pad(AT.lip - 900, 0, 80),
-    ...Array.from({ length: SPIRAL }, (_, i) => pad(spiralAt(i), around(i / 5), 80)),
+    // En espiral, tres por vuelta; las minas van por la espiral de enfrente.
+    ...Array.from({ length: PANELS }, (_, i) => (i * (SPIRAL - 1)) / (PANELS - 1)).map((i) => pad(spiralAt(i), around(i / 5), 80)),
     pad(AT.south + 4200, 0, 84), pad(AT.home + 2600, 0, 80),
   ],
   pits: [{ at: ((AT.loop + AT.loopEnd) / 2 - 600) / LAP, length: 1200, lateral: 0, halfWidth: 110 }, { at: (AT.home + 4300) / LAP, length: 2600, lateral: 290, halfWidth: 75 }],

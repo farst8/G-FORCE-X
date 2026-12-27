@@ -3,7 +3,7 @@ import { Vec3, clamp } from '../math/vec3';
 import { KMH_PER_UNIT, LEAP_PAD_LENGTH } from '../physics/constants';
 import { aimLeap, sightings } from './leapAim';
 import type { ControlPoint, GroundKind, JumpZone, LeapPad, OpenSpan, SideShape, TrackSpan, TrackZone, TrackZones } from './track';
-import { Track, createFrame, padSize } from './track';
+import { GROUND_CLEARANCE, Track, createFrame, padSize } from './track';
 
 /** Vértice del trazado en planta, redondeado con un arco de radio `radius`. */
 export interface Corner { readonly x: number; readonly z: number; readonly radius: number }
@@ -61,10 +61,25 @@ export interface PlungeSpec {
 }
 
 /**
- * Banda de salto, en fracción de vuelta. `to` dice dónde cae quien la usa de atajo: fracción de vuelta y carril. Con «find» se busca, por
- * si hay algún tramo al que se llegue volando (leapAim.ts).
+ * Trozo en el que la carretera gira sobre su propio eje, en medio de una vuelta corriente. `turn` es hasta dónde, en vueltas completas y
+ * positivo hacia la izquierda; así se queda `hold` unidades, y se endereza volviendo por donde vino o, con `on`, girando hasta completar
+ * la vuelta. Las `length` unidades se reparten para que sea igual de brusco al torcerse que al enderezarse.
  */
-export interface LeapSpec { readonly at: number; readonly lateral: number; readonly halfWidth: number; readonly to?: readonly [number, number] | 'find' }
+export interface TwistSpec { readonly at: number; readonly length: number; readonly turn: number; readonly hold: number; readonly on: boolean }
+
+/**
+ * Peralte de una curva que se alarga por la recta. `at` es la mitad de la curva, en fracción de vuelta. Hasta `until` unidades de ahí,
+ * hacia delante o, si es negativo, hacia atrás, la calzada sigue tan inclinada como en ese punto; en las `over` siguientes pasa poco a
+ * poco a como iría sin esto, que es llana o con el peralte de la curva que toque. Con `bank` se inclina eso, en radianes y positivo si cae
+ * hacia la izquierda, aunque la curva sea tan abierta que no lo pida.
+ */
+export interface LeanSpec { readonly at: number; readonly until: number; readonly over: number; readonly bank?: number }
+
+/**
+ * Banda de salto, en fracción de vuelta. `to` dice dónde cae quien la usa de atajo: fracción de vuelta, carril y, si hace falta, a cuántos
+ * km/h hay que ir como poco. Con «find» se busca, por si hay algún tramo al que se llegue volando (leapAim.ts).
+ */
+export interface LeapSpec { readonly at: number; readonly lateral: number; readonly halfWidth: number; readonly to?: readonly [number, number, number?] | 'find' }
 
 /**
  * Segundo camino: entre `from` y `to`, y con una rampa maciza hasta `solid`. `shape` dice por dónde va su calzada respecto a la de la
@@ -97,8 +112,11 @@ export interface CircuitSpec {
   readonly bankLimits?: Profile;
   /** Peralte a mano, en radianes y positivo hacia la izquierda, en lugar del que saldría de la curvatura. */
   readonly banks?: Profile;
+  readonly leans?: readonly LeanSpec[];
   /** Giro de la pista sobre sí misma, en vueltas completas, que se suma al peralte. Al cerrar debe ser entero. */
   readonly roll?: Profile;
+  /** Lo mismo a trozos. Dentro de ellos el peralte sigue echando la calzada hacia el centro de la curva, esté como esté. */
+  readonly twists?: readonly TwistSpec[];
   readonly jumps?: readonly JumpSpec[];
   /** Lo que se baja por ellos no se recupera: las alturas deben devolverlo. */
   readonly plunges?: readonly PlungeSpec[];
@@ -139,7 +157,7 @@ const JUMP_SEARCH = 900;
 const JUMP_SEARCH_NEAR = 160;
 const BANK_SMOOTHING = 8;
 /** Peralte por unidad de curvatura. */
-const BANK_GAIN = 900;
+export const BANK_GAIN = 900;
 
 /** Interpola un perfil con entradas y salidas suaves. */
 export function profileAt(profile: Profile, f: number): number {
@@ -208,13 +226,16 @@ const isLoop = (c: Corner | Loop): c is Loop => 'loop' in c;
 function fitCorners(corners: ReadonlyArray<Corner | Loop>): Fitted[] {
   const n = corners.length;
   /** Por dónde se sale de cada vértice: el mismo punto, salvo en un looping, que avanza y se aparta a un lado. */
-  const exits = corners.map((c, i) => {
+  const exitOf = (i: number): { readonly x: number; readonly z: number; readonly profile: LoopProfile } => {
+    const c = corners[i], back = (i + n - 1) % n, before = corners[back];
     if (!isLoop(c)) return { x: c.x, z: c.z, profile: [] };
-    const p = corners[(i + n - 1) % n], d = exact.hypot(c.x - p.x, c.z - p.z), hx = (c.x - p.x) / d, hz = (c.z - p.z) / d, profile = loopProfile(c.loop);
+    // Detrás de otro looping que se aparta, el rumbo es el que se trae de su salida, y no el de su entrada.
+    const p = isLoop(before) && before.shift !== 0 ? exitOf(back) : before, d = exact.hypot(c.x - p.x, c.z - p.z), hx = (c.x - p.x) / d, hz = (c.z - p.z) / d, profile = loopProfile(c.loop);
     const { along } = profile[profile.length - 1];
     // En planta (x, z), la izquierda de (hx, hz) es (hz, −hx).
     return { x: c.x + hx * along + hz * c.shift, z: c.z + hz * along - hx * c.shift, profile };
-  });
+  };
+  const exits = corners.map((_, i) => exitOf(i));
   const arcs = corners.map((c, i): Fitted => {
     const p = exits[(i + n - 1) % n], q = corners[(i + 1) % n], e = exits[i];
     const inLen = exact.hypot(c.x - p.x, c.z - p.z), outLen = exact.hypot(q.x - e.x, q.z - e.z);
@@ -343,6 +364,40 @@ function plungeDepth(plunges: readonly PlungeSpec[], d: number, total: number): 
   return depth;
 }
 
+/**
+ * Alarga los peraltes que se pida por las rectas. Donde llegan dos a la vez, se pasa poco a poco del uno al otro.
+ * @param banks el de cada punto de la vuelta, a la misma distancia uno de otro
+ */
+function carryOn(banks: readonly number[], leans: readonly LeanSpec[], total: number): readonly number[] {
+  if (leans.length === 0) return banks;
+  const count = banks.length, held = leans.map(({ at, bank }) => { if (bank !== undefined) return bank; const middle = at * count, k = Math.floor(middle); return banks[k % count] + (banks[(k + 1) % count] - banks[k % count]) * (middle - k); });
+  return banks.map((bank, i) => {
+    let sum = 0, weight = 0;
+    leans.forEach(({ at, until, over }, k) => {
+      const turns = i / count - at, ahead = until < 0 ? -turns : turns, beyond = (ahead - Math.floor(ahead)) * total - Math.abs(until), share = beyond <= 0 ? 1 : beyond < over ? 0.5 * (1 + exact.cos((Math.PI * beyond) / over)) : 0;
+      sum += held[k] * share;
+      weight += share;
+    });
+    return weight === 0 ? bank : weight < 1 ? sum + bank * (1 - weight) : sum / weight;
+  });
+}
+
+/** Vueltas que se acaban dando en un trozo retorcido: ninguna si se vuelve atrás. */
+const settled = ({ turn, on }: Pick<TwistSpec, 'turn' | 'on'>): number => (on ? Math.sign(turn) * Math.ceil(Math.abs(turn)) : 0);
+/** Lo que gira la carretera al torcerse y al enderezarse, en vueltas completas. */
+export const sweepsOf = (twist: Pick<TwistSpec, 'turn' | 'on'>): readonly [number, number] => [Math.abs(twist.turn), Math.abs(settled(twist) - twist.turn)];
+
+/** Giro que añaden los trozos retorcidos a `d` unidades de la salida, en vueltas completas. */
+export function twistAt(twists: readonly TwistSpec[], d: number, total: number): number {
+  let turned = 0;
+  for (const twist of twists) {
+    const { at, length, turn, hold } = twist, from = d - at * total, end = settled(twist), [there, back] = sweepsOf(twist).map(Math.sqrt), into = ((length - hold) * there) / (there + back);
+    if (from <= 0) continue;
+    turned += from >= length ? end : from < into ? profileAt([[0, 0], [into, turn]], from) : from <= into + hold ? turn : profileAt([[into + hold, turn], [length, end]], from);
+  }
+  return turned;
+}
+
 /** Loopings de una pista ya trazada: de llano a llano, pasando boca abajo. */
 function findLoops(track: Track): TrackSpan[] {
   const f = createFrame(), step = 50, loops: TrackSpan[] = [];
@@ -355,6 +410,14 @@ function findLoops(track: Track): TrackSpan[] {
     } else if (up.y < -0.9) over = true;
   }
   return loops;
+}
+
+/** Aire que queda, como poco, entre el suelo y el borde de una recta inclinada. */
+const EDGE_ROOM = 170;
+/** Lo que baja el borde de una carretera puesta de canto por debajo del punto más bajo de la pista, que es desde donde se mide el suelo. */
+function edgeDip(points: readonly ControlPoint[], rolls: readonly number[]): number {
+  const lowest = points.reduce((low, { pos }) => Math.min(low, pos.y), Infinity);
+  return points.reduce((most, { pos, halfWidth }, i) => Math.max(most, halfWidth * Math.abs(exact.sin(rolls[i])) - (pos.y - lowest)), 0);
 }
 
 /** Sitio exacto del filo de cada rampa: la cresta más marcada cerca de donde se pidió. */
@@ -382,7 +445,7 @@ export function buildCircuit(spec: CircuitSpec, proven = true): Track {
     const a = outline[i - 1], b = outline[i % m];
     cumulative.push(cumulative[i - 1] + exact.hypot(b.x - a.x, b.y - a.y, b.z - a.z));
   }
-  const total = cumulative[m], jumps = spec.jumps ?? [], plunges = spec.plunges ?? [];
+  const total = cumulative[m], jumps = spec.jumps ?? [], plunges = spec.plunges ?? [], twists = spec.twists ?? [];
   // Los escalones piden puntos más juntos que las curvas.
   const spacing = jumps.length || spec.tight ? TIGHT_POINT_SPACING : POINT_SPACING;
   const count = Math.round(total / spacing);
@@ -415,16 +478,22 @@ export function buildCircuit(spec: CircuitSpec, proven = true): Track {
   for (let pass = 0; pass < BANK_SMOOTHING * exact.square(POINT_SPACING / spacing); pass++) {
     curvature = curvature.map((c, i, all) => (all[(i + count - 1) % count] + 2 * c + all[(i + 1) % count]) / 4);
   }
+  /** Lo que gira la carretera en cada punto, en radianes. */
+  const rolls = twists.length > 0 ? plan.map((_, i) => twistAt(twists, (i / count) * total, total) * Math.PI * 2) : null;
+  const banks = carryOn(plan.map((_, i) => {
+    const f = i / count, steepest = spec.bankLimits ? profileAt(spec.bankLimits, f) : spec.maxBank;
+    return spec.banks ? profileAt(spec.banks, f) : clamp(curvature[i] * BANK_GAIN, -steepest, steepest);
+  }), spec.leans ?? [], total);
   const points: ControlPoint[] = plan.map(({ x, z, y, up }, i) => {
     const f = i / count;
-    const bend = profileAt(spec.bends, f), steepest = spec.bankLimits ? profileAt(spec.bankLimits, f) : spec.maxBank;
+    const bend = profileAt(spec.bends, f);
     return {
       pos: new Vec3(x, profileAt(spec.heights, f) + jumpHeight(jumps, f * total, total) - plungeDepth(plunges, f * total, total) + y, z),
       halfWidth: profileAt(spec.halfWidths, f),
       bend,
       // Ni un tubo ni un cilindro necesitan peralte: la nave gira sola alrededor del eje.
-      bank: (spec.banks ? profileAt(spec.banks, f) : clamp(curvature[i] * BANK_GAIN, -steepest, steepest)) * Math.max(0, 1 - Math.abs(bend) / Math.PI)
-        + (spec.roll ? profileAt(spec.roll, f) * Math.PI * 2 : 0),
+      bank: banks[i] * Math.max(0, 1 - Math.abs(bend) / Math.PI) * (rolls ? exact.cos(rolls[i]) : 1)
+        + (spec.roll ? profileAt(spec.roll, f) * Math.PI * 2 : 0) + (rolls ? rolls[i] : 0),
       ...(up ? { up } : {}),
     };
   });
@@ -445,7 +514,7 @@ export function buildCircuit(spec: CircuitSpec, proven = true): Track {
   const stretch = ([from, to]: readonly [number, number, ...unknown[]]): TrackSpan => ({ start: along(from), length: along(to) - along(from) });
   const openStretch = (o: CircuitSpec['open'][number]): OpenSpan => ({ ...stretch(o), ...(o[2] ? { side: o[2] } : {}) });
   const leaps = (spec.leaps ?? []).map(({ at, lateral, halfWidth, to }): LeapPad => ({
-    start: along(at), length: LEAP_PAD_LENGTH, lateral, halfWidth, landing: to && to !== 'find' ? { s: along(to[0]), lateral: to[1] } : null,
+    start: along(at), length: LEAP_PAD_LENGTH, lateral, halfWidth, landing: to && to !== 'find' ? { s: along(to[0]), lateral: to[1], ...(to[2] ? { kmh: to[2] } : {}) } : null,
   }));
   const zones: TrackZones = {
     boostPads: spec.boostPads.map(placePad),
@@ -453,7 +522,8 @@ export function buildCircuit(spec: CircuitSpec, proven = true): Track {
     open: spec.open.map(openStretch),
     tunnels: (spec.tunnels ?? []).map(stretch),
     // En el cuadrado de pie toda la vuelta es un looping, y en lo ya dibujado puede serlo: no hay ninguno que distinguir del resto.
-    loops: spec.roll || twisted ? [] : findLoops(bare),
+    // Boca abajo se va también en una carretera retorcida: para no confundirse, se buscan en la misma pista sin retorcer.
+    loops: spec.roll || twisted ? [] : findLoops(rolls ? new Track(points.map((point, i) => ({ ...point, bank: point.bank - rolls[i] }))) : bare),
     jumps: ramps,
     grounds: (spec.grounds ?? []).map((g) => ({ ...place(g), kind: g.kind })),
     leaps,
@@ -462,8 +532,11 @@ export function buildCircuit(spec: CircuitSpec, proven = true): Track {
     ...(spec.holes ? { holes: spec.holes.map(place) } : {}),
     ...(spec.shells ? { shells: spec.shells.map(stretch) } : {}),
     ...(spec.glass ? { glass: spec.glass.map(stretch) } : {}),
+    ...(rolls ? { twists: twists.map(({ at, length }) => stretch([at, Math.min(1, at + length / total)])) } : {}),
   };
-  const track = new Track(points, zones, spec.clearance, spec.pull);
+  const usual = rolls ? (spec.clearance ?? GROUND_CLEARANCE) + edgeDip(points, rolls) : spec.clearance;
+  // Una recta ancha y muy inclinada también baja mucho por un lado, y es más larga que cualquier curva.
+  const track = new Track(points, zones, spec.leans?.length ? Math.max(usual ?? GROUND_CLEARANCE, edgeDip(points, banks) + EDGE_ROOM) : usual, spec.pull);
   if (spec.cling) track.cling = spec.cling / KMH_PER_UNIT;
   if (spec.side) {
     const { side } = spec, span = stretch([side.from, side.to]), away = ({ start }: TrackSpan): boolean => start < span.start || start >= span.start + span.length;

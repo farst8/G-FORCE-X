@@ -152,6 +152,123 @@ describe('la mesa del editor', () => {
     expect(bench.warnings).toHaveLength(0);
   });
 
+  it('una pieza puesta en un sitio se queda ahí, y si no puede ser, en el más cercano', () => {
+    for (let seed = 1; seed <= 4; seed++) for (const part of [0.15, 0.5, 0.8]) for (const kind of ['tunnel', 'open', 'jump', 'half pipe'] as const) {
+      const bench = new Workbench(sketchFor(generated(seed))), d = bench.compiled.route.total * part;
+      bench.edit('', (sketch) => { sketch.pieces = []; });
+      bench.update(Infinity);
+      bench.turnTo('pieces', d);
+      expect(bench.add(kind, d)).toBe(true);
+      expect(Math.abs(bench.place - d), `${kind} en ${part} de ${seed}`).toBeLessThan(1);
+    }
+    const bench = new Workbench(plainOval('Óvalo'));
+    bench.turnTo('pieces', 0);
+    bench.add('tube', 12000);
+    bench.add('tube', 14000);
+    expect(bench.compiled.omitted).toHaveLength(0);
+    expect(Math.abs(bench.place - 14000)).toBeLessThan(9000);
+  });
+
+  it('en una recta larga caben varios loopings, y no se pisan', () => {
+    const sketch = plainOval('Óvalo');
+    for (const corner of sketch.corners) corner.x *= 2;
+    const bench = new Workbench(sketch), { total } = bench.compiled.route;
+    bench.turnTo('pieces', 0);
+    for (const part of [0.42, 0.5, 0.58]) expect(bench.add('loop', total * part)).toBe(true);
+    bench.test();
+    expect(new Set(bench.sketch.pieces.map(({ corner }) => corner))).toEqual(new Set([1]));
+    expect(bench.warnings).toHaveLength(0);
+    expect(bench.kmh).toBeGreaterThan(500);
+    expect(bench.track.zones.loops).toHaveLength(3);
+    const places = bench.order('pieces').map((i) => bench.placeOf('pieces', i));
+    bench.track.zones.loops.forEach(({ start }, i) => expect(Math.abs(bench.markAt(start).d - places[i])).toBeLessThan(700));
+    // También con la salida entre dos de ellos.
+    bench.moveStart((places[0] + 14000 + places[1]) / 2);
+    bench.update(Infinity);
+    expect(bench.compiled.omitted).toHaveLength(0);
+    expect(bench.track.zones.loops).toHaveLength(3);
+  });
+
+  it('lo que se pone solo no trae avisos: ni un looping se mete en otro tramo, ni un salto parece una curva cerrada', () => {
+    // En las primeras, antes de mirarlo, alguno se echaba encima de otra recta; en la última, un salto en una curva con peralte parecía una curva cerrada.
+    for (const seed of [9, 12, 32, 30]) {
+      const bench = new Workbench(sketchFor(generated(seed)));
+      bench.edit('', (sketch) => { sketch.pieces = []; });
+      bench.turnTo('pieces');
+      const seen = (): string[] => new Workbench(bench.sketch).warnings.map(({ text }) => text), before = seen();
+      for (const kind of ['jump', 'jump', 'loop', 'loop'] as const) {
+        expect(bench.add(kind), `${seed} ${kind}`).toBe(true);
+        expect(seen(), `${seed} ${kind}`).toEqual(before);
+      }
+    }
+  });
+  it('un salto junto a la salida va entero: en la línea no hay ningún escalón', () => {
+    for (const away of [200, 900, -200, -800]) {
+      const bench = new Workbench(plainOval('Óvalo')), frame = createFrame(), height = (s: number): number => bench.track.sample(bench.track.wrap(s), frame).pos.y;
+      bench.turnTo('pieces', 0);
+      bench.edit('', ({ pieces }) => { pieces.push({ kind: 'jump', ...bench.compiled.route.spotAt(away), rise: 300, drop: 0 }); });
+      bench.update(Infinity);
+      for (let s = -300; s < 300; s += 20) expect(Math.abs(height(s + 20) - height(s)), `a ${away}, en ${s}`).toBeLessThan(12);
+      expect(bench.track.zones.jumps).toHaveLength(1);
+    }
+  });
+
+  it('si ya no cabe, lo dice y no cambia nada', () => {
+    const bench = new Workbench(plainOval('Óvalo'));
+    bench.turnTo('pieces', 0);
+    let tubes = 0;
+    while (tubes < 20 && (bench.add('tube') || bench.add('tube', 9000))) tubes++;
+    const before = JSON.stringify(bench.sketch), { index, undoable } = bench;
+    expect(tubes).toBeGreaterThan(2);
+    expect(tubes).toBeLessThan(10);
+    expect(bench.add('tube')).toBe(false);
+    expect(bench.add('tube', 9000)).toBe(false);
+    expect([JSON.stringify(bench.sketch), bench.index, bench.undoable]).toEqual([before, index, undoable]);
+    bench.update(Infinity);
+    expect(bench.compiled.omitted).toHaveLength(0);
+  });
+
+  it('lo que se borra se puede volver a poner, y al deshacer queda cogido', () => {
+    const bench = new Workbench(plainOval('Óvalo'));
+    bench.turnTo('pieces', 0);
+    for (const kind of PIECE_KINDS) {
+      bench.add(kind);
+      bench.remove();
+      expect([bench.sketch.pieces.length, bench.index]).toEqual([0, -1]);
+      bench.undo();
+      expect([bench.sketch.pieces[bench.index]?.kind, bench.sketch.pieces.length]).toEqual([kind, 1]);
+      bench.remove();
+      expect(bench.add(kind)).toBe(true);
+      bench.remove();
+    }
+  });
+
+  it('paso a paso, un looping cruza las curvas y un salto la línea de salida', () => {
+    for (const kind of ['loop', 'jump'] as const) for (const way of [1, -1]) {
+      const bench = new Workbench(plainOval('Óvalo'));
+      bench.turnTo('pieces', 0);
+      bench.add(kind, bench.compiled.route.total / 2);
+      let ridden = 0;
+      for (let i = 0; i < 400 && ridden < bench.compiled.route.total; i++) {
+        const before = bench.place;
+        bench.walk(way, 200);
+        const gone = bench.compiled.route.wrap((bench.place - before) * way);
+        expect(gone, `${kind}, paso ${i}`).toBeGreaterThan(40);
+        expect(bench.compiled.omitted).toHaveLength(0);
+        ridden += gone;
+      }
+      expect(ridden).toBeGreaterThan(bench.compiled.route.total * 0.95);
+    }
+  }, 20000);
+
+  it('la energía se puede quitar del todo', () => {
+    const bench = new Workbench(sketchFor(generated(3)));
+    bench.layPits(0, 'normal');
+    expect([bench.zones, bench.sketch.items.some(({ kind }) => kind === 'energy')]).toEqual([0, false]);
+    bench.layPits(2, 'normal');
+    expect(bench.zones).toBeGreaterThan(0);
+  });
+
   it('avisa donde está el fallo: curva imposible, cuesta y looping sin sitio', () => {
     const bench = new Workbench(plainOval('Óvalo'));
     expect(lookOver(bench.track)).toHaveLength(0);
@@ -169,7 +286,7 @@ describe('la mesa del editor', () => {
     while (bench.undo());
     bench.edit('', (sketch) => { sketch.pieces.push({ kind: 'loop', corner: 0, along: 0.5, radius: 2400, shift: 1000 }, { kind: 'loop', corner: 0, along: 0.5, radius: 1000, shift: 1000 }); });
     bench.update(Infinity);
-    expect(bench.warnings.some(({ text }) => /no room for a loop/.test(text))).toBe(true);
+    expect(bench.warnings.some(({ text }) => /no room for this loop/.test(text))).toBe(true);
   });
 });
 

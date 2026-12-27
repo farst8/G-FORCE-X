@@ -40,7 +40,7 @@ const KEYS = {
   tryOut: ['KeyG'],
   undo: ['KeyU'],
   redo: ['KeyY'],
-  remove: ['Delete'],
+  remove: ['Delete', 'Backspace'],
 } as const;
 export type Action = keyof typeof KEYS;
 

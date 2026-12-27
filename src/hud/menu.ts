@@ -1,6 +1,9 @@
 import type { Buttons } from '../input/inputManager';
 import { clamp } from '../math/vec3';
 
+/** Una de las cosas de una fila que las enseña todas a la vez. */
+export interface Tile { readonly name: string; /** Dibujo encima del nombre, en HTML. */ readonly art?: string }
+
 /** Fila de un menú: una opción que cambia a izquierda y derecha, o un botón. */
 export interface MenuRow {
   readonly label: string;
@@ -16,6 +19,16 @@ export interface MenuRow {
   readonly chip?: () => string;
   readonly change?: (direction: number) => void;
   readonly accept?: () => void;
+  /** Es una opción que además abre algo: con el ratón, pulsarla hace lo de `accept`, y solo las flechas la cambian. */
+  readonly opens?: boolean;
+  /** Todo entre lo que se elige, a la vista: `change` pasa de una a otra, y pulsar una la elige y, si hay `accept`, lo hace. */
+  readonly tiles?: {
+    readonly list: readonly Tile[];
+    readonly now: () => number;
+    readonly pick: (tile: number) => void;
+    /** Se ha apretado una, por si se arrastra a otro sitio. */
+    readonly grab?: (tile: number, event: PointerEvent) => void;
+  };
   /** Al señalarla se ve algo de ella en la pantalla: con el dedo, el primer toque solo la señala. */
   readonly preview?: boolean;
   /** La opción no pinta nada ahora mismo: la fila no se ve y se salta. */
@@ -26,7 +39,7 @@ export interface MenuRow {
 export class Menu {
   readonly element = document.createElement('div');
   private index = 0;
-  private readonly rows: ReadonlyArray<{ readonly row: MenuRow; readonly element: HTMLElement; readonly value: HTMLElement | null; readonly amount: HTMLElement | null; readonly chip: HTMLElement | null; readonly note: HTMLElement | null }>;
+  private readonly rows: ReadonlyArray<{ readonly row: MenuRow; readonly element: HTMLElement; readonly value: HTMLElement | null; readonly amount: HTMLElement | null; readonly chip: HTMLElement | null; readonly note: HTMLElement | null; readonly tiles: readonly HTMLElement[] }>;
 
   /** @param primary qué hace aceptar en una fila sin acción propia; @param onSound aviso para el sonido de menú */
   constructor(rows: readonly MenuRow[], private readonly onSound: (sound: 'move' | 'accept') => void, private readonly primary?: () => void) {
@@ -38,10 +51,20 @@ export class Menu {
       element.append(label);
       let value: HTMLElement | null = null, amount: HTMLElement | null = null, chip: HTMLElement | null = null, note: HTMLElement | null = null;
       if (row.note) label.append(note = document.createElement('small'));
-      if (row.change) {
+      const tiles = (row.tiles?.list ?? []).map((tile, k) => this.tile(tile, row, i, k));
+      if (row.tiles) {
+        const holder = Object.assign(document.createElement('div'), { className: 'tiles' });
+        holder.append(...tiles);
+        element.classList.add('tiled');
+        element.append(holder);
+      } else if (row.change) {
         value = Object.assign(document.createElement('span'), { className: row.level ? 'value gauge' : 'value' });
         element.append(this.arrow('‹', `${row.label}: previous`, i, -1), value, this.arrow('›', `${row.label}: next`, i, 1));
         this.slide(value, row, i);
+        if (row.opens) {
+          element.classList.add('opens');
+          label.addEventListener('click', () => { this.select(i); this.activate(); });
+        }
         if (row.level && row.value) {
           amount = Object.assign(document.createElement('span'), { className: 'amount' });
           element.append(amount);
@@ -66,7 +89,7 @@ export class Menu {
       }
       element.addEventListener('pointermove', ({ pointerType }) => { if (pointerType !== 'touch') this.select(i); });
       this.element.append(element);
-      return { row, element, value, amount, chip, note };
+      return { row, element, value, amount, chip, note, tiles };
     });
     this.refresh();
   }
@@ -108,11 +131,12 @@ export class Menu {
 
   refresh(): void {
     this.settle();
-    this.rows.forEach(({ row, element, value, amount, chip, note }, i) => {
+    this.rows.forEach(({ row, element, value, amount, chip, note, tiles }, i) => {
       element.classList.toggle('focused', i === this.index);
       element.hidden = row.hidden?.() ?? false;
       if (element.hidden) return;
       if (note) note.textContent = row.note?.() ?? '';
+      tiles.forEach((tile, k) => tile.classList.toggle('lit', k === row.tiles?.now()));
       if (!value) return;
       if (row.level) value.style.setProperty('--level', row.level().toFixed(3));
       else value.textContent = row.value?.() ?? '';
@@ -148,7 +172,11 @@ export class Menu {
   private slide(value: HTMLElement, row: MenuRow, i: number): void {
     const { level } = row;
     if (!level) {
-      value.addEventListener('click', () => { this.select(i); this.adjust(i, 1); });
+      value.addEventListener('click', () => {
+        this.select(i);
+        if (row.opens) this.activate();
+        else this.adjust(i, 1);
+      });
       return;
     }
     const drag = ({ clientX }: PointerEvent): void => {
@@ -162,6 +190,22 @@ export class Menu {
     };
     value.addEventListener('pointerdown', (event) => { value.setPointerCapture(event.pointerId); drag(event); });
     value.addEventListener('pointermove', (event) => { if (value.hasPointerCapture(event.pointerId)) drag(event); });
+  }
+
+  private tile({ name, art }: Tile, row: MenuRow, i: number, k: number): HTMLElement {
+    const button = document.createElement('button');
+    if (art) button.innerHTML = art;
+    button.append(Object.assign(document.createElement('span'), { textContent: name }));
+    button.tabIndex = -1;
+    if (row.tiles?.grab) button.addEventListener('pointerdown', (event) => row.tiles?.grab?.(k, event));
+    button.addEventListener('click', () => {
+      this.select(i);
+      row.tiles?.pick(k);
+      if (row.accept) this.activate();
+      else this.onSound('move');
+      this.refresh();
+    });
+    return button;
   }
 
   private arrow(text: string, name: string, i: number, direction: number): HTMLElement {

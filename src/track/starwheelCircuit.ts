@@ -103,11 +103,11 @@ export const STARWHEEL_CIRCUIT: CircuitSpec = {
   padsToScale: true,
   boostPads: [
     pad(3300, 0),
-    // En el aro, uno en cada mamparo, y entre medias a un lado y a otro.
-    ...BULKHEADS.map((at) => pad(rim(at), 0)), pad(rim(28), 190), pad(rim(84), -400), pad(rim(106), 400), pad(rim(160), 260), pad(rim(222), -200),
-    pad(AT.elbow + 1500, 0), pad(AT.elbow + 3400, 0),
+    // En el aro, uno en cada mamparo.
+    ...BULKHEADS.map((at) => pad(rim(at), 0)),
+    pad(AT.elbow + 1500, 0),
     // En espiral alrededor del eje: quien los sigue le da la vuelta.
-    ...[0, 470, 940, -940, -470, 0].map((lateral, i) => pad(axle(1900 + i * 1150), lateral)),
+    ...[0, 785, -785, 0].map((lateral, i) => pad(axle(1900 + i * 1900), lateral)),
     pad(AT.dive - 500, 0), pad(AT.foot - 900, 0), pad(HANGAR - 1700, 0), pad(AT.home + 700, 0),
   ],
   pits: [

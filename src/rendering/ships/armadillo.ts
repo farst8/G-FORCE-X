@@ -64,9 +64,9 @@ function build(livery: Paint): THREE.BufferGeometry {
 
   // Parabrisas de lado a lado: dos cristales al frente y un triángulo a cada costado.
   const up = (p: Vec3, k = 0.22): Vec3 => v(p.x + k * 0.6, p.y + k, p.z), [a, c, d] = [up(front[2][1]), up(front[3][1]), up(v(15, 6.2, -29.8))];
-  b.both(v(0, 7.6, -38.4), v(0, 12.5, -28.7), c, a, 0x23367c);
-  b.both(v(0, 10, -33.6), v(0, 12.5, -28.7), c, v(7.7, 9.8, -33.6), 0x31489a);
-  b.both(a, c, d, d, 0x18265c);
+  b.both(v(0, 7.6, -38.4), v(0, 12.5, -28.7), c, a, b.glass(0x23367c));
+  b.both(v(0, 10, -33.6), v(0, 12.5, -28.7), c, v(7.7, 9.8, -33.6), b.glass(0x31489a));
+  b.both(a, c, d, d, b.glass(0x18265c));
   frame(b, [v(0, 7.6, -38.4), a, d, c, v(0, 12.5, -28.7)], 0.7, 0x24252b);
   b.beam(v(0, 7.8, -38.2), v(0, 12.6, -28.8), 0.6, 0.6, 0x24252b, metalDark, false);
   // Boca de proa.

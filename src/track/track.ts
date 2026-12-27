@@ -110,6 +110,8 @@ export interface TrackZones {
   readonly shells?: readonly TrackSpan[];
   /** Tubos de cristal de arriba abajo: solo cambia cómo se ven. */
   readonly glass?: readonly TrackSpan[];
+  /** Tramos en los que la carretera se retuerce sobre sí misma y vuelve a quedar derecha. */
+  readonly twists?: readonly TrackSpan[];
 }
 const NO_ZONES: TrackZones = { boostPads: [], pits: [], open: [], tunnels: [], loops: [], jumps: [], leaps: [], grounds: [], gaps: [], mines: [], rails: [] };
 
@@ -147,7 +149,7 @@ const SLOPE_STEP = 20;
 /** Muestras que se saltan al buscar un tramo por toda la vuelta. */
 const SEARCH_STRIDE = 4;
 /** Hueco entre el punto más bajo de la pista y el suelo, si el trazado no dice otro. */
-const GROUND_CLEARANCE = 420;
+export const GROUND_CLEARANCE = 420;
 /** Antes del filo de un salto, desde dónde se empieza a mirar adónde caer. */
 const AIM_BEFORE = 120;
 /** Muestras que el segundo camino sigue más allá de sus dos puntas, para que en ellas también se sepa hacia dónde va. */
@@ -418,6 +420,12 @@ export class Track {
   isGlass(s: number): boolean {
     const { glass } = this.zones;
     return glass !== undefined && glass.some((t) => this.wrap(s - t.start) < t.length);
+  }
+
+  /** ¿Se está retorciendo ahí la carretera? */
+  isTwisted(s: number): boolean {
+    const { twists } = this.zones;
+    return twists !== undefined && twists.some((t) => this.wrap(s - t.start) < t.length);
   }
 
   /** Un tubo macizo visto desde el aire. */

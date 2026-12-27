@@ -1,7 +1,7 @@
 import { RACE_THEMES } from '../audio/localAudio';
 import { PLACES } from '../generator/traits';
 import { tidy } from './edit';
-import type { Bend, Breadth, Item, Piece, Rise, Sketch, Spot } from './sketch';
+import type { Bend, Breadth, Item, LeanSide, Piece, Rise, Sketch, Spot } from './sketch';
 import { ITEM_KINDS, LIMITS, PIECE_KINDS } from './sketch';
 
 /** Marca de los archivos de pista, para reconocerlos al abrirlos. */
@@ -25,6 +25,9 @@ const number = (value: unknown): number => {
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new Unreadable();
   return value;
 };
+const maybe = (value: unknown): number | null => (value === null || value === undefined ? null : number(value));
+/** Solo se escribe el lado por el que se alarga el peralte: las pistas de antes siguen dando el mismo texto. */
+const lean = (side: LeanSide, { [side]: from }: Raw): Pick<Bend, LeanSide> => { if (from === undefined || from === null) return {}; const { hold, ease } = raw(from); return { [side]: { hold: number(hold), ease: maybe(ease) } }; };
 const spot = (from: Raw): Spot => ({ corner: number(from.corner), along: number(from.along) });
 function list<T>(value: unknown, [least, most]: readonly [number, number], read: (from: Raw) => T): T[] {
   if (!Array.isArray(value) || value.length < least || value.length > most) throw new Unreadable();
@@ -41,6 +44,8 @@ function piece(from: Raw): Piece {
   switch (kind) {
     case 'loop': return { ...at, kind, radius: number(from.radius), shift: number(from.shift) };
     case 'jump': return { ...at, kind, rise: number(from.rise), drop: number(from.drop) };
+    case 'gap': return { ...at, kind, rise: number(from.rise), drop: number(from.drop), length: number(from.length) };
+    case 'twist': return { ...at, kind, length: number(from.length), turn: number(from.turn), hold: number(from.hold), on: from.on === true };
     case 'tunnel': case 'open': return { ...at, kind, length: number(from.length) };
     default: return { ...at, kind, length: number(from.length), half: number(from.half) };
   }
@@ -50,7 +55,7 @@ function piece(from: Raw): Piece {
 const whole = (from: Raw): Sketch => ({
   name: cleanName(typeof from.name === 'string' ? from.name : '').trim() || 'My course',
   place: one(from.place, PLACES), music: one(from.music, RACE_THEMES), neon: Math.trunc(number(from.neon)) & 0xffffff, bank: number(from.bank), start: spot(raw(from.start)),
-  corners: list(from.corners, LIMITS.corners, (c): Bend => ({ x: number(c.x), z: number(c.z), radius: number(c.radius), bank: c.bank === null || c.bank === undefined ? null : number(c.bank) })),
+  corners: list(from.corners, LIMITS.corners, (c): Bend => ({ x: number(c.x), z: number(c.z), radius: number(c.radius), bank: maybe(c.bank), ...(c.firm === true ? { firm: true } : {}), ...lean('before', c), ...lean('after', c) })),
   heights: list(from.heights, LIMITS.points, (c): Rise => ({ ...spot(c), y: number(c.y) })),
   widths: list(from.widths, LIMITS.points, (c): Breadth => ({ ...spot(c), half: number(c.half) })),
   pieces: list(from.pieces, LIMITS.things, piece),

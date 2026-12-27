@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Vec3, clamp } from '../math/vec3';
 import type { MachineStats } from '../physics/machine';
 import { Vehicle } from '../physics/vehicle';
+import { planOf } from '../shipyard/fleet';
 import { buildCircuit } from '../track/circuitBuilder';
 import { createFrame } from '../track/track';
 import { Effects } from './effects';
@@ -67,6 +68,8 @@ export interface Shot {
   readonly zoom?: number;
   /** A qué parte se apunta: su altura, y lo lejos que cae del centro hacia la popa. Sin ella, la nave entera. */
   readonly aim?: readonly [up: number, along: number];
+  /** Con todo el detalle de la nave, que en un retrato pequeño no llega a verse. */
+  readonly fine?: boolean;
 }
 const THUMB = { width: 288, height: 180, fov: 17 } as const;
 const PILLARS = 26;
@@ -208,7 +211,7 @@ void main() {
   /** Cambia la nave o la pintura de un jugador. @param entrance la nave es otra: cae desde arriba y queda de cara a quien mira */
   show(player: number, look: ShipLook, stats: MachineStats, entrance: boolean): void {
     this.looks[player] = look;
-    this.views[player].setLook(look);
+    this.views[player].setLook(look, !entrance && planOf(look.ship) !== null);
     this.echoes[player].geometry = shipGeometry(look);
     this.effects.refresh(player);
     this.ships[player].stats = stats;
@@ -317,7 +320,7 @@ void main() {
   }
 
   /** Retrato de una nave, sobre fondo transparente. */
-  portrait(ship: number, livery = 0, { yaw = PORTRAIT_YAW, zoom = 1, aim }: Shot = {}): HTMLCanvasElement {
+  portrait(ship: number, livery = 0, { yaw = PORTRAIT_YAW, zoom = 1, aim, fine = false }: Shot = {}): HTMLCanvasElement {
     const { renderer, scene, camera, model, spots: [pos] } = this, { width, height, fov } = THUMB, picture = document.createElement('canvas'), look = { ship, livery };
     picture.width = width;
     picture.height = height;
@@ -325,7 +328,7 @@ void main() {
     const ratio = renderer.getPixelRatio();
     this.scenery.visible = this.effects.group.visible = false;
     [...this.views.map((view) => view.group), ...this.echoes].forEach((object) => { object.visible = false; });
-    model.geometry = shipGeometry(look);
+    model.geometry = shipGeometry(look, fine);
     model.position.set(pos.x, pos.y, pos.z);
     model.rotation.y = yaw;
     model.visible = true;

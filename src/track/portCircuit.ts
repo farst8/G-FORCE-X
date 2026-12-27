@@ -47,9 +47,9 @@ export const PORT_CIRCUIT: CircuitSpec = {
     // Por parejas mientras la rampa es ancha, y en fila de uno hasta el filo.
     ...pair(0.4245, 95), ...pair(0.4335, 88), pad(0.4425, 68, 64), pad(0.4425, -68, 64),
     ...Array.from({ length: 10 }, (_, i) => pad(0.4515 + i * 0.0081, 0, i < 1 ? 60 : 44)),
-    // Explanada, y dos dentro de la curva para quien la lleve controlada.
-    pad(0.628, 430), pad(0.628, 0), pad(0.628, -430), pad(0.66, 0), ...pair(0.66, 430), pad(0.69, 0), ...pair(0.69, 430), ...pair(0.714, 200),
-    pad(0.76, 330), pad(0.79, 120),
+    // En la explanada, una fila de lado a lado, que se cae por cualquier sitio, y otra antes de la curva; y uno dentro, para quien la lleve controlada.
+    pad(0.628, 430), pad(0.628, 0), pad(0.628, -430), ...pair(0.69, 215),
+    pad(0.76, 330),
   ],
   pits: [{ at: 0.848, length: 6400, lateral: 480, halfWidth: 110 }, { at: 0.848, length: 6400, lateral: -480, halfWidth: 110 }],
   open: [],

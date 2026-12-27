@@ -1,7 +1,7 @@
 import { Vec3, clamp } from '../../math/vec3';
 import { PALETTE } from '../palette';
 import type { Section, ShipBuilder } from './shipBuilder';
-import { v } from './shipBuilder';
+import { bell, v } from './shipBuilder';
 
 /** Piezas que comparten varias naves: alas, cuernos, cabinas y rejillas. */
 
@@ -46,22 +46,39 @@ export function blade(b: ShipBuilder, spec: Blade): void {
 /** Punto de un cuerno: sitio, semiancho y semialto. */
 export type HornPoint = readonly [x: number, y: number, z: number, w: number, h: number];
 
+/** Caras de la sección de un cuerno visto de cerca. */
+const HORN_SIDES = 14;
+
+/** Los mismos puntos y otros en medio, sobre una curva que pasa por todos (Catmull-Rom). */
+function soften(path: readonly HornPoint[], steps: number): HornPoint[] {
+  const last = path.length - 1, out: HornPoint[] = [];
+  for (let i = 0; i < last; i++) for (let s = 0; s < steps; s++) {
+    const t = s / steps, [a, p, q, c] = [path[Math.max(0, i - 1)], path[i], path[i + 1], path[Math.min(last, i + 2)]];
+    const mix = (k: 0 | 1 | 2 | 3 | 4): number => p[k] + 0.5 * t * (q[k] - a[k] + t * (2 * a[k] - 5 * p[k] + 4 * q[k] - c[k] + t * (3 * (p[k] - q[k]) + c[k] - a[k])));
+    out.push([mix(0), mix(1), mix(2), Math.max(0.02, mix(3)), Math.max(0.02, mix(4))]);
+  }
+  out.push(path[last]);
+  return out;
+}
+
 /** Pieza curva que sigue varios puntos, con sección de `sides` caras, y su simétrica. */
 export function horn(b: ShipBuilder, path: readonly HornPoint[], sides: number, color: (segment: number, face: number) => number, target = b.mesh): void {
-  const points = path.map(([x, y, z]) => v(x, y, z));
-  const rings = path.map(([, , , w, h], i) => {
+  // De cerca sigue una curva entre punto y punto, y la sección es casi redonda.
+  const steps = b.fine ? 3 : 1, parts = b.fine && sides > 3 ? Math.ceil(HORN_SIDES / sides) : 1, faces = sides * parts, way = steps > 1 ? soften(path, steps) : path;
+  const points = way.map(([x, y, z]) => v(x, y, z));
+  const rings = way.map(([, , , w, h], i) => {
     const along = new Vec3().subVectors(points[Math.min(points.length - 1, i + 1)], points[Math.max(0, i - 1)]).normalize();
     const across = new Vec3().crossVectors(v(0, 1, 0), along).normalize(), up = new Vec3().crossVectors(along, across);
-    return Array.from({ length: sides }, (_, k) => {
-      const a = ((k + 0.5) / sides) * Math.PI * 2;
+    return Array.from({ length: faces }, (_, k) => {
+      const a = ((k / parts + 0.5) / sides) * Math.PI * 2;
       return new Vec3().copy(points[i]).addScaled(across, Math.sin(a) * w).addScaled(up, Math.cos(a) * h);
     });
   });
   const mirror = (p: Vec3): Vec3 => v(-p.x, p.y, p.z);
-  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < sides; k++) {
-    const n = (k + 1) % sides, [p, q, r, s] = [rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n]];
-    target.quad(p, q, r, s, color(i, k));
-    target.quad(mirror(p), mirror(s), mirror(r), mirror(q), color(i, k));
+  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < faces; k++) {
+    const n = (k + 1) % faces, [p, q, r, s] = [rings[i][k], rings[i + 1][k], rings[i + 1][n], rings[i][n]], paint = color(Math.floor(i / steps), Math.floor(k / parts));
+    target.quad(p, q, r, s, paint);
+    target.quad(mirror(p), mirror(s), mirror(r), mirror(q), paint);
   }
 }
 
@@ -144,7 +161,8 @@ export function onCrescent({ center, radius, stretch, width, sweep, tilt }: Cres
   return v(center.x + out * Math.cos(tilt) - lift * Math.sin(tilt), center.y + out * Math.sin(tilt) + lift * Math.cos(tilt), center.z + Math.sin(a) * radius * stretch);
 }
 
-export function crescent(b: ShipBuilder, spec: Crescent, segments: number, edge: number, top: (segment: number) => number, under: number): void {
+export function crescent(b: ShipBuilder, spec: Crescent, count: number, edge: number, paint: (segment: number) => number, under: number): void {
+  const parts = b.fine ? 3 : 1, segments = count * parts, top = (i: number): number => paint(Math.floor(i / parts));
   for (let i = 0; i < segments; i++) {
     const t0 = (i / segments) * 2 - 1, t1 = ((i + 1) / segments) * 2 - 1, h = spec.thick / 2;
     const at = (t: number, inward: number, side: number): Vec3 => onCrescent(spec, t, inward, side * h * (1 - t * t) ** 0.5);
@@ -157,9 +175,10 @@ export function crescent(b: ShipBuilder, spec: Crescent, segments: number, edge:
 }
 
 /** Media esfera facetada, de `rows` filas y `n` caras, y su simétrica si no está en el centro. */
-export function bubble(b: ShipBuilder, [x, y, z]: readonly [number, number, number], [rx, ry, rz]: readonly [number, number, number], n: number, rows: number, color: (row: number, face: number) => number): void {
+export function bubble(b: ShipBuilder, [x, y, z]: readonly [number, number, number], [rx, ry, rz]: readonly [number, number, number], faces: number, tiers: number, paint: (row: number, face: number) => number): void {
+  const parts = b.fine ? 3 : 1, n = faces * parts, rows = tiers * parts, color = (row: number, i: number): number => paint(Math.floor(row / parts), Math.floor(i / parts));
   const at = (row: number, i: number): Vec3 => {
-    const up = (row / rows) * Math.PI * 0.5, a = ((i + 0.5) / n) * Math.PI * 2;
+    const up = (row / rows) * Math.PI * 0.5, a = ((i / parts + 0.5) / faces) * Math.PI * 2;
     return v(x + Math.sin(a) * Math.cos(up) * rx, y + Math.sin(up) * ry, z - Math.cos(a) * Math.cos(up) * rz);
   };
   for (let row = 0; row < rows; row++) for (let i = 0; i < n; i++) {
@@ -246,12 +265,17 @@ export function rivets(b: ShipBuilder, panel: Panel, n: number, m: number, margi
 
 /** Viga chata que perfila el canto entre dos planchas, como el marco de una cabina. */
 export const frame = (b: ShipBuilder, points: readonly Vec3[], size: number, color: number): void => {
-  for (let i = 0; i < points.length - 1; i++) b.beam(points[i], points[i + 1], size, size * 0.8, color);
+  if (b.fine) b.tube(points, size * 0.56, size * 0.46, color);
+  else for (let i = 0; i < points.length - 1; i++) b.beam(points[i], points[i + 1], size, size * 0.8, color);
 };
 
 /** Tobera negra de ocho caras, con fondo. Una sola: la simétrica se pide aparte. */
 export function darkNozzle(b: ShipBuilder, x: number, y: number, z: number, radius: number): void {
-  const { dark, metalDark, hullDark } = PALETTE;
+  const { dark, metal, metalDark, hullDark } = PALETTE;
+  if (b.fine) {
+    bell(b, x, y, z, radius, { shell: [[-6, 1], [-5, 1.24], [-4.7, 1.24], [-4.6, 1.38], [-3.9, 1.38], [-3.8, 1.27], [-1.6, 1.33]], coat: (k, face) => (k >= 2 && k <= 4 ? metalDark : face % 2 ? hullDark : 0x20242f), lip: 1.08, end: 0, petals: [0x343947, metalDark], throat: dark, blades: metal });
+    return;
+  }
   b.turned(x, y, [[z - 6, radius], [z - 5, radius * 1.24], [z - 1.4, radius * 1.34], [z, radius * 1.08], [z - 2.4, radius * 0.84], [z - 2.4, 0.05]], 8,
     (seg, face) => (seg < 2 ? (face % 2 ? hullDark : 0x20242f) : seg === 2 ? metalDark : dark), false);
 }
@@ -339,6 +363,11 @@ export function tread(b: ShipBuilder, from: Vec3, to: Vec3, links: number, width
 /** Reactor negro moleteado: tambor de caras alternas y campana estriada. Uno solo: el simétrico se pide aparte. */
 export function drumNozzle(b: ShipBuilder, x: number, y: number, z: number, radius: number): void {
   const [coal, soot] = [0x3d3f47, 0x23252c];
+  if (b.fine) {
+    b.turned(x, y, [[z - 11, radius * 0.92], [z - 10.4, radius * 1.16], [z - 7.7, radius * 1.16], [z - 7.5, radius * 1.08], [z - 7.1, radius * 1.08], [z - 6.9, radius * 1.16], [z - 4.8, radius * 1.16], [z - 4.4, radius * 0.9]], 10, (seg, face) => (seg >= 2 && seg <= 4 ? soot : (face + (seg > 4 ? 1 : 0)) % 2 ? coal : soot), false);
+    bell(b, x, y, z, radius, { shell: [[-4.4, 0.9], [-3.6, 0.94], [-3.1, 0.98]], coat: () => soot, lip: 1.22, end: 0, petals: [0x4a4c55, 0x2c2e36], throat: PALETTE.dark, blades: PALETTE.metalDark });
+    return;
+  }
   b.turned(x, y, [[z - 11, radius * 0.92], [z - 10.4, radius * 1.16], [z - 7.6, radius * 1.16], [z - 4.8, radius * 1.16], [z - 4.4, radius * 0.9], [z - 3.6, radius * 0.94], [z, radius * 1.24], [z - 2.2, radius * 0.9], [z - 2.4, 0.05]], 10,
     (seg, face) => (seg > 5 ? PALETTE.dark : seg === 5 ? (face % 2 ? 0x4a4c55 : 0x2c2e36) : seg === 3 || seg === 4 ? soot : (face + seg) % 2 ? coal : soot), false);
 }

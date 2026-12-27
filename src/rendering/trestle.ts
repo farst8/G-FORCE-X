@@ -7,17 +7,15 @@ import { strut } from './islands';
 import { MeshBuilder, mixedMaterial } from './meshBuilder';
 import { SLAB_DEPTH, WALL_WIDTH, point, roadHalf } from './roadShape';
 
-const PAINT = 0xc4b094;
-const SHADED = 0x8e7762;
-const RUST = 0x7a3f28;
-const BULB = 0xffc46a;
+/** Pintura de las patas y de los arriostrados, zapatas y bombillas; y lo que se abren las patas hacia abajo, lo más que baja un caballete y los pisos que llega a tener. */
+export interface TrestleLook { readonly paint: number; readonly shaded: number; readonly foot: number; readonly bulb: number; readonly splay: number; readonly deepest: number; readonly storeys: number }
+const CANYON_TRESTLE: TrestleLook = { paint: 0xc4b094, shaded: 0x8e7762, foot: 0x7a3f28, bulb: 0xffc46a, splay: 0.12, deepest: 4200, storeys: 9 };
+/** La de feria, de noche: acero oscuro y bombillas. Es mucho más alta, y se abre menos para no meterse en las calles. */
+export const FAIR_TRESTLE: TrestleLook = { paint: 0x5d4a63, shaded: 0x3c3148, foot: 0x2a2530, bulb: 0xffb04a, splay: 0.05, deepest: 7600, storeys: 15 };
 
 /** Separación entre caballetes y alto de cada piso. */
 const BENT_EVERY = 760;
 const STOREY = 430;
-/** Lo que se abren las patas hacia abajo, y lo más que baja un caballete. */
-const SPLAY = 0.12;
-const DEEPEST = 4200;
 /** Celosía bajo la losa: canto y paso. */
 const TRUSS_DEPTH = 175;
 const TRUSS_EVERY = 380;
@@ -30,7 +28,8 @@ const CHUNKS = 10;
  * hasta la roca, y una celosía continua bajo la losa con sus bombillas. Nada atraviesa otro tramo.
  * @param heightAt altura del terreno
  */
-export function createTrestle(track: Track, clearance: TrackClearance, heightAt: (x: number, z: number) => number): THREE.Group {
+export function createTrestle(track: Track, clearance: TrackClearance, heightAt: (x: number, z: number) => number, look = CANYON_TRESTLE): THREE.Group {
+  const { paint: PAINT, shaded: SHADED, foot: RUST, bulb: BULB, splay: SPLAY, deepest: DEEPEST } = look;
   const group = new THREE.Group(), material = mixedMaterial({ side: THREE.DoubleSide }), f = createFrame(), g = createFrame();
   const chunks = Array.from({ length: CHUNKS }, () => ({ solid: new MeshBuilder(), glow: new MeshBuilder() }));
   const chunkAt = (s: number): (typeof chunks)[number] => chunks[Math.min(CHUNKS - 1, Math.floor((s / track.length) * CHUNKS))];
@@ -53,7 +52,7 @@ export function createTrestle(track: Track, clearance: TrackClearance, heightAt:
       // Si la roca de un lado queda por encima de la losa, esa pata subiría a través de la calzada.
       if (drop < 60 || Math.min(...drops) < -SLAB_DEPTH) break;
       if (drop > DEEPEST || heads.some((head, k) => clearance.crosses(head, feet[k], s))) continue;
-      const storeys = clamp(Math.round(drop / STOREY), 1, 9), leg = (k: number, t: number): Vec3 => new Vec3().lerpVectors(heads[k], feet[k], t);
+      const storeys = clamp(Math.round(drop / STOREY), 1, look.storeys), leg = (k: number, t: number): Vec3 => new Vec3().lerpVectors(heads[k], feet[k], t);
       for (const k of [0, 1]) {
         strut(solid, heads[k], feet[k], 46, PAINT);
         strut(solid, under(f, s, (k ? -1 : 1) * grip, 0), heads[k], 40, SHADED);

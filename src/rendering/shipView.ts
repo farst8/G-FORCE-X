@@ -27,7 +27,7 @@ const BELLY_GAP = 0.4;
 /** Parte de la subida a partir de la que las luces dejan de parpadear. */
 const LAMPS_STEADY = 0.62;
 
-/** Acabados de la pintura, en el orden de FINISHES (shipyard/catalogue.ts): 1 mate, 2 metalizado, 3 cromado, 4 perlado y 5 gastado. */
+/** Acabados de la pintura, en el orden de FINISHES (shipyard/catalogue.ts): 1 mate, 2 metalizado, 3 cromado, 4 perlado y 5 gastado. El 6 es el cristal de las cabinas. */
 const FINISH_NOISE = `
 float grain( vec2 p ) { return fract( sin( dot( floor( p ), vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
 float smudge( vec2 p ) {
@@ -66,6 +66,15 @@ const FINISH_LOOK = `
       diffuseColor.rgb = mix( paint, mix( paint.brg, vec3( 0.55, 0.7, 1.0 ), 0.3 ), 0.85 * shift ) + 0.05 * shift;
       mirror = mix( vec3( 1.0 ), vec3( 0.8, 1.0, 1.3 ), shift );
       gleam = 1.7;
+    } else if ( coat == 6 ) {
+      // Cristal: sin juntas, hondo de frente, con el horizonte y una raya de luz que corren al moverse.
+      vec3 bounce = reflect( - gaze, normal );
+      float up = dot( bounce, viewMatrix[ 1 ].xyz ), rim = pow( max( 0.0, 1.0 - facing ), 2.2 ), band = dot( bounce, normalize( vec3( 0.7, 0.55, 0.2 ) ) );
+      float streak = smoothstep( 0.1, 0.0, abs( band - 0.42 ) ) * 0.5 + smoothstep( 0.03, 0.0, abs( band - 0.62 ) ) * 0.6;
+      diffuseColor.rgb = vColor.rgb * ( 0.34 + 0.75 * smoothstep( -0.25, 0.8, up ) ) + ( vColor.rgb * 0.7 + 0.12 ) * ( streak * 0.55 + rim * 0.8 );
+      specularStrength = 1.0;
+      mirror = vec3( 1.5 ) + vColor.rgb;
+      gleam = 2.6;
     } else {
       // Años de carreras: desconchones que enseñan la chapa, y roña en lo demás.
       float dirt = smudge( vMapUv * 9.0 ) * 0.6 + smudge( vMapUv * 31.0 ) * 0.4, chip = smoothstep( 0.66, 0.74, smudge( vMapUv * 15.0 + 7.0 ) * 0.5 + smudge( vMapUv * 41.0 ) * 0.3 + smudge( vMapUv * 97.0 ) * 0.2 );
@@ -75,16 +84,19 @@ const FINISH_LOOK = `
     }
   }`;
 
+/** Lo que se aparta la pintura de los cascos para que no parpadee: va puesta a 0,14 de la plancha, y con más quedaba debajo. */
+const PAINT_BACK = 0.08;
+
 // Compartidos por todas las naves.
 const PLATING = hullTexture();
 /** @param lamps brillo de las luces propias de la nave, de 0 a 1 */
 export function hullMaterial(lamps = 1): THREE.MeshPhongMaterial {
   const material = new THREE.MeshPhongMaterial({
-    vertexColors: true, flatShading: true, side: THREE.DoubleSide, specular: 0x8899bb, shininess: 45, map: PLATING, specularMap: PLATING,
+    vertexColors: true, side: THREE.DoubleSide, specular: 0x8899bb, shininess: 45, map: PLATING, specularMap: PLATING,
   });
   // El cuarto componente del color baja de 1 en las piezas que brillan con luz propia, y pasa de ahí en las que tienen otro acabado.
   material.onBeforeCompile = (shader) => {
-    settleDepth(shader);
+    settleDepth(shader, PAINT_BACK);
     shader.uniforms.lamps = { value: lamps };
     // Apagada, la pieza sigue siendo una lente de color oscuro.
     shader.fragmentShader = shader.fragmentShader
@@ -108,7 +120,7 @@ export function wreckMaterial(): WreckMaterial {
   const fire = { value: 0 };
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, map: PLATING });
   material.onBeforeCompile = (shader) => {
-    settleDepth(shader);
+    settleDepth(shader, PAINT_BACK);
     shader.uniforms.embers = EMBERS;
     shader.uniforms.fire = fire;
     shader.fragmentShader = shader.fragmentShader
@@ -135,6 +147,10 @@ const DRIFT_MOST = 260;
 const VISIBLE_DISTANCE = 11000;
 const SHADOW_DISTANCE = 2600;
 const AURA_DISTANCE = 1600;
+/** Hasta aquí se dibuja la nave con todo el detalle: más lejos ocupa unos 60 píxeles en una pantalla de 1.080 líneas, y no se nota el cambio. */
+const CLOSE_DISTANCE = 480;
+/** Pasos que tiene que estar quieta una nave en construcción para montarla con todo su detalle. */
+const SETTLED = 12;
 const SHADOW_GEOMETRY = new THREE.CircleGeometry(1, 12).scale(27 * SHIP_SCALE, 35 * SHIP_SCALE, 1);
 const SHADOW_MATERIAL = new THREE.MeshBasicMaterial({
   color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false, ...LIGHT_BLENDING, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -195,6 +211,12 @@ export class ShipView {
   readonly pos = new Vec3();
   readonly basis = new Basis();
   private readonly hull: THREE.Mesh;
+  /** El casco con todo su detalle, y el de lejos, que es también el del resplandor. */
+  private close: THREE.BufferGeometry;
+  private plain: THREE.BufferGeometry;
+  /** Nave a la que le falta el detalle, y los pasos que quedan para montárselo. */
+  private awaited: ShipLook | null = null;
+  private patience = 0;
   /** Lo que baja el dibujo, con el motor apagado, para que la panza descanse en el asfalto. */
   private sink = 0;
   /** Tamaño respecto al de siempre: la sombra encoge con la nave. */
@@ -210,21 +232,27 @@ export class ShipView {
   });
 
   constructor(look: ShipLook, private readonly material: THREE.Material = HULL_MATERIAL) {
-    this.hull = new THREE.Mesh(shipGeometry(look), material);
+    this.plain = shipGeometry(look);
+    this.close = shipGeometry(look, true);
+    this.hull = new THREE.Mesh(this.close, material);
     // Silueta ampliada que se enciende al atacar (racer.c, attackHighlightScale 1,075).
-    this.highlight = new THREE.Mesh(shipGeometry(look), this.highlightMaterial);
+    this.highlight = new THREE.Mesh(this.plain, this.highlightMaterial);
     this.highlight.scale.setScalar(1.075);
-    this.aura = createAura(shipGeometry(look));
+    this.aura = createAura(this.plain);
     this.body.add(this.hull, this.highlight, this.aura.mesh, this.shell.mesh);
     this.setLook(look);
     this.group.add(this.body);
   }
 
-  setLook(look: ShipLook): void {
+  /** @param later de momento con las planchas justas, y el detalle en cuanto deje de cambiar: para una nave que se está montando pieza a pieza */
+  setLook(look: ShipLook, later = false): void {
     this.size = look.size ?? 1;
-    this.hull.geometry = this.highlight.geometry = this.aura.mesh.geometry = shipGeometry(look);
-    this.shell.fit(this.hull.geometry);
-    const { boundingBox } = this.hull.geometry;
+    this.plain = this.highlight.geometry = this.aura.mesh.geometry = shipGeometry(look);
+    this.close = this.hull.geometry = shipGeometry(look, !later);
+    this.awaited = later ? look : null;
+    this.patience = SETTLED;
+    this.shell.fit(this.plain);
+    const { boundingBox } = this.plain;
     this.sink = PARKED_HEIGHT + (boundingBox?.min.y ?? 0) - BELLY_GAP;
   }
 
@@ -260,6 +288,10 @@ export class ShipView {
 
   /** Animación propia de la nave, a paso fijo. */
   step(v: Vehicle, steer: number): void {
+    if (this.awaited && --this.patience <= 0) {
+      this.close = shipGeometry(this.awaited, true);
+      this.awaited = null;
+    }
     this.prevRoll = this.roll;
     this.prevNose = this.nose;
     // Al arrancar, las luces parpadean hasta que coge corriente.
@@ -305,6 +337,7 @@ export class ShipView {
     this.shaded = v.present && distance < SHADOW_DISTANCE && v.status !== 'falling' && !v.aloft && height > -1;
     this.reveal(true);
     if (!v.present) return;
+    this.hull.geometry = distance < CLOSE_DISTANCE ? this.close : this.plain;
 
     this.basisMatrix.makeBasis(
       this.axisX.set(-left.x, -left.y, -left.z), this.axisY.set(up.x, up.y, up.z),

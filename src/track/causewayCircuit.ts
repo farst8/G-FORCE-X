@@ -44,7 +44,7 @@ export const CAUSEWAY_CIRCUIT: CircuitSpec = {
     pad(0.044, 0), pad(0.153, 0), pad(0.488, 0),
     // En el trozo suelto, a un lado: para cogerlo hay que haber caído bien.
     pad(0.546, -190),
-    pad(0.112, 180), pad(0.275, -150), pad(0.345, 0), pad(0.63, 260), pad(0.63, -260), pad(0.745, 150), pad(0.776, 0), pad(0.862, 420), pad(0.955, 0),
+    pad(0.275, -150), pad(0.345, 0), pad(0.63, 260), pad(0.63, -260), pad(0.776, 0), pad(0.862, 420), pad(0.955, 0),
   ],
   // Una con la mar de cara, otra subiendo a la torre y una más, corta, en el trozo suelto.
   pits: [{ at: 0.4, length: 3900, lateral: 230, halfWidth: 80 }, { at: 0.541, length: 1500, lateral: 270, halfWidth: 90 }, { at: 0.703, length: 3600, lateral: -240, halfWidth: 80 }],

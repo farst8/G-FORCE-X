@@ -66,7 +66,7 @@ describe('las tres pistas del cuaderno', () => {
     expect(road.sample(top.start + top.length / 2, createFrame()).basis.up.y).toBeLessThan(-0.95);
     // Dentro del tubo, el hielo abajo y los turbos en el techo.
     const [from, to] = VORTEX_TUBE, icy = between('vortice', zones.grounds, from, to), pads = between('vortice', zones.boostPads, from, to);
-    expect([icy.length, pads.length]).toEqual([4, 5]);
+    expect([icy.length, pads.length]).toEqual([4, 3]);
     for (const { lateral } of icy) expect(Math.abs(lateral)).toBeLessThan(150);
     for (const { start, lateral } of pads) { const { halfWidth, bend } = road.sample(start, createFrame()); expect(Math.abs(lateral)).toBeGreaterThan(halfWidth * 0.85); expect(bend).toBeCloseTo(Math.PI * 2, 2); }
     // De dentro de uno a la espalda del otro, por el aire.
@@ -75,7 +75,7 @@ describe('las tres pistas del cuaderno', () => {
     expect(at('vortice', (VORTEX_BARREL[0] + VORTEX_BARREL[1]) / 2).bend).toBeCloseTo(-Math.PI * 2, 2);
     // Los turbos dan dos vueltas al cilindro, y ninguna mina está en su línea.
     const spiral = between('vortice', zones.boostPads, ...VORTEX_BARREL), around = spiral.map(({ lateral }) => lateral / 2600);
-    expect(spiral).toHaveLength(11);
+    expect(spiral).toHaveLength(7);
     expect(around.slice(1).reduce((sum, turn, i) => sum + ((turn - around[i] + 1.5) % 1) - 0.5, 0)).toBeCloseTo(2, 1);
     for (const mine of zones.mines ?? []) for (const { start, lateral, halfWidth } of spiral) if (Math.abs(mine.s - start) < 500) expect(Math.abs(mine.lateral - lateral)).toBeGreaterThan(halfWidth + 150);
   });
@@ -106,7 +106,7 @@ describe('las tres pistas del cuaderno', () => {
     const [from, to] = SKYFALL_PIPE, high = between('caida', zones.boostPads, from, to);
     expect(at('caida', (from + to) / 2).bend).toBeCloseTo(Math.PI, 2);
     expect(road.isOpen(place('caida', (from + to) / 2))).toBe(true);
-    expect(high).toHaveLength(4);
+    expect(high).toHaveLength(3);
     for (const { lateral } of high) expect(Math.abs(lateral)).toBeGreaterThan(1100);
   });
 

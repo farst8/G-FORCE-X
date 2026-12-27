@@ -78,7 +78,7 @@ canvas { display: block; }
 .kills .spares { width: 100%; text-align: right; font-size: 20px; line-height: 1.2; }
 .stars[data-empty="true"] svg { opacity: 0.32; filter: grayscale(1); }
 
-.drive { position: absolute; right: 28px; bottom: 24px; min-width: 260px; text-align: right; }
+.drive { position: absolute; right: 28px; bottom: 20px; min-width: 390px; text-align: right; }
 .speed b { font-size: 76px; line-height: 1; font-weight: 800; letter-spacing: -2px; }
 .speed span { margin-left: 8px; font-size: 20px; }
 .grip { height: 26px; font-size: 20px; color: #7dffb2; }
@@ -86,15 +86,11 @@ canvas { display: block; }
 .grip[data-state="Airborne"] { color: #5df2ff; }
 .grip[data-state="Ice"] { color: #bff1ff; }
 .grip[data-state="Mud"] { color: #d9a066; }
-.energy { height: 18px; margin-top: 6px; background: #12151fb0; }
-.energy i { display: block; height: 100%; background: #7dffb2; transform-origin: right; }
-.energy i[data-level="low"] { background: #ff4d3d; }
-.energy i[data-level="recharging"] { background: #ff8cc4; }
-.boost { height: 20px; margin-top: 2px; color: #ffd98a; }
+/* Solo el hueco: la barra la dibuja el juego (rendering/energyBar.ts), con sitio alrededor para sus llamas. */
+.energy { height: 27px; margin: 8px 7px 0 0; }
+.boost { height: 20px; margin-top: 6px; color: #ffd98a; }
 .boost[data-kind="pad"] { color: #ffc400; }
 .boost[data-kind="energy"] { color: #00ff41; }
-.turbo { height: 8px; margin-top: 4px; background: #12151fb0; }
-.turbo i { display: block; height: 100%; background: #ffc61a; transform-origin: left; transform: scaleX(0); }
 .danger { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 52%, #ff1f2eb8 118%); }
 .threats { position: absolute; left: 50%; bottom: 0; }
 .threats i { position: absolute; bottom: 12px; margin-left: -15px; border: 15px solid transparent; border-top: 0; border-bottom: 19px solid #ff4d3d; opacity: 0; }
@@ -154,7 +150,7 @@ canvas { display: block; }
 .results .menu { grid-auto-flow: column; margin: 18px 0 0; }
 @media (min-width: 1000px) { .results .row { padding: 0 12px; white-space: nowrap; } }
 @container seat (max-width: 700px) {
-  .position b { font-size: 56px; } .speed b { font-size: 52px; } .near, .map { display: none; } .drive { min-width: 180px; right: 16px; }
+  .position b { font-size: 56px; } .speed b { font-size: 52px; } .near, .map { display: none; } .drive { min-width: 210px; right: 16px; } .energy { height: 18px; }
 }
 @media (max-width: 760px) {
   .results ol { grid-auto-flow: row; grid-template-rows: none !important; }

@@ -57,11 +57,10 @@ export const FALLS_CIRCUIT: CircuitSpec = {
   byPlan: true,
   padsToScale: true,
   boostPads: [
-    pad(4300, 0), pad(8900, 170), pad(17600, 0), pad(22700, 200), pad(27200, 0), pad(30800, -220), pad(36300, 0),
-    // Por la cara de la catarata, uno tras otro; y la curva del lago, ancha, por si se llega volando.
-    pad(40900, 0), pad(41600, 0), pad(42300, 0),
-    pad(47000, -260), pad(51700, -260), pad(56500, 0), pad(58600, 0), pad(60700, 0),
-    pad(67300, 230), pad(73200, 0), pad(78300, 0), pad(83600, 0),
+    pad(4300, 0), pad(17600, 0), pad(22700, 200), pad(30800, -220), pad(36300, 0),
+    // Uno por la cara de la catarata, y otro en la curva del lago, ancha, por si se llega volando. El último, para el salto grande.
+    pad(41600, 0), pad(51700, -260), pad(56500, 0), pad(60700, 0),
+    pad(67300, 230), pad(78300, 0),
   ],
   pits: [{ at: 66600 / LAP, length: 3000, lateral: -330, halfWidth: 85 }, { at: 85200 / LAP, length: 3700, lateral: -240, halfWidth: 80 }],
   open: [],

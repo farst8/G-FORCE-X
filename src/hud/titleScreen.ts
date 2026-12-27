@@ -51,7 +51,7 @@ export class TitleScreen {
     this.root.hidden = false;
     this.nudge.textContent = byTouch() ? 'Tap the screen to begin' : 'Press any key or click to begin';
     this.nudge.hidden = this.prompt.hidden = true;
-    this.name.replaceChildren(...(this.cover.hasArt ? [] : [lettering('Antigravity', 'fire')]));
+    this.name.replaceChildren(...(this.cover.hasArt ? [] : [lettering('G-Force X', 'fire')]));
     this.root.classList.toggle('framed', this.cover.hasArt);
     this.cover.dark = true;
     this.cover.show('title');

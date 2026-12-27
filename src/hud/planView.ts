@@ -1,4 +1,4 @@
-import type { Layer, Mark, Workbench } from '../editor/workbench';
+import type { Layer, LeanGrip, Mark, Workbench } from '../editor/workbench';
 import { isRound } from '../editor/sketch';
 import type { LeapPad, Track, TrackZone } from '../track/track';
 import { createFrame } from '../track/track';
@@ -9,9 +9,11 @@ export type Tool = Layer | 'course';
 
 /** Colores de lo que se pone en la pista, en la planta y en el perfil. */
 export const INKS = {
-  boost: '#ffd640', leap: '#4dff8e', energy: '#ff7abe', ice: '#96e2ff', mud: '#b8713c', jump: '#ffffff', loop: '#ffffff', tube: '#b79bff', cylinder: '#b79bff', 'half pipe': '#b79bff', tunnel: '#8fa3c8', open: '#ff8a5c',
+  boost: '#ffd640', leap: '#4dff8e', energy: '#ff7abe', ice: '#96e2ff', mud: '#b8713c', jump: '#ffffff', gap: '#ff9e9e', loop: '#ffffff', twist: '#4fe3d0', tube: '#b79bff', cylinder: '#b79bff', 'half pipe': '#b79bff', tunnel: '#8fa3c8', open: '#ff8a5c',
 } as const;
-export const HELD = '#ffc61a', WRONG = '#ff4b3a';
+export const HELD = '#ffc61a', WRONG = '#ff4b3a', LEANING = '#ffa04d';
+/** El mismo que LEANING, para mezclarlo con el de la calzada. */
+const AMBER = [255, 160, 77] as const;
 const FONT = 'system-ui, sans-serif';
 
 /** Alcance del ratón alrededor de un punto que se puede coger, en píxeles de la página. */
@@ -27,6 +29,22 @@ const HALO = 450;
 const MOST_LABELS = 5;
 
 type Pixel = readonly [x: number, y: number];
+/** Peralte, en radianes, con el que la calzada se tiñe del todo. */
+const STEEP = 0.6;
+
+/** Tirador del peralte alargado: relleno donde deja de estar entero, hueco donde la calzada ya vuelve a ir como iría. */
+export function drawHandle(c: CanvasRenderingContext2D, x: number, y: number, part: LeanGrip['part']): void {
+  c.beginPath();
+  c.arc(x, y, part === 'hold' ? 7 : 5.5, 0, Math.PI * 2);
+  c.lineWidth = 6;
+  c.strokeStyle = '#04050f';
+  c.stroke();
+  c.lineWidth = 2.5;
+  c.strokeStyle = part === 'hold' ? '#fff' : HELD;
+  c.fillStyle = part === 'hold' ? LEANING : '#04050f';
+  c.fill();
+  c.stroke();
+}
 
 const metres = (units: number): string => `${Math.round(units / 10)} m`;
 /** Lo que se dice al lado de cada punto. */
@@ -40,7 +58,7 @@ function captionOf({ sketch }: Workbench, layer: Layer, index: number): string {
   }
 }
 export const NAMES = {
-  jump: 'Jump', loop: 'Loop', tube: 'Tube', cylinder: 'Cylinder', 'half pipe': 'Half pipe', tunnel: 'Tunnel', open: 'Open edges', boost: 'Boost pad', leap: 'Leap band', energy: 'Recharge strip', ice: 'Ice', mud: 'Mud',
+  jump: 'Jump', gap: 'Gap jump', loop: 'Loop', twist: 'Twist', tube: 'Tube', cylinder: 'Cylinder', 'half pipe': 'Half pipe', tunnel: 'Tunnel', open: 'Open edges', boost: 'Boost pad', leap: 'Leap band', energy: 'Recharge strip', ice: 'Ice', mud: 'Mud',
 } as const;
 
 /** La pista vista desde arriba, a escala, con todo lo que se puede coger. */
@@ -49,6 +67,8 @@ export class PlanView {
   /** Punto del plano que queda en el centro, y píxeles de la página por unidad. */
   private readonly centre = { x: 0, z: 0 };
   scale = 0.05;
+  /** Dónde caería lo que se está trayendo de la lista: a lo ancho de toda la pista o en un carril. */
+  landing: { readonly mark: Mark; readonly lateral: number; readonly ink: string; readonly across: boolean } | null = null;
 
   constructor() { this.canvas.className = 'plan'; }
 
@@ -64,6 +84,9 @@ export class PlanView {
     this.centre.z = (top + bottom) / 2;
     this.scale = Math.min(NEAREST, Math.max(FARTHEST, Math.min((w - MARGIN * 2) / (right - left + 1), (h - MARGIN * 2) / (bottom - top + 1))));
   }
+  get centred(): { readonly x: number; readonly z: number } { return this.centre; }
+  /** ¿Se ve ese punto ahora mismo? */
+  sees({ x, z }: { readonly x: number; readonly z: number }): boolean { const [px, py] = this.toPage(x, z), [w, h] = this.size; return px > 0 && px < w && py > 0 && py < h; }
   pan(dx: number, dy: number): void {
     this.centre.x -= dx / this.scale;
     this.centre.z -= dy / this.scale;
@@ -85,7 +108,7 @@ export class PlanView {
   /** Dónde se coge cada cosa: las esquinas, en su vértice; lo demás, en medio de la calzada. */
   gripOf(bench: Workbench, tool: Tool, index: number): { readonly x: number; readonly z: number } {
     if (tool === 'corners') return bench.sketch.corners[index];
-    const mark = bench.nearest(tool === 'course' ? 0 : bench.placeOf(tool, index)), aside = tool === 'items' ? bench.sketch.items[index].lateral : 0, room = Math.max(0, mark.halfWidth - 60), lateral = Math.max(-room, Math.min(room, aside));
+    const mark = bench.nearest(tool === 'course' ? 0 : bench.placeOf(tool, index)), lateral = tool === 'items' ? bench.compiled.fit(bench.sketch.items[index]).lateral : 0;
     return { x: mark.pos.x + mark.left.x * lateral, z: mark.pos.z + mark.left.z * lateral };
   }
 
@@ -100,6 +123,19 @@ export class PlanView {
     return best;
   }
 
+  /** Dónde se coge un tirador del peralte: en medio de la calzada. */
+  private leanGrip(bench: Workbench, { d }: LeanGrip): Pixel { const { pos } = bench.nearest(d); return this.toPage(pos.x, pos.z); }
+  /** El tirador del peralte de la curva cogida que hay en un punto de la página. */
+  leanAt(bench: Workbench, tool: Tool, [px, py]: Pixel, finger = false): LeanGrip | null {
+    if (tool !== 'corners' || bench.index < 0) return null;
+    let best: LeanGrip | null = null, least = finger ? FINGER_REACH : REACH;
+    for (const grip of bench.leanGrips(bench.index)) {
+      const [gx, gy] = this.leanGrip(bench, grip), away = Math.hypot(gx - px, gy - py);
+      if (away < least) { best = grip; least = away; }
+    }
+    return best;
+  }
+
   draw(bench: Workbench, tool: Tool, neon: string, seconds: number): void {
     fitCanvas(this.canvas);
     const c = this.canvas.getContext('2d'), [w, h] = this.size;
@@ -110,13 +146,34 @@ export class PlanView {
     c.lineJoin = 'round';
     this.drawGrid(c, w, h);
     if (tool === 'corners') this.drawPolygon(c, bench);
-    this.drawRoad(c, bench, neon);
+    this.drawRoad(c, bench, neon, tool === 'corners' || tool === 'heights');
     this.drawThings(c, bench.track);
     this.drawStart(c, bench);
     if (tool !== 'course') this.drawSpan(c, bench);
     this.drawWarnings(c, bench, seconds);
     this.drawGrips(c, bench, tool, seconds);
+    if (tool === 'corners' && bench.index >= 0) this.drawLean(c, bench);
+    this.drawLanding(c);
     this.drawScale(c, w, h);
+  }
+
+  /** Lo que se está trayendo de la lista, pegado a la calzada: así se ve dónde va a quedar antes de soltarlo. */
+  private drawLanding(c: CanvasRenderingContext2D): void {
+    const { landing } = this;
+    if (!landing) return;
+    const { mark, lateral, ink, across } = landing, [a, b] = this.edgesOf(mark), at = across ? lateral : 0, [px, py] = this.toPage(mark.pos.x + mark.left.x * at, mark.pos.z + mark.left.z * at);
+    c.beginPath();
+    c.moveTo(...a);
+    c.lineTo(...b);
+    c.lineWidth = 4;
+    c.strokeStyle = HELD;
+    c.stroke();
+    c.beginPath();
+    c.arc(px, py, 9, 0, Math.PI * 2);
+    c.fillStyle = ink;
+    c.fill();
+    c.lineWidth = 3;
+    c.stroke();
   }
 
   private drawGrid(c: CanvasRenderingContext2D, w: number, h: number): void {
@@ -149,17 +206,34 @@ export class PlanView {
     return [this.toPage(pos.x + left.x * half, pos.z + left.z * half), this.toPage(pos.x - left.x * half, pos.z - left.z * half)];
   }
 
-  private drawRoad(c: CanvasRenderingContext2D, { marks, track }: Workbench, neon: string): void {
-    const heights = marks.map(({ pos }) => pos.y), low = Math.min(...heights), tall = Math.max(1500, Math.max(...heights) - low), edges = marks.map((mark) => this.edgesOf(mark));
+  /** Hasta dónde llega el peralte de la curva cogida, con sus tiradores. */
+  private drawLean(c: CanvasRenderingContext2D, bench: Workbench): void {
+    for (const grip of bench.leanGrips(bench.index)) {
+      const mark = bench.nearest(grip.d), [a, b] = this.edgesOf(mark), [x, y] = this.leanGrip(bench, grip);
+      c.beginPath();
+      c.moveTo(...a);
+      c.lineTo(...b);
+      c.lineWidth = grip.part === 'hold' ? 3 : 1.5;
+      c.strokeStyle = HELD;
+      c.stroke();
+      drawHandle(c, x, y, grip.part);
+    }
+  }
+
+  /** @param tilted si se tiñe lo que va inclinado: más claro el lado que queda en alto */
+  private drawRoad(c: CanvasRenderingContext2D, { marks, track }: Workbench, neon: string, tilted: boolean): void {
+    const heights = marks.map(({ pos }) => pos.y), low = Math.min(...heights), tall = Math.max(1500, Math.max(...heights) - low), edges = marks.map((mark) => this.edgesOf(mark)), turned = marks.map(({ left, ahead }) => left.x * ahead.z - left.z * ahead.x < 0);
     // De abajo arriba: en un cruce, el que pasa por encima tapa al otro.
     const order = marks.map((_, i) => i).sort((a, b) => heights[a] - heights[b]);
     for (const i of order) {
-      const next = (i + 1) % marks.length, [la, ra] = edges[i], [lb, rb] = edges[next], { s, bend, pos } = marks[i], open = track.isOpen(s), up = (pos.y - low) / tall, round = Math.min(1, Math.abs(bend) / 3), covered = track.isCovered(s);
+      const next = (i + 1) % marks.length, [la, ra] = edges[i], [lb, rb] = edges[next], { s, bend, pos, tilt } = marks[i], open = track.isOpen(s), hollow = track.isGap(s + track.wrap(marks[next].s - s) / 2), up = (pos.y - low) / tall, round = Math.min(1, Math.abs(bend) / 3), covered = track.isCovered(s);
       const sides = (): void => {
         c.beginPath();
         c.moveTo(...la); c.lineTo(...lb);
         c.moveTo(...ra); c.lineTo(...rb);
       };
+      // Donde falta la pista no se dibuja nada: el hueco lo marca drawThings.
+      if (hollow) continue;
       // Un filo oscuro a cada lado separa del que pasa por debajo.
       sides();
       c.lineWidth = 9;
@@ -167,11 +241,31 @@ export class PlanView {
       c.stroke();
       c.beginPath();
       c.moveTo(...la); c.lineTo(...lb); c.lineTo(...rb); c.lineTo(...ra); c.closePath();
-      c.fillStyle = `rgb(${Math.round(38 + 34 * up + 40 * round)}, ${Math.round(47 + 40 * up + 14 * round)}, ${Math.round(84 + 52 * up + 60 * round)})`;
+      const asphalt = [38 + 34 * up + 40 * round, 47 + 40 * up + 14 * round, 84 + 52 * up + 60 * round], dyed = (strength: number): string => `rgb(${asphalt.map((tone, k) => Math.round(tone + (AMBER[k] - tone) * strength)).join(', ')})`;
+      c.fillStyle = dyed(0);
       c.strokeStyle = c.fillStyle;
       c.lineWidth = 1;
       c.fill();
       c.stroke();
+      const lean = tilted ? Math.min(1, Math.abs(tilt) / STEEP) : 0;
+      if (lean > 0.08) {
+        const [ha, hb, da, db] = tilt > 0 ? [ra, rb, la, lb] : [la, lb, ra, rb], middle = (p: Pixel, q: Pixel): Pixel => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], ma = middle(la, ra), mb = middle(lb, rb);
+        for (const [one, two, alpha] of [[ha, hb, 0.85], [da, db, 0.38]] as const) {
+          c.beginPath();
+          c.moveTo(...one); c.lineTo(...two); c.lineTo(...mb); c.lineTo(...ma); c.closePath();
+          c.fillStyle = c.strokeStyle = dyed(alpha * lean);
+          c.fill();
+          c.stroke();
+        }
+        // Lo que viene detrás se pinta sobre toda la calzada.
+        c.beginPath();
+        c.moveTo(...la); c.lineTo(...lb); c.lineTo(...rb); c.lineTo(...ra); c.closePath();
+      }
+      // Con la calzada boca abajo, desde arriba lo que se ve es su cara de abajo.
+      if (turned[i]) {
+        c.fillStyle = 'rgba(4, 5, 15, 0.45)';
+        c.fill();
+      }
       if (covered) {
         c.fillStyle = 'rgba(4, 5, 15, 0.5)';
         c.fill();
@@ -198,7 +292,7 @@ export class PlanView {
   }
 
   private drawThings(c: CanvasRenderingContext2D, track: Track): void {
-    const { zones: { boostPads, pits, grounds, jumps, leaps } } = track;
+    const { zones: { boostPads, pits, grounds, jumps, leaps, gaps, twists = [] } } = track;
     const paint = (list: readonly TrackZone[], ink: string, alpha: number): void => {
       for (const { start, length, lateral, halfWidth } of list) {
         this.strip(c, track, start, length, () => [lateral + halfWidth, lateral - halfWidth]);
@@ -218,10 +312,27 @@ export class PlanView {
     paint(boostPads, INKS.boost, 1);
     paint(leaps, INKS.leap, 1);
     for (const leap of leaps) this.drawFlight(c, track, leap);
-    for (const { start, end } of jumps) {
-      this.strip(c, track, start, end - start, (half) => [half, -half]);
+    for (const { start, lip, end } of jumps) {
+      this.strip(c, track, start, (track.isGap(lip) ? lip : end) - start, (half) => [half, -half]);
       c.fillStyle = 'rgba(255, 255, 255, 0.16)';
       c.fill();
+    }
+    for (const { start, length } of twists) {
+      this.strip(c, track, start, length, (half) => [half, -half]);
+      c.globalAlpha = 0.3;
+      c.fillStyle = INKS.twist;
+      c.fill();
+      c.globalAlpha = 1;
+    }
+    for (const { start, length } of gaps) {
+      this.strip(c, track, start, length, (half) => [half, -half]);
+      c.fillStyle = 'rgba(255, 158, 158, 0.12)';
+      c.fill();
+      c.setLineDash([4, 5]);
+      c.lineWidth = 1.5;
+      c.strokeStyle = INKS.gap;
+      c.stroke();
+      c.setLineDash([]);
     }
   }
 
@@ -248,7 +359,7 @@ export class PlanView {
 
   /** Línea de salida, con una flecha hacia donde se corre. */
   private drawStart(c: CanvasRenderingContext2D, bench: Workbench): void {
-    const [mark] = bench.marks, [a, b] = this.edgesOf(mark), { x: hx, z: hz } = { x: -mark.left.z, z: mark.left.x }, long = Math.max(16, mark.halfWidth * this.scale * 1.3), [px, py] = this.toPage(mark.pos.x, mark.pos.z);
+    const [mark] = bench.marks, [a, b] = this.edgesOf(mark), { ahead: { x: hx, z: hz } } = mark, long = Math.max(16, mark.halfWidth * this.scale * 1.3), [px, py] = this.toPage(mark.pos.x, mark.pos.z);
     c.beginPath();
     c.moveTo(...a);
     c.lineTo(...b);
@@ -273,8 +384,8 @@ export class PlanView {
     const length = piece ? piece.length : sketch.items[index].length;
     if (piece) this.strip(c, track, s, length, (half) => [half + 40, -half - 40]);
     else {
-      const { lateral, half } = sketch.items[index];
-      this.strip(c, track, s, length, (wide) => { const room = Math.max(0, wide - half), at = Math.max(-room, Math.min(room, lateral)); return [at + half + 20, at - half - 20]; });
+      const { lateral, half } = bench.compiled.fit(sketch.items[index]);
+      this.strip(c, track, s, length, () => [lateral + half + 20, lateral - half - 20]);
     }
     c.lineWidth = 2.5;
     c.strokeStyle = HELD;
@@ -349,7 +460,7 @@ export class PlanView {
     }
     // Una pieza redonda o larga se coge por el principio: se dice hacia dónde va.
     const piece = tool === 'pieces' && held >= 0 ? bench.sketch.pieces[held] : null;
-    if (piece && (isRound(piece) || piece.kind === 'open' || piece.kind === 'tunnel')) {
+    if (piece && (isRound(piece) || piece.kind === 'open' || piece.kind === 'tunnel' || piece.kind === 'gap' || piece.kind === 'twist')) {
       const { pos } = bench.nearest(bench.place + piece.length);
       c.beginPath();
       c.arc(...this.toPage(pos.x, pos.z), 5, 0, Math.PI * 2);

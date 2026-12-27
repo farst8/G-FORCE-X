@@ -54,8 +54,8 @@ export const LEVIATHAN_CIRCUIT: CircuitSpec = {
   byPlan: true,
   padsToScale: true,
   boostPads: [
-    pad(3600, 0), pad(9600, 0), pad(14000, 0), pad(23500, 190), pad(29800, -190), pad(35200, 0),
-    pad(43500, 260), pad(53500, 0), pad(57000, 0), pad(62000, -260), pad(65000, 260), pad(68000, -260), pad(71500, 260),
+    pad(3600, 0), pad(9600, 0), pad(23500, 190), pad(29800, -190), pad(35200, 0),
+    pad(43500, 260), pad(53500, 0), pad(62000, -260), pad(71500, 260),
     pad(78200, 0), pad(89500, 0),
   ],
   pits: [{ at: 24600 / LAP, length: 3400, lateral: -240, halfWidth: 70 }, { at: 88300 / LAP, length: 3600, lateral: 240, halfWidth: 75 }],

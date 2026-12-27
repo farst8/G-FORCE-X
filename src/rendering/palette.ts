@@ -85,6 +85,10 @@ export interface Theme {
   readonly ringed?: boolean;
   /** Sin aros de neón sobre la calzada: ya hay bastante con lo construido alrededor. */
   readonly hoopless?: boolean;
+  /** Los pórticos de la calzada los levanta el monumento, a su manera: aquí no van los de neón ni los de publicidad. */
+  readonly eaves?: boolean;
+  /** La calzada va sobre una estructura de montaña rusa, y no sobre pilares. */
+  readonly coaster?: boolean;
   /** Lo picado que está el mar, si no es lo normal: 1. */
   readonly chop?: number;
   /** Fondo de un cañón por el que no corre agua. */
@@ -350,6 +354,28 @@ export const VORTEX_NIGHT: Theme = {
   litWindows: 0.32, spill: 0.46, sun: 0xdcd2ff, smog: { warm: 0x5e1f58, cold: 0x243078 },
   keyLight: 1.4, ambient: 1.65, ambientTop: 0x9d94d8, ambientGround: 0x7a3c86, haze: 0x150d28, tunnel: [0x6a2cff, 0xd05aff, 0x3cc8ff, 0x3a1470],
   roofLights: [0xb06bff, 0xff4fb0, 0x5fd8ff],
+};
+
+/** El barrio de los faroles: noche de tinta, brasas en el fondo de las calles y laca roja, con el jade y el oro de los dragones de luz encima. */
+export const DRAGON_NIGHT: Theme = {
+  place: 'abyss', hoopless: true, eaves: true, air: [6500, 24000],
+  skyTop: 0x03040b, skyHorizon: 0x1c1420, ground: 0x09070a, groundLine: 0xff7a2c,
+  road: 0x2a2a32, mosaic: [0x6a2a22, 0x1f5458], slab: 0x28252b, pillar: 0x262227,
+  buildings: [0x3c3a46, 0x30303c, 0x483a38, 0x28282f, 0x40383a, 0x343a46],
+  litWindows: 0.32, spill: 0.45, sun: 0xffe6d2, smog: { warm: 0x6a240c, cold: 0x1a1a44 },
+  keyLight: 1.35, ambient: 1.6, ambientTop: 0x9a9ac4, ambientGround: 0x84482c, haze: 0x130d15,
+  roofLights: [0xffa630, 0xff4a24, 0x3dffc0],
+};
+
+/** La feria de medianoche: noche violeta, bombillas de oro sobre las calles, y un tren fantasma en verde y morado. */
+export const CIRCUS_NIGHT: Theme = {
+  place: 'abyss', hoopless: true, eaves: true, coaster: true, air: [7000, 25500],
+  skyTop: 0x04030e, skyHorizon: 0x24102e, ground: 0x08060d, groundLine: 0xffa52e,
+  road: 0x2a2833, mosaic: [0x7a2434, 0x3b3278], slab: 0x2a2531, pillar: 0x272230,
+  buildings: [0x3c384c, 0x2f2c42, 0x47384a, 0x29273a, 0x3d3a50, 0x44404e],
+  litWindows: 0.3, spill: 0.46, sun: 0xf2dcff, smog: { warm: 0x6e2030, cold: 0x2a1c62 },
+  keyLight: 1.35, ambient: 1.62, ambientTop: 0x9c92d2, ambientGround: 0x8c4848, haze: 0x170c22, tunnel: [0x3dff7a, 0x7a2cff, 0xc8ff3c, 0x2a1468],
+  roofLights: [0xffb52e, 0xff3f8e, 0x5fd8ff],
 };
 
 /**

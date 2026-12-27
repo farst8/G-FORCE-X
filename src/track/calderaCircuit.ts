@@ -57,10 +57,10 @@ export const CALDERA_CIRCUIT: CircuitSpec = {
   pull: 0.09,
   padsToScale: true,
   boostPads: [
-    // Pared arriba, y uno de cada tres en el fondo del canal para quien baje a cruzar.
-    pad(0.085, 260), pad(0.125, 300), pad(0.165, 0), pad(0.205, 300), pad(0.245, 320), pad(0.285, 0), pad(0.325, 320), pad(0.365, 300), pad(0.405, 60),
+    // Pared arriba, y uno en el fondo del canal para quien baje a cruzar: cada uno llega cuando se acaba el empujón del anterior.
+    pad(0.085, 260), pad(0.165, 0), pad(0.245, 320), pad(0.325, 320), pad(0.405, 60),
     // En el túnel, y luego uno por recta.
-    pad(0.478, 100), pad(0.508, -100), pad(0.6, 0), pad(0.715, -170), pad(0.765, 170), pad(0.868, 0), pad(0.95, 150),
+    pad(0.478, 100), pad(0.6, 0), pad(0.715, -170), pad(0.765, 170), pad(0.868, 0), pad(0.95, 150),
   ],
   pits: [{ at: 0.18, length: 4200, lateral: -330, halfWidth: 100 }, { at: 0.785, length: 4200, lateral: -245, halfWidth: 80 }],
   open: [],

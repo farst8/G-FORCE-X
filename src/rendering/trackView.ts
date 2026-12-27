@@ -15,6 +15,8 @@ import { createLeapBands } from './leapBands';
 import { createMinesView } from './minesView';
 import { COASTER_LOOP, NEON_LOOP, createLoopFrames } from './loopFrame';
 import { createRingGates } from './ringGates';
+import { TrackClearance } from './clearance';
+import { FAIR_TRESTLE, createTrestle } from './trestle';
 import { boneRoadTexture } from './bones/boneRoad';
 import { woodRoadTexture } from './jungle/woodRoad';
 import { SLAB_DEPTH, WALL_HEIGHT, WALL_WIDTH, point, roadHalf } from './roadShape';
@@ -379,10 +381,11 @@ export function createTrackView(track: Track, name: string, theme: Theme, landma
   if (aside) surface.push(...buildRoad(aside, theme, group, track));
   group.add(createGroundView(track, theme.place !== 'glacier'));
   // En la selva los pórticos son árboles (jungle/bowers.ts).
-  if (theme.place !== 'jungle') buildLandmarks(track, landmarks, group);
+  if (theme.place !== 'jungle') buildLandmarks(track, theme.eaves ? landmarks.filter(({ kind }) => kind !== 'arch' && kind !== 'billboard') : landmarks, group);
   buildSigns(track, group);
   buildStart(track, course, theme.place === 'arena' ? '30 SHIPS  ·  LAST ONE STANDING' : `START  ·  ${laps} LAPS`, group);
   if (landmarks.some(({ kind }) => kind === 'ring')) group.add(createRingGates(track, landmarks, track.ground));
+  else if (theme.coaster) group.add(createTrestle(track, new TrackClearance(track), () => track.ground, FAIR_TRESTLE));
   // En el cañón y en Death Race la sostiene su propia estructura (trestle.ts, killBox.ts).
   else if (theme.place !== 'canyon' && theme.place !== 'arena' && theme.place !== 'jungle' && theme.place !== 'orbit') buildPillars(track, theme, track.ground, group);
   const detail = createTrackDetail(track, course, theme, landmarks);

@@ -53,7 +53,7 @@ export const CANOPY_CIRCUIT: CircuitSpec = {
   boostPads: [
     ...padsAfter(LAP, FIRST, () => 0), ...padsAfter(LAP, DOWN, (i) => (i ? -170 : 170)), ...padsAfter(LAP, UP, (i) => [0, 190, -190][i]), ...padsAfter(LAP, LONG, (i) => (i ? 0 : 180)), ...padsAfter(LAP, LAST, (i) => (i ? 180 : -180)),
     // Para llegar al grande con lo que pide.
-    pad(59000 / LAP, 150), pad(59750 / LAP, 0), pad(60400 / LAP, 0),
+    pad(59750 / LAP, 0),
     pad(28800 / LAP, 0), pad(49500 / LAP, 0), pad(66600 / LAP, 0), pad(81500 / LAP, 0),
   ],
   pits: [{ at: 32700 / LAP, length: 3500, lateral: -255, halfWidth: 80 }, { at: 78800 / LAP, length: 3900, lateral: 245, halfWidth: 80 }],

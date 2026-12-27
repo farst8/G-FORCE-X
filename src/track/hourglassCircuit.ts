@@ -36,16 +36,16 @@ export const HOURGLASS_CIRCUIT: CircuitSpec = {
   boostPads: [
     pad(0.026, 0),
     // Bulbo de arriba, por fuera.
-    pad(0.1, 560), pad(0.135, 600), pad(0.2, 300),
+    pad(0.1, 560), pad(0.2, 300),
     // La caída.
-    pad(0.244, 0, 50), pad(0.26, 0, 50), pad(0.276, 0, 50), pad(0.292, 0, 50),
+    pad(0.244, 0, 50),
     // Entre las dunas, a los lados; y por fuera de la curva.
-    pad(0.359, 520), pad(0.359, -520), pad(0.395, 560), pad(0.43, 600),
+    pad(0.359, 520), pad(0.359, -520), pad(0.43, 600),
     pad(0.533, 0, 50),
-    // En abanico al salir del cuello corto, y el mejor arriba del peralte.
-    pad(0.578, 380), pad(0.578, -380), pad(0.605, 640), pad(0.636, 640),
-    pad(0.736, 0, 50), pad(0.768, 0, 50),
-    pad(0.842, 0), pad(0.874, 420),
+    // Uno a cada lado al salir del cuello corto, y el mejor arriba del peralte.
+    pad(0.578, 380), pad(0.578, -380), pad(0.636, 640),
+    pad(0.736, 0, 50),
+    pad(0.842, 0),
   ],
   // Tres, siempre por dentro y donde la anchura no cambia: si se metieran en un cuello acabarían fuera de la calzada.
   pits: [

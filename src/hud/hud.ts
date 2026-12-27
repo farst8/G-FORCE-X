@@ -7,6 +7,7 @@ import { formatGap, formatMark, formatTime } from '../game/records';
 import type { RaceView } from '../race/race';
 import type { Racer } from '../race/racer';
 import type { Track } from '../track/track';
+import { EnergyMeter } from './energyMeter';
 import './hud.css';
 import type { Tone } from './lettering';
 import { lettering, settle, starIcon } from './lettering';
@@ -36,9 +37,8 @@ const TEMPLATE = `
     <div class="drive">
       <div class="grip" data-id="grip"></div>
       <div class="speed"><b data-id="speed"></b><span>km/h</span></div>
-      <div class="energy"><i data-id="energy"></i></div>
+      <div class="energy" data-id="energy"></div>
       <div class="boost" data-id="boost"></div>
-      <div class="turbo"><i data-id="turbo"></i></div>
     </div>
   </div>
   <div class="warning" data-id="warning"></div>
@@ -57,6 +57,8 @@ const UNITS_PER_METRE = 10;
 const BESIDE = 1000;
 const NEAR_REFRESH = 12;
 const MAP_REFRESH = 3;
+/** Cada cuánto se vuelve a mirar dónde ha quedado el hueco de la barra de energía, por si la ventana ha cambiado. */
+const METER_REFRESH = 20;
 /** Las centésimas del fantasma no se leen si cambian en cada fotograma. */
 const GHOST_REFRESH = 8;
 /** Rivales por detrás que se avisan en el borde inferior, y desde qué distancia. */
@@ -112,8 +114,8 @@ export class Hud {
   private readonly root = document.createElement('div');
   private readonly fields = {} as Record<Field, HTMLElement>;
   private readonly shown = new Map<Field, string>();
-  private readonly turbo: HTMLElement;
-  private readonly energy: HTMLElement;
+  /** Barra de energía: aquí se le deja el hueco, y la dibuja rendering/energyBar.ts. */
+  readonly meter: EnergyMeter;
   private readonly danger: HTMLElement;
   private readonly race: HTMLElement;
   private readonly stars: HTMLElement;
@@ -151,8 +153,7 @@ export class Hud {
       return el;
     };
     for (const id of TEXTS) this.fields[id] = find(id);
-    this.turbo = find('turbo');
-    this.energy = find('energy');
+    this.meter = new EnergyMeter(find('energy'));
     this.danger = find('danger');
     this.race = find('race');
     this.stars = find('stars');
@@ -185,6 +186,7 @@ export class Hud {
   set side(side: 'whole' | 'left' | 'right' | 'top' | 'bottom' | null) {
     this.root.hidden = side === null;
     this.root.dataset.side = side ?? '';
+    this.meter.measure();
   }
 
   /** Tirones que se marcan en el minimapa. */
@@ -194,7 +196,10 @@ export class Hud {
   set watching(text: string) { this.text('watching', text); }
 
   /** En la pantalla de elegir nave y en la clasificación los datos de carrera estorban. */
-  setRacing(visible: boolean): void { this.race.hidden = !visible; }
+  setRacing(visible: boolean): void {
+    this.race.hidden = !visible;
+    this.meter.measure();
+  }
 
   /** A solas no hay puestos, derribos ni nadie a quien vigilar; en Death Race no hay puestos ni vueltas, sino los que quedan. */
   setMode(mode: Mode): void {
@@ -238,6 +243,7 @@ export class Hud {
     this.wrongFrames = 0;
     this.waiting = null;
     this.watching = '';
+    this.meter.reset();
     for (const place of [this.banner, this.counter, this.ending, this.warning]) place.replaceChildren();
     this.showKills(0);
   }
@@ -246,6 +252,7 @@ export class Hud {
   update(race: RaceView, best: number, pulse: number): void {
     const you = race.racers[this.id], v = you.vehicle, { standings } = race;
     this.tick++;
+    if (this.tick % METER_REFRESH === 0) this.meter.measure();
     this.danger.style.opacity = pulse < 0.02 ? '0' : pulse.toFixed(2);
     this.warn(race.started && v.status === 'racing' && you.finishSteps === 0 && v.wrongWay);
     if (this.race.hidden) return;
@@ -377,10 +384,6 @@ export class Hud {
     if (this.text('boost', v.boostKind ? (v.boostKind === 'pad' ? 'Turbo' : 'Boost') : !v.boostUnlocked ? 'Boost on lap 2' : '')) this.fields.boost.dataset.kind = v.boostKind ?? '';
     const state = v.status !== 'racing' ? '' : v.airborne ? 'Airborne' : v.ground ? GROUND_NAMES[v.ground] : v.gripping ? 'Grip' : 'Slide';
     if (this.text('grip', state)) this.fields.grip.dataset.state = state;
-    this.turbo.style.transform = `scaleX(${(v.slideTurbo / v.stats.slideTurboMax).toFixed(3)})`;
-    const level = v.energy / v.stats.maxEnergy;
-    this.energy.style.transform = `scaleX(${level.toFixed(3)})`;
-    this.energy.dataset.level = v.recharging ? 'recharging' : level < 0.32 ? 'low' : 'normal';
   }
 
   /** El líder, los dos de delante del jugador y el que le sigue, con la diferencia en segundos. */

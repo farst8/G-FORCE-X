@@ -20,6 +20,18 @@ describe('naves', () => {
     }
   });
 
+  it.each(FLEET.map((ship) => ({ name: SHIPS[ship].name, ship })))('$name, de cerca, lleva mucho más detalle y sigue siendo la misma', ({ ship }) => {
+    const plain = shipGeometry({ ship, livery: 0 }), fine = shipGeometry({ ship, livery: 0 }, true);
+    expect(fine.index!.count).toBeGreaterThan(plain.index!.count * 2.5);
+    expect(fine.index!.count / 3).toBeLessThan(25000);
+    for (const name of ['position', 'normal', 'color', 'uv']) for (const value of fine.getAttribute(name).array) if (!Number.isFinite(value)) throw new Error(`${name}: ${value}`);
+    // El cambio de una a otra no se nota: la silueta es la misma, salvo lo que sobresalen las piezas en relieve.
+    plain.computeBoundingBox();
+    fine.computeBoundingBox();
+    const [a, b] = [plain.boundingBox!, fine.boundingBox!];
+    for (const [p, q] of [[a.min, b.min], [a.max, b.max]]) p.toArray().forEach((value, k) => expect(Math.abs(value - q.toArray()[k])).toBeLessThan(1.4));
+  });
+
   it('cada una sale de fábrica con su propia pintura y admite las demás', () => {
     const own = FLEET.map((ship) => liveryOf({ ship, livery: 0 }).hull);
     expect(new Set(own).size).toBe(FLEET.length);

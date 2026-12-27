@@ -46,6 +46,7 @@ import { PRISMA } from './ships/prisma';
 import { ROTOR } from './ships/rotor';
 import { SALAMANDRA } from './ships/salamandra';
 import type { ShipDesign } from './ships/shipBuilder';
+import { withDetail } from './ships/shipBuilder';
 import { TEJON } from './ships/tejon';
 import { TINTORERA } from './ships/tintorera';
 import { TORMENTA } from './ships/tormenta';
@@ -129,12 +130,15 @@ export const designOf = (look: ShipLook): ShipDesign => toScale(sourceOf(look.sh
 export const LIVERY_NAMES: readonly string[] = ['Factory', ...LIVERIES.map((l) => l.name)];
 export const liveryOf = ({ ship, livery }: ShipLook): Paint => (livery === 0 ? sourceOf(ship).paint : LIVERIES[livery - 1]);
 
-/** Malla de una nave pintada; se construye una vez y se comparte entre las que coinciden. */
-export function shipGeometry(look: ShipLook): THREE.BufferGeometry {
-  const key = `${keyOf(look.ship)}.${look.livery}.${look.size ?? 1}`;
+/**
+ * Malla de una nave pintada; se construye una vez y se comparte entre las que coinciden.
+ * @param fine con todo el detalle, para verla de cerca; sin él, con las planchas justas
+ */
+export function shipGeometry(look: ShipLook, fine = false): THREE.BufferGeometry {
+  const key = `${keyOf(look.ship)}.${look.livery}.${look.size ?? 1}${fine ? '.fine' : ''}`;
   let geometry = geometries.get(key);
   if (!geometry) {
-    geometry = designOf(look).build(liveryOf(look));
+    geometry = withDetail(fine, () => designOf(look).build(liveryOf(look)));
     geometries.set(key, geometry);
   }
   return geometry;

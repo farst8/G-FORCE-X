@@ -12,6 +12,16 @@ export interface Sway { readonly waves: number; readonly reach: number }
 /** Paso de 0 a 1 sin tirones ni al empezar ni al acabar. */
 const ease = (t: number): number => { const u = clamp(t, 0, 1); return u * u * u * (u * (u * 6 - 15) + 10); };
 
+/** Lo que tarda un muelle en cerrarse del todo, en radios, y lo que avanza cada paso al dibujarlo. */
+const COIL_EASE = 2.7;
+const COIL_STEP = 5;
+/** De 0 a 1 a paso constante, menos al empezar y al acabar: así, en medio, el muelle se recorre sin torcer. */
+const GLIDE_IN = 0.16;
+const glide = (t: number): number => {
+  const sum = (u: number): number => (u < GLIDE_IN ? (u * u) / (2 * GLIDE_IN) : u - GLIDE_IN / 2);
+  return t < 0.5 ? sum(t) / (1 - GLIDE_IN) : 1 - sum(1 - t) / (1 - GLIDE_IN);
+};
+
 /**
  * Dibuja una pista en el aire como quien la recorre: recto, curva a un lado, o morro arriba o abajo. Sirve para lo que no se puede
  * decir en planta, como una rueda puesta de pie. Cada punto sale con su techo, y los tramos empalman sin esquinas.
@@ -70,6 +80,23 @@ export class Pen {
     const stride = Math.max(1, Math.floor((STEP * last) / ((Math.PI * 2 * radius) / 0.7)));
     for (let k = 0; k < last; k += stride) this.put(at(k), new Vec3().copy(up).scale(exact.cos(profile[k].turn)).addScaled(forward, -exact.sin(profile[k].turn)));
     this.pos.copy(at(last));
+    return this;
+  }
+
+  /** Muelle puesto de pie: varias volteretas seguidas alrededor del mismo eje, cada una al lado de la anterior. Entra y sale como un looping, y se aparta `shift` a la izquierda entre todas. */
+  coil(radius: number, turns: number, shift: number): this {
+    const from = new Vec3().copy(this.pos), { forward, up, left } = this, easing = COIL_EASE * radius, whole = Math.PI * 2 * turns * radius + easing, steps = Math.round(whole / COIL_STEP), step = whole / steps, stride = Math.round(STEP / COIL_STEP);
+    let along = 0, y = 0, turn = 0;
+    const at = (part: number): Vec3 => new Vec3().copy(from).addScaled(forward, along).addScaled(up, y).addScaled(left, shift * glide(part));
+    for (let i = 0; i < steps; i++) {
+      if (i % stride === 0) this.put(at(i / steps), new Vec3().copy(up).scale(exact.cos(turn)).addScaled(forward, -exact.sin(turn)));
+      const d = (i + 0.5) * step, half = (Math.min(1, d / easing, (whole - d) / easing) * step) / radius / 2;
+      along += exact.cos(turn + half) * step;
+      y += exact.sin(turn + half) * step;
+      turn += half * 2;
+    }
+    y = 0;
+    this.pos.copy(at(1));
     return this;
   }
 

@@ -41,7 +41,7 @@
     .drive { left: 50%; right: auto; bottom: max(6px, env(safe-area-inset-bottom)); width: 30vw; min-width: 240px; transform: translateX(-50%); display: grid; grid-template-columns: 1fr auto auto; align-items: baseline; column-gap: 12px; }
     .speed { grid-area: 1 / 1; text-align: left; white-space: nowrap; } .speed b { font-size: 32px; letter-spacing: -1px; } .speed span { margin-left: 4px; font-size: 12px; }
     .grip { grid-area: 1 / 2; height: auto; font-size: 13px; } .boost { grid-area: 1 / 3; height: auto; margin: 0; font-size: 13px; white-space: nowrap; }
-    .energy { grid-column: 1 / 4; height: 9px; margin-top: 1px; } .turbo { grid-column: 1 / 4; height: 4px; margin-top: 2px; }
+    .energy { grid-column: 1 / 4; height: 13px; margin: 5px 0 3px; }
     .threats i { bottom: 62px; }
     .watching { bottom: 5%; font-size: 15px; }
   }
@@ -141,6 +141,7 @@
   /* Editor. */
   .editor .list { left: var(--left); width: 34vw; top: 0.6em; bottom: 0; } .courses.editor h2 { font-size: 1.9em; }
   .editor .row { min-height: 38px; font-size: 1.3em; } .editor .row .value { width: 7em; } .editor .row .arrow { width: 34px; height: 38px; }
+  .editor .tiles button { min-height: 44px; font-size: 0.78em; } .editor .row.tiled:first-child button { min-height: 36px; font-size: 0.8em; }
   .editor .plan { left: 38vw; width: 62vw; height: 76dvh; } .editor .strip { left: 38vw; width: 62vw; bottom: 0; height: 23dvh; }
   .editor .model { display: none; } .editor .state { right: var(--right); top: 54px; width: 22vw; font-size: 1.15em; } .editor > .hint { display: none; }
 }

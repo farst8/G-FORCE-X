@@ -64,13 +64,14 @@ export const FLUME_CIRCUIT: CircuitSpec = {
   byPlan: true,
   padsToScale: true,
   boostPads: [
-    pad(4300, 0), pad(10300, 190), pad(13900, -190), pad(17600, 0),
+    pad(4300, 0), pad(10300, 190), pad(17600, 0),
     // En el aliviadero no hacen falta: empuja la cuesta. Al pie, uno por cada lado del canal.
-    pad(25300, 260), pad(25300, -260), pad(33700, 180), pad(41800, 0), pad(45200, 0),
-    // En la cara, por dentro de cada ola: abajo cuando se dobla en lo alto, y arriba cuando se dobla en lo hondo.
-    pad(49400, -270), pad(52900, 270), pad(56300, -270), pad(59900, 0),
-    pad(64000, -150), pad(67600, 0), pad(70600, 210), pad(74900, -210),
-    pad(79900, 0), pad(81300, 280), pad(82700, 0), pad(84100, -280), pad(85500, 0), pad(92300, 0),
+    pad(25300, 260), pad(25300, -260), pad(33700, 180), pad(41800, 0),
+    // En la cara, por dentro de las olas que se doblan en lo alto.
+    pad(49400, -270), pad(56300, -270),
+    pad(64000, -150), pad(70600, 210),
+    // Dos en el remolino, uno al entrar y otro del otro lado.
+    pad(79900, 0), pad(84100, -280), pad(92300, 0),
   ],
   pits: [{ at: 94000 / LAP, length: 3700, lateral: 245, halfWidth: 80 }, { at: 31300 / LAP, length: 3600, lateral: -300, halfWidth: 80 }],
   open: [],

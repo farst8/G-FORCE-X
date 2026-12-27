@@ -4,7 +4,7 @@ const CYLINDER = -Math.PI * 2;
 const HALF_PIPE = Math.PI * 0.94;
 
 /** Paneles en espiral: quien los sigue da una vuelta entera al cilindro. */
-const HELIX: readonly ZoneSpec[] = [0, 304, 608, -608, -304, 0].map((lateral, i) => ({ at: 0.398 + i * 0.021, length: 170, lateral, halfWidth: 60 }));
+const HELIX: readonly ZoneSpec[] = [0, 507, -507, 0].map((lateral, i) => ({ at: 0.398 + i * 0.035, length: 170, lateral, halfWidth: 60 }));
 
 /**
  * Homenaje a Big Blue: carretera a ras de océano con su seña de identidad, un cilindro larguísimo por el que se corre

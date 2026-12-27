@@ -43,9 +43,9 @@ function build(livery: Paint): THREE.BufferGeometry {
   // Parabrisas: la plancha del techo y un triángulo que baja por cada costado.
   const roof = cell(shell, 3, 0), [f, r] = [shell[3][1], shell[4][1]], low = v(9.2, 5.8, -13.6), tail = v(8.9, 8.2, -5);
   const lift = (p: Vec3, k = 0.25): Vec3 => v(p.x + k, p.y + k, p.z);
-  b.both(v(0, 7.3, -30), v(0, 12.3, -12), lift(r), lift(f), 0x2a3f86);
+  b.both(v(0, 7.3, -30), v(0, 12.3, -12), lift(r), lift(f), b.glass(0x2a3f86));
   b.both(v(0, 9.9, -20.5), v(0, 12.3, -12), lift(r), lift(between(f, r, 0.55)), 0x3a56a6);
-  b.both(lift(f), lift(r), lift(tail), lift(low), 0x1c2a62);
+  b.both(lift(f), lift(r), lift(tail), lift(low), b.glass(0x1c2a62));
   frame(b, [lift(f), lift(low), lift(tail), lift(r)], 0.6, coal);
   frame(b, [lift(f), lift(r)], 0.5, coal);
   b.beam(v(-5.4, 7, -30.2), v(5.4, 7, -30.2), 0.6, 0.6, coal, coal, false);

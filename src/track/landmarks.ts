@@ -46,9 +46,11 @@ const UPRIGHT = 0.2;
 /**
  * Reparte pórticos a ritmo regular por los tramos de carretera, dejando libres salida, tubos, túneles y vuelos.
  * @param hoops si donde la carretera se pone de canto los pórticos son aros; si no, ahí no hay ninguno
+ * @param vista los tramos sin muros se dejan libres, porque lo que hay que ver está al fondo
  */
-export function placeLandmarks(track: Track, hoops = true): Landmark[] {
-  const f = createFrame(), onEdge = isTwisted(track), twisted = onEdge && hoops, out: Landmark[] = [];
+export function placeLandmarks(track: Track, hoops = true, vista = false): Landmark[] {
+  // Donde solo se retuerce un trozo, los aros van en él y el resto de la vuelta es como cualquier otra.
+  const f = createFrame(), { twists } = track.zones, onEdge = !twists && isTwisted(track), twisted = onEdge && hoops, out: Landmark[] = [];
   for (const { start, length } of track.zones.tunnels) out.push({ s: start, kind: 'portal' }, { s: track.wrap(start + length), kind: 'portal' });
   for (const { start, length } of track.zones.loops) {
     const ribs = Math.round(length / RIB_SPACING);
@@ -63,16 +65,30 @@ export function placeLandmarks(track: Track, hoops = true): Landmark[] {
     for (let d = 0; d <= CREST_FLIGHT; d += 150) if (!track.isLoop(s - d) && track.sample(s - d, f).rise < CREST_RISE) return true;
     return false;
   };
-  const special = [...out], count = Math.floor(track.length / (twisted ? RING_SPACING : SPACING));
+  const special = [...out];
+  /** ¿Se puede poner algo que cruce la pista aquí? */
+  const clear = (s: number): boolean => {
+    if (s < START_CLEARANCE || track.length - s < START_CLEARANCE) return false;
+    if (Math.abs(track.sample(s, f).bend) > 0.001 || track.isCovered(s) || track.isLoop(s) || track.isSplit(s)) return false;
+    if (onEdge && !hoops && Math.abs(f.basis.left.y) > UPRIGHT) return false;
+    if (vista && track.isOpen(s)) return false;
+    if (track.zones.jumps.some((jump) => overJump(jump, s)) || overCrest(s)) return false;
+    if (track.zones.leaps.some(({ start, landing }) => track.wrap(s - start) < LEAP_FLIGHT || (landing && Math.min(track.wrap(s - landing.s), track.wrap(landing.s - s)) < LEAP_LANDING))) return false;
+    if (track.zones.gaps.some(({ start, length }) => track.wrap(s - start + GAP_RUN_UP) < GAP_RUN_UP + length + LEAP_FLIGHT)) return false;
+    return !special.some((l) => Math.abs(l.s - s) < PORTAL_CLEARANCE);
+  };
+  if (hoops) for (const { start, length } of twists ?? []) {
+    const rings = Math.max(2, Math.round(length / RING_SPACING));
+    for (let i = 0; i < rings; i++) {
+      const s = track.wrap(start + ((i + 0.5) * length) / rings);
+      if (clear(s)) out.push({ s, kind: 'ring' });
+    }
+  }
+  const count = Math.floor(track.length / (twisted ? RING_SPACING : SPACING));
   for (let i = 1; i < count; i++) {
     const s = (i * track.length) / count;
-    if (s < START_CLEARANCE || track.length - s < START_CLEARANCE) continue;
-    if (Math.abs(track.sample(s, f).bend) > 0.001 || track.isCovered(s) || track.isLoop(s) || track.isSplit(s)) continue;
-    if (onEdge && !hoops && Math.abs(f.basis.left.y) > UPRIGHT) continue;
-    if (track.zones.jumps.some((jump) => overJump(jump, s)) || overCrest(s)) continue;
-    if (track.zones.leaps.some(({ start, landing }) => track.wrap(s - start) < LEAP_FLIGHT || (landing && Math.min(track.wrap(s - landing.s), track.wrap(landing.s - s)) < LEAP_LANDING))) continue;
-    if (track.zones.gaps.some(({ start, length }) => track.wrap(s - start + GAP_RUN_UP) < GAP_RUN_UP + length + LEAP_FLIGHT)) continue;
-    if (special.some((l) => Math.abs(l.s - s) < PORTAL_CLEARANCE)) continue;
+    // Un pórtico, con la carretera ladeada, se quedaría torcido.
+    if (track.isTwisted(s) || !clear(s)) continue;
     out.push({ s, kind: twisted ? 'ring' : i % BILLBOARD_EVERY === 5 ? 'billboard' : 'arch' });
   }
   return out;

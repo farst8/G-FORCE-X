@@ -64,8 +64,8 @@ function build(livery: Paint): THREE.BufferGeometry {
   // Parabrisas: un cristal al frente y un triángulo largo a cada lado.
   const glass = body(b, [
     [-41, [0, 7.4], [4.9, 7.2], [5.2, 6.8]], [-32, [0, 12.2], [5.1, 11.9], [5.9, 8.7]], [-23, [0, 16.9], [5.1, 16.6], [6.5, 10.1]],
-  ], (i, k) => (k ? 0x18245e : i ? 0x32489a : 0x263a82));
-  b.both(glass[2][1], v(5.2, 17.6, -15.4), v(6.8, 11.4, -15.4), glass[2][2], 0x18245e);
+  ], (i, k) => (k ? b.glass(0x18245e) : i ? b.glass(0x32489a) : b.glass(0x263a82)));
+  b.both(glass[2][1], v(5.2, 17.6, -15.4), v(6.8, 11.4, -15.4), glass[2][2], b.glass(0x18245e));
   frame(b, [v(0, 7.4, -41), glass[0][1], glass[1][1], glass[2][1], v(0, 16.9, -23)], 0.7, 0x2a2430);
   frame(b, [glass[0][2], glass[2][2], v(6.8, 11.4, -15.4), glass[2][1]], 0.6, 0x2a2430);
   b.beam(v(-5.1, 12.1, -32), v(5.1, 12.1, -32), 0.6, 0.6, 0x2a2430, metalDark, false);

@@ -61,13 +61,13 @@ function build(livery: Paint): THREE.BufferGeometry {
   const base = [v(0, 6.8, -21.4), v(9.4, 6.8, -20), v(16, 6.4, -11.6), v(16.4, 6.6, 12), v(0, 8.6, 25)];
   const rim = [v(0, 13.6, -9.6), v(4.4, 13.5, -9), v(7, 13.3, -4.6), v(6.6, 13.1, 5.4), v(0, 13.4, 9.6)];
   [0.95, 1.12, 0.86, 1.02].forEach((k, i) => {
-    b.both(base[i], base[i + 1], rim[i + 1], rim[i], shade(GLASS, k));
-    b.both(between(base[i], base[i + 1], 0.1), between(base[i], base[i + 1], 0.42), between(rim[i], rim[i + 1], 0.36), between(rim[i], rim[i + 1], 0.12), shade(GLASS, k * 1.24));
+    b.both(base[i], base[i + 1], rim[i + 1], rim[i], b.glass(shade(GLASS, k)));
+    b.both(between(base[i], base[i + 1], 0.1), between(base[i], base[i + 1], 0.42), between(rim[i], rim[i + 1], 0.36), between(rim[i], rim[i + 1], 0.12), b.glass(shade(GLASS, k * 1.24)));
     // Asientos y salpicadero, apenas insinuados.
     b.both(between(between(base[i], base[i + 1], 0.52), rim[i], 0.16), between(between(base[i], base[i + 1], 0.9), rim[i + 1], 0.16), between(between(base[i], base[i + 1], 0.88), rim[i + 1], 0.52), between(between(base[i], base[i + 1], 0.56), rim[i], 0.46), shade(GLASS, k * 0.68));
   });
-  b.both(rim[0], rim[1], rim[2], v(0, 14.4, -2), shade(GLASS, 1.36));
-  b.both(v(0, 14.4, -2), rim[2], rim[3], rim[4], shade(GLASS, 1.18));
+  b.both(rim[0], rim[1], rim[2], v(0, 14.4, -2), b.glass(shade(GLASS, 1.36)));
+  b.both(v(0, 14.4, -2), rim[2], rim[3], rim[4], b.glass(shade(GLASS, 1.18)));
   frame(b, base, 1.2, dark);
   frame(b, rim, 0.6, brass);
   for (const i of [1, 2, 3]) frame(b, [base[i], rim[i]], 0.6, brass);
