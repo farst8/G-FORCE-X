@@ -7,6 +7,7 @@ import type { Course } from '../game/courses';
 import { randomOf } from '../generator/courseCode';
 import type { FrameLoad } from '../game/frameLog';
 import { Vec3, lerp } from '../math/vec3';
+import { NameTags } from './nameTags';
 import { nearest } from './nearest';
 import type { Vehicle } from '../physics/vehicle';
 import type { RaceView } from '../race/race';
@@ -84,6 +85,7 @@ export class GameRenderer {
   readonly effects: Effects;
   readonly startScreen = new StartScreen();
   readonly ghost = new GhostView();
+  private readonly tags = new NameTags();
   private readonly course: Track;
   private readonly looks: ShipLook[];
   private readonly ships: readonly ShipView[];
@@ -149,7 +151,7 @@ export class GameRenderer {
     this.scene.add(this.scenery.group, this.track.group, this.zones.group, this.effects.group);
     for (const ship of this.ships) this.scene.add(ship.group);
     this.cockpit = new Cockpit(this.looks[0]);
-    this.scene.add(this.shadows, this.wrecks.group, this.cockpit.group, this.startScreen.group, this.ghost.mesh);
+    this.scene.add(this.shadows, this.wrecks.group, this.cockpit.group, this.startScreen.group, this.ghost.mesh, this.tags.mesh);
     this.sortLayers();
     window.addEventListener('resize', this.resize);
     this.resize();
@@ -219,6 +221,10 @@ export class GameRenderer {
     this.looks.forEach((look, i) => this.setLook(i, look));
   }
 
+  /** Naves que caben en la parrilla, y cómo va vestida cada una. */
+  get berths(): number { return this.ships.length; }
+  lookOf(ship: number): ShipLook { return this.looks[ship]; }
+
   setLook(ship: number, { ship: design, livery }: ShipLook): void {
     const look: ShipLook = { ship: design, livery, size: this.ghost.size };
     this.looks[ship] = look;
@@ -230,8 +236,12 @@ export class GameRenderer {
   /** Naves que corren, las demás no se dibujan, y cuántas de ellas llevan los jugadores. */
   setField(ships: number, players: number): void {
     for (const ship of this.ships.slice(ships)) ship.group.visible = ship.shadow.visible = false;
-    this.effects.setPlayers(players);
+    // Con mucha gente, el color de los motores distingue solo la propia: a las demás personas ya se las conoce por el nombre.
+    this.effects.setPlayers(players > 2 ? 1 : players);
   }
+
+  /** Nombre que lleva encima cada nave, por su número; vacío donde no haga falta. */
+  nameShips(names: readonly string[]): void { this.tags.write(names); }
 
   /** Guarda el estado anterior de las naves; se llama justo antes de cada paso. */
   capture(vehicles: readonly Vehicle[]): void { vehicles.forEach((v, i) => this.ships[i].capture(v)); }
@@ -347,6 +357,7 @@ export class GameRenderer {
     const seen = eyes.slice(0, poses.length);
     vehicles.forEach((v, i) => ships[i].draw(v, t, nearest(v.pos, seen)));
     this.ghost.draw(race, t, ships[0].pos, eyes[0], seconds);
+    this.tags.draw(ships, vehicles, eyes[0]);
     this.track.animate(seconds);
     this.zones.animate(seconds);
     this.scenery.wayside?.draw(seen, t);

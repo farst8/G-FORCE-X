@@ -192,7 +192,7 @@ export class ShipEffects {
   /** @param distance desde la cámara */
   draw(batch: SpriteBatch, view: ShipView, v: Vehicle, distance: number, t: number): void {
     if (!v.present) return;
-    if (this.waking > 0 && distance < FULL_DRAW_DISTANCE) this.drawWake(batch, view, v, t);
+    if (this.waking > 0 && distance < FULL_DRAW_DISTANCE && !batch.mirrored) this.drawWake(batch, view, v, t);
     // Los motores crecen con la nave según se eleva (racer.c, el tamaño de los resplandores por la altura).
     const { lit: rise } = v;
     if (rise === 0) return;
@@ -208,7 +208,7 @@ export class ShipEffects {
     this.back.copy(forward).scale(-1);
 
     this.drawTrails(batch, view, color, distance > FINE_TRAIL_DISTANCE ? 3 : 1, t);
-    this.drawGround(batch, view, v, color, power);
+    if (!batch.mirrored) this.drawGround(batch, view, v, color, power);
     const { bar, arc } = this.design, flame = lerp(this.prevFlame, this.flame, t) * (1 + 0.2 * (this.flicker - 1));
     if (bar) this.drawEngineBar(bar, batch, view, color, power, flame, rise);
     if (arc && rise > 0.5) this.drawArc(arc, batch, view, color, power);

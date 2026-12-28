@@ -6,7 +6,8 @@ const FIELDS = ['fps', 'notice', 'sound', 'meter'] as const;
 type Field = (typeof FIELDS)[number];
 
 const METER_HINT = 'Press L to copy the log';
-const NOTICE_MS = 1800;
+/** Lo que se queda un aviso y, si es largo, lo que hace falta para leer cada letra. */
+const NOTICE_MS = 1800, LETTER_MS = 55;
 
 /** Avisos del programa, comunes a todos los que juegan: imágenes por segundo, sonido, medidor de tirones y mensajes cortos. */
 export class Status {
@@ -39,7 +40,7 @@ export class Status {
   /** Aviso breve y discreto: opciones, música… */
   announce(message: string): void {
     this.flash = message;
-    this.flashUntil = performance.now() + NOTICE_MS;
+    this.flashUntil = performance.now() + Math.max(NOTICE_MS, message.length * LETTER_MS);
   }
 
   /** Una llamada por fotograma. */

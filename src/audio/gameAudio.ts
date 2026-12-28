@@ -5,6 +5,7 @@ import type { RaceView } from '../race/race';
 import type { Landmark } from '../track/landmarks';
 import type { RaceTheme, SceneTheme, VoiceName } from './localAudio';
 import { LocalAudio } from './localAudio';
+import type { GripSound } from './pilotAudio';
 import { PilotAudio } from './pilotAudio';
 import { SampleBank } from './sampleBank';
 import type { SoundSet } from './shipSound';
@@ -134,6 +135,12 @@ export class GameAudio {
     }
     this.pilots.forEach((pilot, i) => pilot.update(ships[i] ?? null, paused || !racing, dt));
   }
+
+  /** Lo cerca que está la nave de un jugador de perder el agarre; 0 si no tiene que oírse. */
+  setTension(player: number, tension: number): void { this.pilots[player].tension = tension; }
+
+  /** La prueba del aviso de adherencia, o nada al acabar. */
+  setGripTrial(trial: GripSound | null): void { this.pilots[0].trial = trial; }
 
   /** Sonidos puntuales de la nave de un jugador; una llamada por paso de simulación. */
   step(race: RaceView, player: number, previousS: number): void { this.pilots[player].step(race, previousS); }

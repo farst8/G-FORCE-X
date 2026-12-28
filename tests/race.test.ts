@@ -447,10 +447,9 @@ describe('carrera', () => {
   const every = courses.flatMap((c) => [0, 1, 2].map((level) => ({ ...c, level })));
   it.each(every)('una carrera entera en $name con dificultad $level: todos los puestos, meta y sin escabechina', ({ course, level, pace }) => {
     const race = started(level, { pace }, course);
-    const pilot = new Autopilot(course);
     let laps = 0, finish = 0;
     for (let i = 0; i < 60 * 195 && race.racers.some((r) => r.finishSteps === 0 && r.retiredAt === 0); i++) {
-      race.step([pilot.drive(race.ships[0])]);
+      race.step([null]);
       for (const e of race.events) {
         if (e.type === 'lap') laps++;
         if (e.type === 'finish') finish = e.position;

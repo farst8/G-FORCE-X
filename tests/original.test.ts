@@ -4,7 +4,7 @@ import { findCourse, trackOf } from '../src/game/courses';
 import { Championship } from '../src/game/championship';
 import type { CupKind } from '../src/game/cups';
 import { cupKinds, describeCup, findCup, needsCartridge, newCup, previewCup } from '../src/game/cups';
-import { CUP_NAMES, PER_CUP, findOriginals, forgetOriginals, importCartridge, originalCourses, originalIndexOf } from '../src/game/originalCourses';
+import { CUP_NAMES, PER_CUP, findOriginals, forgetOriginals, importCartridge, originalCourses, originalIndexOf, originalsMark } from '../src/game/originalCourses';
 import { SCENERIES, loadSettings, saveSettings } from '../src/game/settings';
 import { neutralInput } from '../src/input/driveInput';
 import type { Action, Controller } from '../src/input/inputManager';
@@ -369,10 +369,39 @@ describe('apartado de pistas originales', () => {
     expect(Championship.resume(30, () => true)).toBeNull();
   });
 
+  it('su huella es la misma con el mismo cartucho y otra con uno distinto, y no deja ver nada de él', async () => {
+    const marks: string[] = [originalsMark()];
+    for (const courses of [undefined, () => block({ 3: { half: 300 } }), undefined]) {
+      await importCartridge(new Blob([cartridge({ courses })]));
+      marks.push(originalsMark());
+    }
+    await importCartridge(new Blob([shuffled(cartridge(), [1, 0, 3, 2])]));
+    marks.push(originalsMark());
+    forgetOriginals();
+    marks.push(originalsMark());
+    const [none, first, other, again, swapped, forgotten] = marks;
+    expect([none, forgotten]).toEqual(['', '']);
+    expect([again, swapped]).toEqual([first, first]);
+    expect(other).not.toBe(first);
+    expect(first).toMatch(/^[a-z0-9]{1,7}$/);
+  });
+
   it('reconoce sus nombres y no los de otras', () => {
     expect(originalIndexOf('o-1')).toBe(0);
     expect(originalIndexOf('o-24')).toBe(23);
     for (const id of ['o-0', 'o-25', 'o-x', 'ocho', 'x-TURBOXX', '']) expect(originalIndexOf(id)).toBeNull();
+  });
+
+  it('a distancia, la lista solo tiene las pistas: lo demás se elige en la sala', async () => {
+    const brush: object = new Proxy({}, { get: () => () => brush, set: () => true }), quiet = (): void => undefined;
+    Object.assign(HTMLCanvasElement.prototype, { getContext: () => brush });
+    await importCartridge(new Blob([cartridge()]));
+    const place = document.createElement('div'), screen = new OriginalScreen(place, loadSettings(8), { race: quiet, back: quiet, help: quiet, changed: quiet, sound: quiet });
+    const rows = (): string[] => [...place.querySelectorAll<HTMLElement>('.row')].filter(({ hidden }) => !hidden).map((row) => row.querySelector('.label')?.firstChild?.textContent ?? '').slice(PER_CUP);
+    screen.open({ mode: 'race', players: 1 });
+    expect(rows()).toEqual(['Rivals', 'Look', 'Forget these courses', 'Back']);
+    screen.open({ mode: 'race', players: 1, online: true });
+    expect(rows()).toEqual(['Back']);
   });
 
   it('se recorre con el mando: copas, pistas y a correr', async () => {

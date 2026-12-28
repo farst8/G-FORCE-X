@@ -5,13 +5,13 @@ import { DIFFICULTIES } from '../race/difficulty';
 import type { MenuRow } from './menu';
 
 /**
- * Con quién se corre: el nivel de los rivales y, al probar lo que se está haciendo en Course Editor, también nadie.
+ * Con quién se corre: el nivel de los rivales y, al probar lo que se está haciendo en Course Editor, también nadie. A distancia se elige en la sala.
  * @param turnTo se ha cambiado: con qué plan se correrá ahora
  */
 export function rivalsRow(settings: Settings, plan: () => Plan, turnTo: (plan: Plan) => void, accept?: () => void): MenuRow {
   const alone = (): boolean => plan().making === true && plan().mode === 'trial', levels = DIFFICULTIES.length;
   return {
-    label: 'Rivals', accept, value: () => (alone() ? 'None' : DIFFICULTIES[settings.difficulty].name), hidden: () => plan().mode === 'trial' && !alone(),
+    label: 'Rivals', accept, value: () => (alone() ? 'None' : DIFFICULTIES[settings.difficulty].name), hidden: () => plan().online === true || (plan().mode === 'trial' && !alone()),
     change: (d) => {
       if (!plan().making) {
         settings.difficulty = (settings.difficulty + d + levels) % levels;

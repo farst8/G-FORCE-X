@@ -6,6 +6,8 @@ import type { Meeting, Places, Trouble } from '../net/meeting';
 import { ROOM_CODE_LENGTH, meet, newRoomCode } from '../net/meeting';
 import type { Outlook } from '../net/outlook';
 import { REASONS, lookOut } from '../net/outlook';
+import type { Lobby } from '../net/lobby';
+import { Party } from '../net/party';
 import type { Match, NetPilot, RoomRules, Terms } from '../net/room';
 import { Room, cleanName } from '../net/room';
 import { designOfShip } from '../shipyard/fleet';
@@ -21,7 +23,8 @@ export interface OnlineNews {
   /** Algo de lo que se enseña es distinto. */
   readonly changed: () => void;
   readonly start: (match: Match) => void;
-  readonly go: () => void;
+  /** A correr. @param late los demás ya habían salido */
+  readonly go: (late: boolean) => void;
   readonly quit: () => void;
   readonly closed: (reason: string) => void;
 }
@@ -30,14 +33,30 @@ const NAME_KEY = 'apodo', ADDRESS_KEY = 'direccion-privada';
 /** Lo que se espera a los repetidores, y a que aparezca el otro, antes de sugerir otra cosa. */
 const RELAYS_MS = 9000;
 const NOBODY_MS = 25_000;
+/** Lo que se espera a que conteste el puente al abrir una sala de muchos, que sin él no puede ser. */
+const BRIDGE_MS = 8000;
+/** Por esta letra empiezan los códigos de las salas de muchos, y ninguno de los de dos: así basta con escribir el código. */
+const CROWD_MARK = 'X';
 /** Una respuesta escrita se puede quedar un buen rato sin leer. */
 const LETTER_MS = 15 * 60_000;
 
 /** El código de una sala, tal como se haya escrito. */
 export const cleanRoomCode = (text: string): string => cleanCode(text).slice(0, ROOM_CODE_LENGTH);
 export const isRoomCode = (text: string): boolean => text.length === ROOM_CODE_LENGTH && cleanRoomCode(text) === text;
+/** ¿Es de una sala de muchos? */
+export const isCrowdCode = (code: string): boolean => code.startsWith(CROWD_MARK);
+/** Un código nuevo para una sala de dos o de muchos. */
+export function freshCode(crowd: boolean): string {
+  let code = newRoomCode();
+  if (crowd) return CROWD_MARK + code.slice(1);
+  while (isCrowdCode(code)) code = newRoomCode();
+  return code;
+}
 
-/** Quedar con otro jugador y estar con él en una sala. No hay servidor: se encuentran con un código o copiándose un texto, y después hablan directamente. */
+/**
+ * Quedar con otros jugadores y estar con ellos en una sala. Para dos no hay servidor: se encuentran con un código o copiándose un texto, y después
+ * hablan directamente. Las de muchos van por el puente, y se entra en ellas con el código.
+ */
 export class Online {
   step: OnlineStep = 'start';
   code = '';
@@ -45,7 +64,7 @@ export class Online {
   letter = '';
   /** Lo que va mal, o conviene saber. */
   notice = '';
-  room: Room | null = null;
+  room: Lobby | null = null;
   name = '';
   /**
    * La de este equipo en una red privada (Tailscale y parecidas), para cuando las de casa no se dejan llamar. El navegador no la dice por su cuenta.
@@ -54,14 +73,16 @@ export class Online {
   address = '';
   private meeting: Meeting | null = null;
   private link: PeerLink | null = null;
+  /** La sala de muchos en la que se está, o en la que se está entrando. */
+  private party: Party | null = null;
   private since = 0;
   /** Cómo es la red de este equipo, para saber de quién es la culpa si no hay manera de conectar. */
   private outlook: Outlook = 'unknown';
   /** Cambia cada vez que se empieza otra cosa: lo que llegue tarde de la anterior no cuenta. */
   private turn = 0;
 
-  /** @param pilot el jugador de este equipo; @param terms con qué se abre una sala; @param places dónde se queda, si no es en los repetidores públicos */
-  constructor(private readonly pilot: Pilot, private readonly terms: () => Terms, private readonly rules: RoomRules, private readonly news: OnlineNews, private readonly places: Places) {
+  /** @param pilot el jugador de este equipo; @param terms con qué se abre una sala; @param places dónde se queda, si no es en los repetidores públicos; @param roomy aquí caben las naves de una sala de muchos */
+  constructor(private readonly pilot: Pilot, private readonly terms: () => Terms, private readonly rules: RoomRules, private readonly news: OnlineNews, private readonly places: Places, private readonly roomy = true) {
     try {
       this.name = cleanName(localStorage.getItem(NAME_KEY) ?? '');
       this.address = localStorage.getItem(ADDRESS_KEY) ?? '';
@@ -93,8 +114,48 @@ export class Online {
 
   private get me(): NetPilot { const { name, pilot: { ship, livery, engines } } = this; return { name, ship, livery, engine: engines[ship], design: designOfShip(ship) ?? undefined }; }
 
-  create(): void { this.meetAt(newRoomCode(), true); }
-  join(code: string): void { this.meetAt(code, false); }
+  /** @param crowd para muchos, en vez de para dos */
+  create(crowd = false): void { this.enterWith(freshCode(crowd), true); }
+  join(code: string): void { this.enterWith(code, false); }
+
+  /** Hay salas de muchos: van por el puente. */
+  get crowds(): boolean { return this.bridge && this.roomy; }
+
+  private enterWith(code: string, host: boolean): void {
+    if (isCrowdCode(code)) this.gather(code, host);
+    else this.meetAt(code, host);
+  }
+
+  /** Abre una sala de muchos, o entra en ella. */
+  private gather(code: string, host: boolean): void {
+    this.drop();
+    this.code = code;
+    this.go(host ? 'host' : 'seek');
+    if (!this.crowds) {
+      this.back('This copy of the game cannot use big rooms: they need the bridge');
+      return;
+    }
+    const { turn, news } = this, current = (): boolean => this.party === party;
+    const party: Party = new Party(this.places.bridge ?? '', code, host, this.me, this.terms(), this.rules, {
+      ...news,
+      entered: () => {
+        // La primera noticia puede llegar antes de que haya nadie a quien dársela.
+        if (turn !== this.turn) return;
+        this.go('room');
+        this.code = code;
+        this.room = party;
+        news.changed();
+      },
+      waiting: (notice) => { if (turn === this.turn) this.say(notice); },
+      closed: (reason) => {
+        if (!current()) return;
+        this.party = this.room = null;
+        this.back(reason);
+        news.closed(reason);
+      },
+    });
+    this.party = party;
+  }
 
   private meetAt(code: string, host: boolean): void {
     this.drop();
@@ -188,6 +249,11 @@ export class Online {
   watch(): void {
     if (this.notice || (this.step !== 'host' && this.step !== 'seek')) return;
     const waited = performance.now() - this.since;
+    if (this.party) {
+      if (!this.party.open && waited > BRIDGE_MS) this.say('The bridge does not answer. Check your connection; it may also be over its free limit until tomorrow');
+      else if (this.party.open && waited > NOBODY_MS) this.say('Nobody there yet. Check the code, and that the room is still open');
+      return;
+    }
     if (waited > RELAYS_MS && !this.meeting?.reachable) this.say('The public relays do not answer from here. Go back and invite with a text message');
     else if (waited > NOBODY_MS && this.step === 'seek') this.say('Nobody there yet. Check the code, and that the other game is still waiting');
   }
@@ -224,7 +290,8 @@ export class Online {
     this.meeting?.cancel();
     this.link?.close();
     this.room?.leave();
-    this.meeting = this.link = this.room = null;
+    this.party?.leave();
+    this.meeting = this.link = this.room = this.party = null;
   }
 
   private go(step: OnlineStep): void {

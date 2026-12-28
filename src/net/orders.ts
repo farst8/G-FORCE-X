@@ -14,6 +14,8 @@ const LEVER = 127;
 const ONCE = PRESSED.reduce((bits, _, i) => bits | (1 << (HELD.length + i)), 0);
 
 export const NO_ORDERS = 0;
+/** En vez de órdenes: ese paso lo da el piloto automático, porque quien lleva la nave no está. Lo pone el árbitro (bridge/src/referee.js). */
+export const AUTOPILOT = 1 << FLAGS.length;
 
 export function pack(input: DriveInput): number {
   const lever = (value: number): number => Math.round(clamp(value, -1, 1) * LEVER) & 255;

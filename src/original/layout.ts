@@ -1,3 +1,4 @@
+import * as exact from '../math/exact';
 import { Vec3, lerp } from '../math/vec3';
 import { LEAP_PAD_LENGTH } from '../physics/constants';
 import type { ControlPoint, GroundZone, LeapPad, MineSpot, RailSpan, TrackSpan, TrackZone } from '../track/track';
@@ -57,11 +58,11 @@ function tensionOf([p, a, b, n]: Segment['posts']): number {
 
 /** Arriba en un punto: la vertical, tumbada lo que diga el peralte alrededor de la marcha (EA90.c, func_80074CE4). */
 function upAt(tangent: Vec3, bank: number): Vec3 {
-  const forward = new Vec3().copy(tangent).normalize(), flat = Math.hypot(forward.x, forward.z);
+  const forward = new Vec3().copy(tangent).normalize(), flat = exact.hypot(forward.x, forward.z);
   // En una pared a plomo no hay vertical que valga: se toma el eje que toma el original.
   const left = flat > 1e-6 ? new Vec3(forward.z / flat, 0, -forward.x / flat) : new Vec3(0, 0, Math.sign(forward.y));
   const up = new Vec3().crossVectors(forward, left).normalize(), angle = bank * DEGREE;
-  return up.scale(Math.cos(angle)).addScaled(left, -Math.sin(angle));
+  return up.scale(exact.cos(angle)).addScaled(left, -exact.sin(angle));
 }
 
 /** Lo que tarda cada forma en salir de la carretera (course.c, gTrackJoinUpperLength). Solo cuentan las que se curvan. */

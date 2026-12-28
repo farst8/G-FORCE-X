@@ -1,3 +1,4 @@
+import { hypot } from '../math/exact';
 import { clamp } from '../math/vec3';
 import { SECTIONS } from '../generator/blueprint';
 import { FALL, RUN } from '../generator/layout';
@@ -62,7 +63,7 @@ export function removeCorner(sketch: Sketch, route: Route, k: number): void {
 
 /** Mete un quiebro en la recta que sale de una esquina. @returns la primera de las dos esquinas nuevas */
 export function addChicane(sketch: Sketch, corner: number): number {
-  const { corners } = sketch, a = corners[corner], b = corners[(corner + 1) % corners.length], long = Math.hypot(b.x - a.x, b.z - a.z), hx = (b.x - a.x) / long, hz = (b.z - a.z) / long;
+  const { corners } = sketch, a = corners[corner], b = corners[(corner + 1) % corners.length], long = hypot(b.x - a.x, b.z - a.z), hx = (b.x - a.x) / long, hz = (b.z - a.z) / long;
   if (corners.length + 2 > LIMITS.corners[1]) return corner;
   const aside = Math.min(CHICANE.most, long * CHICANE.aside), at = (t: number, side: number): { x: number; z: number } => ({ x: a.x + hx * long * t + hz * aside * side, z: a.z + hz * long * t - hx * aside * side });
   const first = addCorner(sketch, { corner, along: CHICANE.from }, at(CHICANE.from, 1));
@@ -131,7 +132,7 @@ function seatLoop(sketch: Sketch, compiled: Compiled, track: Track, loop: Extrac
   /** Lo que se aparta la salida, según lo ancha que sea ahí la pista. */
   const aside = (spot: Spot): number => { const at = route.distanceOf(spot), wide = Math.max(...[-1, 0, 1].map((k) => compiled.halfAt(route.wrap(at + k * ELBOW)))); return clamp(Math.ceil((wide * 2 + LOOP_ASIDE) / 100) * 100, 1000, LIMITS.shift[1]); };
   /** De esquina a esquina no llega ni para él solo: no hace falta probarlo. */
-  const short = ({ corner }: Spot): boolean => { const a = corners[corner], b = corners[(corner + 1) % corners.length]; return Math.hypot(b.x - a.x, b.z - a.z) < sizeOfLoop(loop).advance; };
+  const short = ({ corner }: Spot): boolean => { const a = corners[corner], b = corners[(corner + 1) % corners.length]; return hypot(b.x - a.x, b.z - a.z) < sizeOfLoop(loop).advance; };
   for (const near of exact ? [true, false] : [false]) {
     let second: Partial<typeof loop> | null = null, tries = 0;
     for (const radius of LOOP_SIZES) for (const spot of near ? spots.filter((one) => one.corner === here.corner) : spots) for (const side of [1, -1]) {

@@ -13,10 +13,9 @@ import type { Hands } from '../input/hands';
 import type { InputManager } from '../input/inputManager';
 import type { Dice } from '../math/random';
 import { rollDice } from '../math/random';
-import type { Link } from '../net/link';
-import { NetRace } from '../net/netRace';
-import type { Match } from '../net/room';
-import { Wire } from '../net/wire';
+import type { Match, RaceWire, Tie } from '../net/lobby';
+import type { SharedRace } from '../net/sharedRace';
+import { realOf } from '../net/sharedRace';
 import { computeStats } from '../physics/machine';
 import type { Rules } from '../physics/rules';
 import { RULES } from '../physics/rules';
@@ -32,6 +31,7 @@ import { ARRIVAL_STEPS, DEPARTURE, LIFT_OFF } from '../rendering/startScreen';
 import { shipAt } from '../shipyard/fleet';
 import type { Landmark } from '../track/landmarks';
 import { placeLandmarks } from '../track/landmarks';
+import type { Track } from '../track/track';
 import type { Championship, TimedArrival } from './championship';
 import { KOS_FOR_SPARE } from './championship';
 import type { Course, CourseSpec } from './courses';
@@ -39,6 +39,7 @@ import { trackOf } from './courses';
 import { FrameLog } from './frameLog';
 import type { Ghost } from './ghost';
 import { GhostRecorder } from './ghost';
+import { byEar, gainOf } from './gripFeel';
 import type { Marks } from './marks';
 import { marksOf } from './marks';
 import type { Plan } from './modes';
@@ -65,18 +66,17 @@ export interface Desk {
   readonly rivals: number;
 }
 
-/** Una carrera que se corre a la vez en el equipo de otro jugador. */
+/** Una carrera que se corre a la vez en los equipos de otros jugadores. */
 export interface Remote {
   readonly match: Match;
-  readonly link: Link;
-  /** Cómo se llama cada jugador, en el orden de la carrera. */
-  readonly names: readonly string[];
-  /** Ha llegado algo del otro. */
-  readonly heard: () => void;
+  /** Enlaza la carrera recién creada con las de los demás. */
+  readonly join: (race: Race, track: Track, dice: Dice) => Tie;
 }
 
 /** Tamaño de la explosión al fondo del vacío: se ve desde muy arriba (racer.c, Effects_SpawnFallExplosion). */
 const FALL_EXPLOSION = 3.4;
+/** Con mucha gente solo se anuncia la llegada de los primeros: treinta avisos seguidos no los lee nadie. */
+const PODIUM = 3;
 /** Pasos desde el final en los que aún no vale adelantar la clasificación. */
 const SKIP_FROM = 40;
 /** La mitad de cada jugador, según el reparto elegido (settings.ts, SPLITS). */
@@ -109,9 +109,9 @@ export class RaceSession {
   private readonly renderer: GameRenderer;
   /** La carrera, tal como se ve desde aquí. */
   private race: RaceView;
-  /** La simulación. Si se corre a la vez en otro equipo, solo la toca `online.net`. */
+  /** La simulación. Si se corre a la vez en otros equipos, solo la toca `online.net`. */
   private sim: Race;
-  private online: { readonly match: Match; readonly net: NetRace; readonly wire: Wire } | null = null;
+  private online: { readonly match: Match; readonly net: SharedRace; readonly wire: RaceWire } | null = null;
   /** El jugador está en otra cosa, con la carrera en marcha: su nave va sola. */
   distracted = false;
   private plan: Plan = { mode: 'race', players: 1 };
@@ -215,7 +215,7 @@ export class RaceSession {
     const stats = match ? match.pilots.map(({ ship, engine }) => computeStats(shipAt(ship), engine)) : settings.pilots.slice(0, this.plan.players).map(({ ship, engines }) => computeStats(shipAt(ship), engines[ship]));
     const race = new Race(course.track, stats, match ? DIFFICULTIES[match.difficulty] : this.level, {
       rules, ...(dice ? { random: dice } : {}),
-      rivals: mode === 'trial' || from !== undefined ? 0 : Math.max(0, rivals + 1 - stats.length), pace: course.pace, ...(course.laps && mode !== 'practice' && mode !== 'death' ? { laps: course.laps } : {}), endless: mode === 'practice' || mode === 'death', hunt: mode === 'death',
+      rivals: mode === 'trial' || from !== undefined || match?.rivals === false ? 0 : Math.max(0, rivals + 1 - stats.length), pace: course.pace, ...(course.laps && mode !== 'practice' && mode !== 'death' ? { laps: course.laps } : {}), endless: mode === 'practice' || mode === 'death', hunt: mode === 'death',
     });
     race.obstacles = renderer.obstacles;
     renderer.shipSize = rules.shipSize;
@@ -239,27 +239,17 @@ export class RaceSession {
     this.applySettings();
   }
 
-  /** Forma una carrera nueva como la del otro equipo, y la enlaza con ella. */
-  private connect({ match, link, names, heard }: Remote): void {
-    const { status } = this.desk, { me } = match, dice = rollDice(match.seed), other = 1 - me;
+  /** Forma una carrera nueva como la de los otros equipos, y la enlaza con ellas. */
+  private connect({ match, join }: Remote): void {
+    const dice = rollDice(match.seed);
     this.sim = this.gather(match, dice);
-    const net = new NetRace(this.sim, this.course.track, dice, match.seed, me, names), wire = new Wire(net, match.round, [{ player: other, link }], {
-      heard,
-      left: () => {
-        const { finishSteps, vehicle } = net.racers[1];
-        if (finishSteps === 0 && vehicle.present) status.announce(`${net.nameOf(1)} is gone: the autopilot has their ship`);
-      },
-      split: () => {
-        console.error(`Round ${match.round}: the two races are not the same any more`);
-        wire.lose(other);
-      },
-    });
+    const { net, wire } = join(this.sim, this.course.track, dice);
     this.race = net;
     this.online = { match, net, wire };
   }
 
-  /** El otro jugador ha dejado la carrera: su nave la lleva el piloto automático. */
-  partWithOther(): void { if (this.online) this.online.wire.lose(1 - this.online.match.me); }
+  /** Ya no se cuenta con los demás jugadores: sus naves las lleva el piloto automático. */
+  partWithOthers(): void { this.online?.wire.partAll(); }
 
   /** Deja de mandar y de escuchar: aquí ya no se corre. */
   hangUp(): void {
@@ -276,23 +266,31 @@ export class RaceSession {
     if (online) {
       // Lo acordado no se toca: solo cambia lo que se ve y se oye aquí.
       const { me, pilots: all } = online.match;
-      [all[me], all[1 - me]].forEach((look, i) => renderer.setLook(i, look));
+      all.forEach((_, i) => renderer.setLook(i, all[realOf(i, me)]));
+      this.dressRivals(all.length);
+      renderer.nameShips(all.length > 2 ? all.map((_, i) => (i === 0 ? '' : online.net.nameOf(i))) : []);
       this.seats[0].chase.view = pilots[0].view;
       audio.setShip(0, all[me].ship, false);
       return;
     }
     sim.level = this.level;
-    pilots.forEach(({ ship, livery, engines, view }, i) => {
-      // El sitio del segundo jugador es el del primer rival cuando no juega.
-      if (i >= players) {
-        renderer.setLook(i, RIVALS[i - 1]);
-        return;
-      }
+    renderer.nameShips([]);
+    this.dressRivals(players);
+    pilots.slice(0, players).forEach(({ ship, livery, engines, view }, i) => {
       this.seats[i].chase.view = players > 1 ? view % SHARED_VIEWS : view;
       sim.ships[i].stats = computeStats(shipAt(ship), engines[ship]);
       renderer.setLook(i, { ship, livery });
       audio.setShip(i, ship, false);
     });
+  }
+
+  /** Los sitios que no ocupa ningún jugador son de los rivales de siempre, cada uno con su nave. */
+  private dressRivals(players: number): void {
+    const { renderer } = this;
+    for (let i = players; i < renderer.berths; i++) {
+      const own = RIVALS[i - 1], { ship, livery } = renderer.lookOf(i);
+      if (ship !== own.ship || livery !== own.livery) renderer.setLook(i, own);
+    }
   }
 
   /** @param intro presenta la parrilla antes de la cuenta atrás; al repetir se va directo a la llegada de la pantalla */
@@ -316,7 +314,8 @@ export class RaceSession {
     this.settled = false;
     this.arrivals = [];
     // En la presentación la pantalla llega al final del recorrido; sin ella, con la cámara ya en su sitio.
-    if (online) online.net.reset(lead);
+    // A distancia la espera es la misma para todos, aunque se llegue con la carrera empezada.
+    if (online) online.net.reset(0);
     else sim.reset(lead, cup?.line);
     if (from !== undefined) sim.launch(from, TRY_OUT_KMH);
     this.frames.clear();
@@ -366,6 +365,8 @@ export class RaceSession {
       online.net.rewind();
       renderer.shift(online.net.drift);
     }
+    // El equipo se había quedado parado y los demás no han esperado: se aparece donde toca, sin arrastrar la cámara por el camino.
+    if (online?.net.leapt) for (const { id, chase, over } of active) if (!over) chase.reset(race.ships[id]);
     renderer.capture(race.ships);
     for (const seat of active) renderer.captureView(seat.id, seat.pose);
     this.phaseSteps++;
@@ -450,8 +451,9 @@ export class RaceSession {
     for (const ship of race.ships) if (ship.wallHit > 0.25) effects.wall(ship);
     active.forEach((seat, i) => {
       const me = race.racers[seat.id];
-      if (me.finishSteps === 0) seat.feel(me.vehicle, before[i].energy);
-      if (seat.warn(me)) audio.playAlarm(seat.id);
+      const tension = me.finishSteps === 0 ? seat.feel(me.vehicle, before[i].energy, settings.grip) : 0;
+      audio.setTension(seat.id, byEar(settings.grip) ? tension * gainOf(settings.grip) : 0);
+      if (seat.warn(me, settings.grip.extras.energy)) audio.playAlarm(seat.id);
       if (!seat.over && (this.online ? this.online.net.out[seat.id] && me.finishSteps === 0 : me.retiredAt > 0 && !me.vehicle.present)) this.end(seat);
       else if (seat.over && !this.settled) seat.stepOver(race);
     });
@@ -468,7 +470,7 @@ export class RaceSession {
     const { net, wire } = online, went = net.step(drives[0]);
     wire.flush();
     for (const ship of net.revived) renderer.restore(ship);
-    if (!over) hud.watching = wire.awaited < 0 ? '' : `Waiting for ${net.nameOf(1)}…`;
+    if (!over) hud.watching = wire.waiting;
     return went;
   }
 
@@ -513,7 +515,7 @@ export class RaceSession {
       case 'lap': if (e.player < this.active.length) this.completeLap(e.player, e.lap, e.steps); break;
       case 'finish': {
         if (e.player >= this.active.length) {
-          status.announce(`${race.nameOf(e.player)} has finished: ${ordinal(e.position)}`);
+          if (race.players <= 2 || e.position <= PODIUM) status.announce(`${race.nameOf(e.player)} has finished: ${ordinal(e.position)}`);
           break;
         }
         const seat = this.seats[e.player];

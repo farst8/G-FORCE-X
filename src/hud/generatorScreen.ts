@@ -17,6 +17,7 @@ import { drawModel, fitCanvas, lengthOf, modelOf } from './courseArt';
 import { recordFacts } from './courseFacts';
 import './courses.css';
 import type { CourseActions } from './courseSelect';
+import { FavouriteStar, STAR_HINT } from './favouriteStar';
 import './generator.css';
 import type { MenuRow } from './menu';
 import { Menu } from './menu';
@@ -41,6 +42,7 @@ export class GeneratorScreen {
   private readonly root = document.createElement('div');
   private readonly model = document.createElement('canvas');
   private readonly name = document.createElement('h1');
+  private readonly star: FavouriteStar;
   private readonly about = document.createElement('p');
   private readonly facts = document.createElement('dl');
   private readonly title = document.createElement('h2');
@@ -75,7 +77,7 @@ export class GeneratorScreen {
     this.menu = new Menu([
       { label: 'Race this course', accept: race },
       { label: 'New course', accept: renew },
-      { label: 'Edit this course', accept: () => { this.settle(); actions.edit(this.course); }, note: () => 'Makes it yours, to change it as you like' },
+      { label: 'Edit this course', accept: () => { this.settle(); actions.edit(this.course); }, hidden: () => this.plan.online === true, note: () => 'Makes it yours, to change it as you like' },
       { label: 'Settings', accept: () => this.turnTo(true), note: () => (log.asked === 0 ? 'Layout, length, jumps, leap bands, boosts, energy…' : wishNames(log.wish)) },
       { label: 'Enter a code', accept: () => this.edit(), note: () => 'Every code is a course, always the same one' },
       { label: 'Copy the code', accept: () => void this.copy(), note: () => this.copied },
@@ -108,12 +110,13 @@ export class GeneratorScreen {
     this.wishes.element.classList.add('wishes');
     this.entry = new CodeEntry({ done: (code) => this.show(code), cancel: () => this.refresh(false), wrong: () => { this.about.textContent = 'That code is not a course: check its last two letters'; }, sound: actions.sound });
     this.entry.element.addEventListener('click', () => { if (!this.entry.editing) this.edit(); });
+    this.star = new FavouriteStar(this.name, actions.sound);
     this.root.className = 'courses generator';
     this.root.hidden = true;
     this.model.className = 'model';
     const list = Object.assign(document.createElement('div'), { className: 'list' }), sheet = Object.assign(document.createElement('section'), { className: 'sheet' });
     list.append(this.title, this.menu.element, this.wishes.element);
-    const hint = Object.assign(document.createElement('p'), { className: 'hint', innerHTML: '<span><kbd>A</kbd> Select <kbd class="b">B</kbd> Back <kbd class="key">Start</kbd> Controls</span><span>Type the eight or ten letters, or turn each one with up and down. <kbd>A</kbd> Done <kbd class="b">B</kbd> Cancel</span>' });
+    const hint = Object.assign(document.createElement('p'), { className: 'hint', innerHTML: `<span><kbd>A</kbd> Select ${STAR_HINT} <kbd class="b">B</kbd> Back <kbd class="key">Start</kbd> Controls</span><span>Type the eight or ten letters, or turn each one with up and down. <kbd>A</kbd> Done <kbd class="b">B</kbd> Cancel</span>` });
     sheet.append(this.name, this.about, this.facts, this.entry.element, hint);
     this.root.append(this.model, list, sheet);
     container.append(this.root);
@@ -163,7 +166,11 @@ export class GeneratorScreen {
       if (this.choosing) this.turnTo(false);
       else actions.back();
     } else if (input.wasPressed('pause')) actions.help();
-    else (this.choosing ? this.wishes : this.menu).handle(input);
+    else if (input.wasPressed('favourite')) {
+      // La que se ve puede estar a punto de cambiar, si se acaba de tocar un parámetro.
+      this.settle();
+      this.star.toggle();
+    } else (this.choosing ? this.wishes : this.menu).handle(input);
   }
 
   private get course(): CourseSpec { return generatedCourse(this.log.code); }
@@ -194,7 +201,7 @@ export class GeneratorScreen {
     this.root.classList.remove('typing');
     this.root.style.setProperty('--neon', hex(course.neon));
     this.root.style.setProperty('--sky', hex(course.theme.skyHorizon));
-    this.name.textContent = course.name;
+    this.star.show(course.name, course);
     this.about.textContent = course.about;
     this.entry.show(log.code);
     const facts: Array<readonly [string, string]> = [['Length', lengthOf(course)], ...recordFacts(course, settings, plan.mode)];

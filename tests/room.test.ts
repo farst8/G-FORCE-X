@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { findInvite, isAddress, packInvite, unpackInvite } from '../src/net/invite';
 import type { Link, Message } from '../src/net/link';
-import type { Match, NetPilot, Terms } from '../src/net/room';
+import type { CourseShelf, Match, NetPilot, Terms } from '../src/net/room';
 import { Room, cleanName } from '../src/net/room';
 import { weightOf, writeDesign } from '../src/shipyard/blueprint';
 import { MODELS } from '../src/shipyard/drafts';
@@ -58,22 +58,34 @@ describe('la invitación que se copia a mano', () => {
   });
 });
 
-const ANA: NetPilot = { name: 'Ana', ship: 5, livery: 1, engine: 0.7 }, LEO: NetPilot = { name: '', ship: 9, livery: 0, engine: 0.5 }, TERMS: Terms = { course: 'metro', difficulty: 1, physics: 0 };
+const ANA: NetPilot = { name: 'Ana', ship: 5, livery: 1, engine: 0.7 }, LEO: NetPilot = { name: '', ship: 9, livery: 0, engine: 0.5 }, TERMS: Terms = { course: 'metro', difficulty: 1, physics: 0, rivals: true, scenery: 0 };
+/** Lo que deja pasar el puente en un mensaje (bridge/src/bridge.js). */
+const BRIDGE_BYTES = 16 * 1024;
+
+/** Las pistas de un equipo: dos que tiene todo el mundo, las originales con esa huella y los textos de las hechas a mano. */
+function shelf(originals = '', own: Readonly<Record<string, string>> = {}) {
+  const texts = new Map(Object.entries(own));
+  const rules: CourseShelf = {
+    allows: (course, same) => ['metro', 'marea'].includes(course) || texts.has(course) || (same && course === 'o-1'),
+    originals: () => originals, write: (course) => texts.get(course) ?? null, read: (course, text) => { texts.set(course, text); return true; },
+  };
+  return { texts, rules };
+}
 
 /** Dos salas unidas por un cable: lo que manda una llega a la otra al vaciar el buzón. */
-function rooms({ versions = ['1', '1'] }: { versions?: readonly string[] } = {}) {
-  const mail: Array<() => void> = [], links: Link[] = [];
+function rooms({ versions = ['1', '1'], shelves = [shelf(), shelf()] }: { versions?: readonly string[]; shelves?: ReadonlyArray<ReturnType<typeof shelf>> } = {}) {
+  const mail: Array<() => void> = [], links: Link[] = [], sent: string[] = [];
   for (const me of [0, 1]) {
     links.push({
       bridged: false, delay: 40, onMessage: () => undefined, onPacket: () => undefined, onClose: () => undefined, sendPacket: () => undefined, close: () => undefined,
-      send: (message: Message) => { const text = JSON.stringify(message); mail.push(() => links[1 - me].onMessage(JSON.parse(text) as Message)); },
+      send: (message: Message) => { const text = JSON.stringify(message); sent.push(text); mail.push(() => links[1 - me].onMessage(JSON.parse(text) as Message)); },
     });
   }
   const news = [0, 1].map(() => ({ changed: vi.fn(), start: vi.fn<(match: Match) => void>(), go: vi.fn(), quit: vi.fn(), closed: vi.fn<(reason: string) => void>() }));
-  const [host, guest] = [ANA, LEO].map((pilot, me) => new Room(links[me], me === 0, pilot, me === 0 ? TERMS : { ...TERMS, course: 'marea' }, { version: versions[me], liveries: 9, physics: 2, allows: (course) => ['metro', 'marea'].includes(course) }, news[me]));
+  const [host, guest] = [ANA, LEO].map((pilot, me) => new Room(links[me], me === 0, pilot, me === 0 ? TERMS : { ...TERMS, course: 'marea' }, { version: versions[me], liveries: 9, physics: 2, sceneries: 2, courses: shelves[me].rules }, news[me]));
   const deliver = (): void => { while (mail.length > 0) mail.shift()?.(); };
   deliver();
-  return { host, guest, news, links, deliver };
+  return { host, guest, news, links, deliver, sent };
 }
 
 describe('la sala', () => {
@@ -170,15 +182,67 @@ describe('la sala', () => {
     expect(host.other!.ship).toBe(ship);
   });
 
+  it('una pista hecha por quien ha creado la sala le llega al otro entera antes de proponérsela, en trozos que caben en el puente', () => {
+    // Con comillas, que al empaquetar ocupan el doble, y letras que ocupan más de un byte.
+    const text = '{"name":"Ñandú 🚀"}'.repeat(2500), there = shelf(), { host, guest, news: [a, b], deliver, sent } = rooms({ shelves: [shelf('', { 'v-mia': text }), there] });
+    expect(sent.some((one) => one.includes('"plan"'))).toBe(false);
+    host.setTerms({ ...TERMS, course: 'v-mia', rivals: false });
+    deliver();
+    expect(there.texts.get('v-mia')).toBe(text);
+    expect(guest.terms).toEqual({ ...TERMS, course: 'v-mia', rivals: false });
+    const parts = sent.filter((one) => one.includes('"plan"')).length;
+    expect(parts).toBeGreaterThan(3);
+    for (const one of sent) expect(new TextEncoder().encode(one).length).toBeLessThan(BRIDGE_BYTES);
+    // Cambiar otra cosa no la manda otra vez; ir a otra pista y volver, sí, por si ya la ha olvidado.
+    host.setTerms({ ...host.terms, difficulty: 2 });
+    expect(sent.filter((one) => one.includes('"plan"'))).toHaveLength(parts);
+    host.setTerms(TERMS);
+    host.setTerms({ ...TERMS, course: 'v-mia' });
+    expect(sent.filter((one) => one.includes('"plan"'))).toHaveLength(parts * 2);
+    deliver();
+    for (const room of [host, guest]) { room.setReady(true); deliver(); }
+    for (const { start } of [a, b]) expect(start.mock.calls[0][0].course).toBe('v-mia');
+  });
+
+  it('una pista a trozos que no cuadran no se da por buena, y quien crea la sala no acepta ninguna', () => {
+    const shelves = [shelf(), shelf()], { links } = rooms({ shelves }), plan = (to: number, message: object): void => links[to].onMessage({ type: 'plan', course: 'v-x', part: 0, of: 2, text: 'a', ...message } as Message);
+    plan(1, { part: 1, text: 'b' });
+    plan(1, {});
+    plan(1, { part: 1, course: 'v-otra' });
+    plan(1, { part: 5, of: 6 });
+    plan(1, { of: 1, text: 'x'.repeat(9000) });
+    plan(1, { of: 9999 });
+    plan(1, { of: 0 });
+    plan(1, { of: 1, text: 7 });
+    plan(0, { of: 1 });
+    expect(shelves.map(({ texts }) => texts.size)).toEqual([0, 0]);
+    plan(1, {});
+    plan(1, { part: 1, text: 'b' });
+    expect(shelves[1].texts.get('v-x')).toBe('ab');
+  });
+
+  it('en las pistas del cartucho solo se corre si los dos tienen las mismas, y de ellas no se manda más que una huella', () => {
+    for (const [mine, theirs, same] of [['abc', 'abc', true], ['abc', '', false], ['', 'abc', false], ['abc', 'xyz', false], ['', '', false]] as const) {
+      const { host, guest, news: [a, b], deliver, sent } = rooms({ shelves: [shelf(mine), shelf(theirs)] });
+      expect([host.sameOriginals, guest.sameOriginals, host.allows('o-1')]).toEqual([same, same, same]);
+      expect([host.otherHasOriginals, guest.otherHasOriginals]).toEqual([theirs !== '', mine !== '']);
+      host.setTerms({ ...TERMS, course: 'o-1', scenery: 1 });
+      deliver();
+      expect(guest.terms).toEqual(same ? { ...TERMS, course: 'o-1', scenery: 1 } : TERMS);
+      for (const room of [host, guest]) { room.setReady(true); deliver(); }
+      for (const { start } of [a, b]) expect(start).toHaveBeenCalledTimes(same ? 1 : 0);
+      expect(sent.some((one) => one.includes('"plan"'))).toBe(false);
+    }
+  });
+
   it('no hace caso a nada que no cuadre', () => {
     const { host, guest, news: [a, b], links } = rooms(), odd = (to: number, message: object): void => links[to].onMessage(message as Message);
     for (const wrong of [{ ship: 999 }, { ship: 1.5 }, { livery: -1 }, { engine: 'x' }, { engine: null }, { name: 7 }, { where: 'luna' }]) odd(0, { type: 'pilot', ...LEO, ready: 0, where: 'room', ...wrong });
     expect(host.other).toEqual(LEO);
     odd(0, { type: 'pilot', ...LEO, name: '<b>Leo</b>\n con un nombre larguísimo', engine: 40, ready: -1, where: 'room' });
     expect(host.other).toEqual({ ...LEO, name: cleanName('bLeob con un nombre'), engine: 1 });
-    odd(1, { type: 'terms', course: 'original-3', difficulty: 1, physics: 0, revision: 4 });
-    odd(1, { type: 'terms', course: 'metro', difficulty: 9, physics: 0, revision: 4 });
-    odd(0, { type: 'terms', course: 'marea', difficulty: 0, physics: 0, revision: 4 });
+    for (const wrong of [{ course: 'original-3' }, { difficulty: 9 }, { rivals: 'no' }, { rivals: undefined }, { scenery: 2 }]) odd(1, { type: 'terms', ...TERMS, revision: 4, ...wrong });
+    odd(0, { type: 'terms', ...TERMS, course: 'marea', revision: 4 });
     expect([host.terms, guest.terms]).toEqual([TERMS, TERMS]);
     odd(1, { type: 'start', ...TERMS, round: 1, seed: 5, pilots: [ANA] });
     odd(0, { type: 'start', ...TERMS, round: 1, seed: 5, pilots: [ANA, LEO] });

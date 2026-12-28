@@ -40,7 +40,7 @@ const ROWS: ReadonlyArray<readonly Board[]> = [
   ],
   [
     {
-      name: 'online', choice: 'online', words: [['Online', '#3cffc8'], ['Race', '#ff58dc']], about: 'Race a friend on another device. One of you makes a room, and sends its code to the other',
+      name: 'online', choice: 'online', words: [['Online', '#3cffc8'], ['Race', '#ff58dc']], about: 'Race a friend, or up to 30 of them, each on their own device. One of you makes a room and sends its code',
       livery: { shell: '#1b2f8f', stripe: '#3cffc8', suit: '#13205f', visor: '#ff8ae2' },
     },
     {

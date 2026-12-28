@@ -33,13 +33,14 @@ const STEEP_NOSE = 0.6;
 const TAKE_OFF_KMH = 350;
 
 /** Traduce el estado de la nave a lo que necesita la mezcla. */
-export const soundState = (v: Vehicle, silent: boolean): SoundState => ({
+export const soundState = (v: Vehicle, silent: boolean, tension = 0): SoundState => ({
   lit: v.lit,
   kmh: v.kmh,
   throttle: v.thrust > 0,
   boosting: v.boosting,
   slide: v.gripping || v.airborne ? 0 : clamp((Math.abs(v.localLateral) - 1) / 11, 0, 1),
   slideSide: -Math.sign(v.localLateral),
+  tension,
   strafe: v.attack === 'none' ? -v.strafeDir : 0,
   turn: v.turnLoad,
   onPit: v.onPit,
@@ -56,13 +57,23 @@ export const soundState = (v: Vehicle, silent: boolean): SoundState => ({
 /** Acelerón en parado: sube, suelta gas y se desinfla. @param t avance, de 0 a 1 */
 const revState = (t: number): SoundState => ({
   lit: 1, kmh: REV_TOP_KMH * Math.sin(Math.PI * Math.min(1, t * 1.1) ** 0.7), throttle: t < 0.45, boosting: false,
-  slide: 0, slideSide: 0, strafe: 0, turn: 0, onPit: false, energy: 0, ground: null, flight: 0, dive: 0, bank: 0, skew: 0, enclosure: 0.25, silent: t >= 0.92,
+  slide: 0, slideSide: 0, tension: 0, strafe: 0, turn: 0, onPit: false, energy: 0, ground: null, flight: 0, dive: 0, bank: 0, skew: 0, enclosure: 0.25, silent: t >= 0.92,
 });
+
+/** El aviso de adherencia y el derrape, solos y sin motor, para probarlos en un menú. */
+const trialState = ({ tension, slip }: GripSound): SoundState => ({ ...revState(1), lit: 0, kmh: 0, silent: false, tension, slide: slip });
+
+/** Lo que se oye al probar el aviso de adherencia. */
+export interface GripSound { readonly tension: number; readonly slip: number }
 
 /** Lo que suena en la nave de un jugador: su motor, lo que le pasa y quién le ronda. */
 export class PilotAudio {
   /** Su parte de la mezcla, cuando ya se puede sonar. */
   sound: ShipSound | null = null;
+  /** Lo cerca que está su nave de perder el agarre, si tiene que oírse. */
+  tension = 0;
+  /** La prueba del aviso, mientras se hace. */
+  trial: GripSound | null = null;
   /** Pórticos de la pista: el aire que cortan suena al pasar. */
   landmarks: readonly Landmark[] = [];
   /** Dónde cruza la pista una cascada. */
@@ -120,6 +131,7 @@ export class PilotAudio {
   }
 
   reset(): void {
+    this.tension = 0;
     this.wasFull = true;
     this.wasOnPit = this.wasDoomed = this.wasBoosting = this.wasFlying = false;
     this.wrongWaySteps = this.gaps.length = 0;
@@ -130,7 +142,7 @@ export class PilotAudio {
   update(v: Vehicle | null, idle: boolean, dt: number): void {
     if (!this.sound || !this.context) return;
     const revved = (performance.now() - this.revStart) / REV_MS, silent = idle || !v || !v.present || v.status === 'falling';
-    this.sound.update((idle || !v) && revved < 1 ? revState(revved) : v ? soundState(v, silent) : revState(1), this.context.currentTime, dt);
+    this.sound.update(this.trial ? trialState(this.trial) : (idle || !v) && revved < 1 ? revState(revved) : v ? soundState(v, silent, this.tension) : revState(1), this.context.currentTime, dt);
   }
 
   /** Sonidos puntuales de su nave y de quien le pasa cerca; una llamada por paso de simulación. */

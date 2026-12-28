@@ -57,6 +57,10 @@ const CLIMB = 0.022;
 const GRIP = 0.16;
 /** El suelo queda a esta distancia por debajo de la nave. */
 const FLOOR = 20;
+/** Turnos de dibujo: el suelo, que atenúa el reflejo del casco, y encima el de los motores, que deslumbran más y se reflejan con más fuerza. */
+const FLOOR_ORDER = 1;
+const GLARE_ORDER = 2;
+const GLARE = 0.62;
 /** Los retratos: de tres cuartos, por delante y por detrás. */
 export const PORTRAIT_YAW = Math.PI - 0.62;
 export const REAR_YAW = 0.62;
@@ -132,6 +136,7 @@ export class Showroom {
     this.effects = new Effects(this.looks, undefined);
     this.effects.setPlayers(looks.length);
     const { x, y, z } = this.settle(0), floor = y - FLOOR;
+    this.effects.reflectOn(floor, GLARE, GLARE_ORDER);
     this.flip.makeTranslation(0, 2 * floor, 0).multiply(new THREE.Matrix4().makeScale(1, -1, 1));
     this.furnish();
     const key = new THREE.DirectionalLight(0xfff1e0, 2.3), rim = new THREE.DirectionalLight(0x6fa8ff, 2.2), side = new THREE.DirectionalLight(0xff8ad0, 0.9);
@@ -170,7 +175,7 @@ void main() {
     }));
     dome.renderOrder = -2;
     const floor = new THREE.Mesh(new THREE.CircleGeometry(1500, 96).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      uniforms, transparent: true, vertexShader: varying,
+      uniforms, transparent: true, depthWrite: false, vertexShader: varying,
       fragmentShader: `uniform vec3 accent; uniform float time; varying vec3 vSpot;
 float line( float v, float w ) { float d = fwidth( v ); return 1.0 - smoothstep( w, w + d * 1.5, abs( v ) ); }
 void main() {
@@ -189,7 +194,7 @@ void main() {
   gl_FragColor = vec4( color, min( 1.0, cover + rings ) );
 }`,
     }));
-    floor.renderOrder = 1;
+    floor.renderOrder = FLOOR_ORDER;
     const tube = new THREE.BoxGeometry(5, 560, 5), post = new THREE.BoxGeometry(34, 640, 26);
     const lights = new THREE.InstancedMesh(tube, new THREE.MeshBasicMaterial(), PILLARS), posts = new THREE.InstancedMesh(post, new THREE.MeshLambertMaterial({ color: 0x1a1f38 }), PILLARS);
     const at = new THREE.Matrix4(), tones = [0x37d8ff, 0x3a4cff, 0xff4fc0, 0x37d8ff, 0xffa63a].map((c) => new THREE.Color(c).multiplyScalar(0.6));
@@ -266,6 +271,8 @@ void main() {
       ship.basis.up.copy(this.up);
       ship.basis.orthonormalizeAroundUp();
       ship.pos.set(spot.x, spot.y + fall + Math.sin(pose.sway * 2.4) * 0.7, spot.z);
+      // La luz de los motores cae en el suelo del hangar, que está más abajo que la pista en la que flota la nave.
+      ship.surface.height = FLOOR + ship.pos.y - spot.y;
       ship.boostTimer = Math.max(0, ship.boostTimer - 1);
       this.views[i].step(ship, 0);
     });

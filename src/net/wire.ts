@@ -1,9 +1,11 @@
 import { clamp } from '../math/vec3';
 import { STEPS_PER_SECOND } from '../physics/constants';
 import type { Link } from './link';
+import type { RaceWire } from './lobby';
 import { RACE_PACKET } from './link';
-import { MOST_AHEAD, SUM_EVERY } from './netRace';
+import { MOST_AHEAD } from './netRace';
 import type { NetRace } from './netRace';
+import { SUM_EVERY } from './sharedRace';
 
 const STEP_MS = 1000 / STEPS_PER_SECOND;
 /** Clase, número de carrera, pasos que se han recibido del otro, primer paso que va, cuántos, lo que se le saca, y el último resumen: paso y número. */
@@ -47,7 +49,7 @@ export interface WireNews {
 }
 
 /** Lleva y trae las órdenes de una carrera entre los equipos, y procura que todos vayan por el mismo paso. */
-export class Wire {
+export class Wire implements RaceWire {
   private readonly peers: readonly Peer[];
   private split = false;
   /** Últimos resúmenes que han mandado los demás. */
@@ -76,6 +78,11 @@ export class Wire {
   /** Jugador del que hace rato que no se sabe nada, o -1. */
   get awaited(): number { return this.present.find(({ heardAt }) => this.now() - heardAt > QUIET_MS)?.player ?? -1; }
 
+  get waiting(): string {
+    const { net, awaited } = this;
+    return awaited < 0 ? '' : `Waiting for ${net.nameOf(net.idOf(awaited))}…`;
+  }
+
   /** Lo que tarda en llegar algo al jugador que más lejos está, en ms. */
   get delay(): number { return this.present.reduce((most, { link }) => Math.max(most, link.delay / 2), 0); }
 
@@ -99,6 +106,8 @@ export class Wire {
     this.net.part(player);
     this.news.left(player);
   }
+
+  partAll(): void { for (const { player } of this.peers) this.lose(player); }
 
   /** Deja de escuchar: la carrera se ha acabado aquí. */
   hangUp(): void { for (const { link } of this.peers) link.onPacket = () => undefined; }

@@ -50,9 +50,10 @@ describe('cifras de referencia de la Fase 0', () => {
     expect(Math.abs(v.kmh / expected - 1)).toBeLessThan(0.02);
   });
 
-  it('gira 98 °/s con agarre y 180 °/s con L/R', () => {
+  it('gira 98 °/s con agarre, 131 °/s con L o R y 180 °/s con los dos', () => {
     expect(headingAfter(launch(700), 60, { ...drive, steer: 1 })).toBeCloseTo(98, -0.5);
-    expect(headingAfter(launch(700), 60, { ...drive, steer: 1, strafeRight: true })).toBeCloseTo(180, -0.5);
+    expect(headingAfter(launch(700), 60, { ...drive, steer: 1, strafeRight: true })).toBeCloseTo(131, -0.5);
+    expect(headingAfter(launch(700), 60, { ...drive, steer: 1, strafeLeft: true, strafeRight: true })).toBeCloseTo(180, -0.5);
   });
 
   it.each(['golpes', 'giros', 'L/R'] as const)('abusar de los %s nunca hace correr más que ir recto', (what) => {

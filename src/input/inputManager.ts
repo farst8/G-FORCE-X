@@ -31,6 +31,7 @@ const KEYS = {
   menuRight: ['ArrowRight', 'KeyD'],
   accept: ['Enter', 'NumpadEnter', 'Space'],
   cancel: ['Escape', 'Backspace'],
+  favourite: ['KeyF'],
   // Y en el editor de pistas. Con «grab» apretado, las flechas mueven lo que hay cogido.
   previous: ['KeyQ'],
   next: ['KeyE'],
@@ -53,7 +54,7 @@ const PAD_ACTIONS: Partial<Record<Action, readonly number[]>> = {
   left: [PAD.LEFT], right: [PAD.RIGHT],
   view: [PAD.R3], pause: [PAD.START], reset: [PAD.BACK],
   menuUp: [PAD.UP], menuDown: [PAD.DOWN], menuLeft: [PAD.LEFT], menuRight: [PAD.RIGHT],
-  accept: [PAD.A], cancel: [PAD.B],
+  accept: [PAD.A], cancel: [PAD.B], favourite: [PAD.Y],
   previous: [PAD.LB], next: [PAD.RB], zoomIn: [PAD.RT], zoomOut: [PAD.LT], tryOut: [PAD.Y], undo: [PAD.X],
 };
 

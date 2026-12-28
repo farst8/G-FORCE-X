@@ -9,14 +9,18 @@ const PADDING = 14;
 const POINTS = 260, FORK_POINTS = 80;
 /** Se mira un poco de lado: así se ven los loopings y qué tramo pasa por encima en un cruce. */
 const TILT = 0.8;
-/** Color de cada jugador en el mapa y en la clasificación. */
-export const PLAYER_COLORS = ['#5df2ff', '#ff7ad9'] as const;
+/** Color en el mapa y en la clasificación del primer jugador, que a distancia es siempre el de este equipo, y el de las demás personas. */
+export const OWN_COLOR = '#5df2ff', OTHER_COLOR = '#ff7ad9';
+export const playerColor = (id: number): string => (id === 0 ? OWN_COLOR : OTHER_COLOR);
 
 /** El del fantasma: violeta, como en la pista. */
 export const GHOST_COLOR = '#a98bff';
 
 /** El de la segunda ruta, donde la pista se parte en dos. */
 const SIDE_COLOR = '#ffb45c';
+
+/** El de quien va en cabeza. */
+const LEADER_COLOR = '#ffc61a';
 
 /** El de los que quedan por destruir en Death Race. */
 const TARGET_COLOR = '#ff7a5a';
@@ -82,14 +86,16 @@ export class Minimap {
         continue;
       }
       const marked = r.id === this.nemesis;
-      this.dot(c, r.vehicle.pos, marked || i === 0 ? 3.6 : 2.4, marked ? NEMESIS_COLOR : i === 0 ? '#ffc61a' : '#c6cde0');
+      this.dot(c, r.vehicle.pos, marked || i === 0 ? 3.6 : 2.4, marked ? NEMESIS_COLOR : i === 0 ? LEADER_COLOR : '#c6cde0');
     }
     if (ghost) this.dot(c, ghost, 3.8, GHOST_COLOR);
     // El propio, encima de todo.
     for (const { id, vehicle } of order.filter((r) => r.id < players).sort((a, b) => Number(a.id === this.own) - Number(b.id === this.own))) {
       if (!vehicle.present) continue;
-      this.dot(c, vehicle.pos, 6, '#0b0f1e');
-      this.dot(c, vehicle.pos, 4.4, PLAYER_COLORS[id]);
+      // Con mucha gente, los demás van más pequeños: si no, no se vería el trazado.
+      const small = players > 2 && id !== this.own;
+      this.dot(c, vehicle.pos, small ? 3.8 : 6, '#0b0f1e');
+      this.dot(c, vehicle.pos, small ? 2.8 : 4.4, small && vehicle === order[0].vehicle ? LEADER_COLOR : playerColor(id));
     }
   }
 

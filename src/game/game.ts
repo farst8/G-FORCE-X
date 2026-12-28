@@ -33,7 +33,7 @@ import { Hands } from '../input/hands';
 import { InputManager } from '../input/inputManager';
 import { isHandheld } from '../input/touch';
 import type { Places } from '../net/meeting';
-import type { Match, Terms } from '../net/room';
+import type { CourseShelf, Match, Terms } from '../net/room';
 import type { PackFile } from '../pack/pack';
 import { chooseFiles, chooseFolder, homeOf, pack, readDropped } from '../pack/pack';
 import { STEPS_PER_SECOND } from '../physics/constants';
@@ -50,7 +50,10 @@ import type { CourseSpec } from './courses';
 import { COURSES, DEATH_COURSE, findCourse, isShared, rememberCourse, trackOf } from './courses';
 import type { Cup } from './cups';
 import { GeneratorLog } from './generatorLog';
-import { forgetOriginals, importFrom, originalCourses, originalIndexOf } from './originalCourses';
+import { byEar, gainOf } from './gripFeel';
+import { GripTrial } from './gripTrial';
+import { canKeep, isLent, keepLent, lendOwn, lentCourse, receiveCourse, textOfLent } from './lentCourses';
+import { forgetOriginals, importFrom, originalCourse, originalCourses, originalIndexOf, originalsMark } from './originalCourses';
 import { addOwn, findOwn, ownIdOf, ownSpec, provenPace, sketchFrom } from './ownCourses';
 import { KeepAwake } from './keepAwake';
 import type { Plan } from './modes';
@@ -60,7 +63,7 @@ import { PhoneScreen } from './phoneScreen';
 import type { Desk } from './session';
 import { RaceSession } from './session';
 import type { Settings } from './settings';
-import { KNOCK_OFF, PACES, PHYSICS, REFLECTIONS, RUMBLE_GAINS, loadSettings, saveSettings } from './settings';
+import { KNOCK_OFF, PACES, PHYSICS, REFLECTIONS, RUMBLE_GAINS, SCENERIES, loadSettings, saveSettings } from './settings';
 import { keepEngines, recallEngines } from './tunes';
 
 /**
@@ -85,6 +88,11 @@ const RESULTS_REFRESH = 30;
 const RESULTS_GUARD = 25;
 /** Naves expuestas a la vez, como mucho: las tres del podio. */
 const SHOWN = 3;
+/** En qué se puede correr con alguien de otro equipo: en lo que tiene todo el mundo, en lo que se han mandado y, si coinciden, en las del cartucho de cada uno. */
+const SHELF: CourseShelf = {
+  allows: (course, originals) => isShared(course) || lentCourse(course) !== null || (originals && originalCourse(course) !== null),
+  originals: originalsMark, write: textOfLent, read: receiveCourse,
+};
 /** Cada cuánto se mira, con la ventana tapada, si hay que seguir corriendo, en ms. */
 const HIDDEN_BEAT = 50;
 /** Lo que se ve que un golpecito ha contado, al probarlo, en ms. */
@@ -138,9 +146,11 @@ export class Game {
   private yardFrom: 'menu' | 'ships' = 'menu';
   private ownFrom: 'menu' | 'courses' = 'courses';
   private generatorFrom: 'courses' | 'own' = 'courses';
-  private originalsFrom: 'cups' | 'courses' = 'courses';
+  private originalsFrom: 'cups' | 'courses' | 'online' = 'courses';
   /** La pista que se ha elegido para correr, y a dónde se vuelve desde el ajuste de la nave. */
   private chosen: CourseSpec | null = null;
+  /** Se eligió en la lista de siempre, que también tiene las favoritas de las demás pantallas: es a donde se vuelve. */
+  private listed = false;
   private setupBack: () => void = () => this.openCourses();
   /** A qué se jugaba antes de la vuelta de prueba que se está dando, si se está dando alguna, y desde dónde se ha salido. */
   private home: { readonly plan: Plan; readonly from: 'editor' | 'yard'; readonly chosen: CourseSpec | null } | null = null;
@@ -167,6 +177,8 @@ export class Game {
   /** La pista cargada, si hay alguna. */
   private session: RaceSession | null = null;
   private plan: Plan = PLANS.race;
+  /** La prueba del aviso de adherencia, mientras está abierta su pantalla. */
+  private readonly trial = new GripTrial();
   /** El campeonato que se está jugando. */
   private cup: Championship | null = null;
   /** La mejor copa que había al empezar la última carrera de esta. */
@@ -224,9 +236,12 @@ export class Game {
     });
     if (options.course.code) this.drawn.code = options.course.code;
     const choosing = { race: (course: CourseSpec) => this.choose(course), planned: (plan: Plan) => { this.plan = plan; this.save(); }, changed: () => this.save(), help, sound };
-    this.courses = new CourseSelect(container, options.course, this.drawn, settings, { ...choosing, back: () => (this.online.room ? this.openOnline() : this.openShips()), originals: () => { if (this.shareable('The original courses')) this.openOriginals(); }, generate: () => this.openGenerator('courses'), own: () => { if (this.shareable('Your own courses')) this.openOwn(null, 'courses'); } });
-    this.originals = new OriginalScreen(container, settings, { ...choosing, back: () => (this.originalsFrom === 'cups' ? this.openCups() : this.openCourses()) });
-    this.generator = new GeneratorScreen(container, this.drawn, settings, { ...choosing, back: () => (this.generatorFrom === 'own' ? this.openOwn() : this.openCourses()), edit: (course) => { if (this.shareable('Courses you change')) this.adopt(course); } });
+    this.courses = new CourseSelect(container, options.course, this.drawn, settings, {
+      ...choosing, back: () => (this.online.room ? this.openOnline() : this.openShips()), race: (course) => this.choose(course, true),
+      originals: () => { if (this.shareOriginals()) this.openOriginals(); }, generate: () => this.openGenerator('courses'), own: () => this.openOwn(null, 'courses'),
+    });
+    this.originals = new OriginalScreen(container, settings, { ...choosing, back: () => (this.originalsFrom === 'cups' ? this.openCups() : this.originalsFrom === 'online' ? this.openOnline() : this.openCourses()) });
+    this.generator = new GeneratorScreen(container, this.drawn, settings, { ...choosing, back: () => (this.generatorFrom === 'own' ? this.openOwn() : this.openCourses()), edit: (course) => this.adopt(course) });
     this.own = new OwnScreen(container, settings, {
       ...choosing, back: () => (this.ownFrom === 'menu' ? this.openMenu() : this.openCourses()), generate: () => this.openGenerator('own'), edit: (id) => this.openEditor(id),
     });
@@ -238,13 +253,13 @@ export class Game {
     this.brief = new CupBrief(container, settings, { race: () => this.nextRound(), back: () => this.openMenu(), help, sound });
     this.standing = new Standing(container, settings, paints, () => (this.cup?.finished ? this.openPodium() : this.openCup()), sound);
     this.podium = new Podium(container, showroom, settings, paints, () => this.openMenu(), sound);
-    const rules = { version: options.rivals === RIVALS.length ? __BUILD__ : `${__BUILD__}-${options.rivals}`, liveries: LIVERY_NAMES.length, physics: PHYSICS.length, allows: isShared };
+    const rules = { version: options.rivals === RIVALS.length ? __BUILD__ : `${__BUILD__}-${options.rivals}`, liveries: LIVERY_NAMES.length, physics: PHYSICS.length, sceneries: SCENERIES.length, courses: SHELF };
     this.online = new Online(settings.pilots[0], () => this.openingTerms(), rules, {
-      changed: () => this.lobby.refresh(), start: (match) => this.startMatch(match), go: () => { if (this.match && this.stage === 'loading') this.startRace(true); },
-      quit: () => this.loseOther(''), closed: (reason) => this.loseOther(reason),
-    }, options.places);
-    this.lobby = new OnlineScreen(container, this.online, paints, (ship, livery) => showroom.portrait(ship, livery), (key, to) => this.setTerms({ [key]: to }), {
-      back: () => this.openMenu(), ships: () => this.openShips(), courses: () => this.openCourses(), help, sound,
+      changed: () => this.lobby.refresh(), start: (match) => this.startMatch(match), go: (late) => { if (this.match && this.stage === 'loading') this.startRace(!late); },
+      quit: () => this.loseOthers(''), closed: (reason) => this.loseOthers(reason),
+    }, options.places, options.rivals === RIVALS.length);
+    this.lobby = new OnlineScreen(container, this.online, paints, showroom, (terms) => this.setTerms(terms), {
+      keep: (course) => this.keepLent(course), originals: () => this.openOriginals('online'), back: () => this.openMenu(), ships: () => this.openShips(), courses: () => this.openCourses(), help, sound, tell: (text) => this.status.announce(text),
       setup: () => { if (this.online.room) this.openSetup(findCourse(this.online.room.terms.course), () => this.openOnline()); },
     });
     this.loading = new LoadingScreen(container);
@@ -273,6 +288,7 @@ export class Game {
       ships: () => this.changeShip(),
       leave: () => this.openMenu(),
       room: () => this.leaveMatch(),
+      lent: { offered: () => this.lentHere !== null, keep: () => { if (this.lentHere) this.keepLent(this.lentHere); } },
       changed: () => this.applySettings(),
       tuned: (channel) => {
         // Tocar los volúmenes con el sonido o la música quitados los devuelve: si no, el mando parecería roto.
@@ -286,6 +302,7 @@ export class Game {
         const { touch: { knock: { peak, limit, felt } }, motion } = input;
         return { sensor: motion.state, force: Math.min(1, (peak / limit) * KNOCK_MARK), felt: performance.now() - felt < FELT_MS };
       },
+      grip: { trial: () => this.trial, play: () => this.trial.play() },
       copyLog: () => this.copyLog(),
       pack: {
         offered: pack.served,
@@ -363,6 +380,7 @@ export class Game {
     if (this.stage === 'title' && stage !== 'title') this.title.end();
     this.stage = stage;
     this.paused = false;
+    if (['menu', 'originals', 'generator', 'own', 'editor'].includes(stage)) this.listed = false;
     this.screens.show(null);
     this.modes.visible = stage === 'menu';
     if (stage !== 'title') this.cover.show(stage === 'menu' ? 'menu' : null);
@@ -536,8 +554,8 @@ export class Game {
 
   /** Con qué se abre una sala: la última pista que valga para los dos, y los ajustes de siempre. */
   private openingTerms(): Terms {
-    const { settings: { difficulty, physics }, lastCourse } = this;
-    return { course: lastCourse && isShared(lastCourse) ? lastCourse : COURSES[0].id, difficulty, physics };
+    const { settings: { difficulty, physics, scenery }, lastCourse } = this;
+    return { course: lastCourse && isShared(lastCourse) ? lastCourse : COURSES[0].id, difficulty, physics, rivals: true, scenery };
   }
 
   private setTerms(terms: Partial<Terms>): void {
@@ -545,18 +563,38 @@ export class Game {
     room?.setTerms({ ...room.terms, ...terms });
   }
 
-  /** Quien ha creado la sala ha elegido pista. */
-  private proposeCourse(course: CourseSpec): void {
-    this.setTerms({ course: course.id });
+  /** Quien ha creado la sala ha elegido pista. Una de las suyas se le manda al otro; las del cartucho, no: tiene que tener las mismas. */
+  private proposeCourse({ id, name }: CourseSpec): void {
+    const own = findOwn(ownIdOf(id) ?? ''), course = own ? lendOwn(own) : id;
+    if (course === null) {
+      this.status.announce(`${name} could not be sent`);
+      return;
+    }
+    if (originalIndexOf(id) !== null) {
+      // Puede que se acaben de leer: el otro tiene que saberlo antes de que se le proponga una.
+      this.online.refreshPilot();
+      if (!this.shareOriginals()) return;
+    }
+    this.setTerms({ course });
     this.openOnline();
   }
 
-  /** ¿Se puede ir a por una pista de esas? En una sala, no: el otro no las tiene. */
-  private shareable(what: string): boolean {
-    if (!this.online.room) return true;
-    this.status.announce(`${what} cannot be raced online`);
+  /** ¿Se puede ir a por las pistas del cartucho? En una sala, si los dos tienen las mismas; y siempre, a elegir el archivo, si aquí no están. */
+  private shareOriginals(): boolean {
+    const { room } = this.online;
+    if (!room || originalCourses().length === 0 || !room.originalsTrouble) return true;
+    this.status.announce(room.originalsTrouble);
     return false;
   }
+
+  /** La pista de la carrera que se está viendo, si es de otro y se puede guardar. */
+  private get lentHere(): string | null {
+    const { match } = this;
+    return match && match.me > 0 && canKeep(match.course) ? match.course : null;
+  }
+
+  /** Guarda con las propias una pista hecha por el otro. */
+  private keepLent(course: string): void { this.status.announce(keepLent(course)); }
 
   /** Los dos están listos. */
   private startMatch(match: Match): void {
@@ -566,10 +604,10 @@ export class Game {
     void this.travel(findCourse(match.course));
   }
 
-  /** El otro ha dejado la carrera o, si hay motivo, la sala entera. Sin haber salido aún, no hay carrera; en marcha, sigue sin él. */
-  private loseOther(reason: string): void {
+  /** No se puede seguir corriendo con los demás: el otro ha dejado la carrera o, si hay motivo, se ha acabado la sala. Sin haber salido aún, no hay carrera; en marcha, sigue sin ellos. */
+  private loseOthers(reason: string): void {
     if (this.stage === 'race' && this.match) {
-      this.session?.partWithOther();
+      this.session?.partWithOthers();
       if (reason) this.status.announce(reason);
       return;
     }
@@ -578,7 +616,7 @@ export class Game {
     // Si aún se está construyendo la pista, se vuelve cuando acabe.
     if (this.stage === 'loading') this.loading.tell(reason || 'The other player went back to the room');
     if (match && this.stage === 'loading' && this.session?.matched) this.openOnline();
-    else if (reason && ['ships', 'yard', 'courses', 'generator', 'setup'].includes(this.stage)) this.openOnline();
+    else if (reason && ['ships', 'yard', 'courses', 'originals', 'own', 'generator', 'setup'].includes(this.stage)) this.openOnline();
   }
 
   /** Se deja la carrera, y se vuelve a la sala. */
@@ -599,8 +637,9 @@ export class Game {
     if (music) this.audio.playScene('select');
   }
 
-  /** Pista elegida. Al hacer una en Course Editor aún no se ha pasado por la rejilla de naves, y se elige ahora. */
-  private choose(course: CourseSpec): void {
+  /** Pista elegida. Al hacer una en Course Editor aún no se ha pasado por la rejilla de naves, y se elige ahora. @param listed en la lista de siempre */
+  private choose(course: CourseSpec, listed = false): void {
+    this.listed = listed;
     if (this.online.room) this.proposeCourse(course);
     else if (this.plan.making) {
       this.chosen = course;
@@ -653,10 +692,11 @@ export class Game {
     void this.travel(chosen);
   }
 
-  /** La lista en la que está una pista: las propias, el generador, las del cartucho o la de siempre. */
+  /** La lista en la que está una pista: la de siempre si se eligió en ella y, si no, las propias, el generador o las del cartucho. */
   private openListOf(course: CourseSpec | null): void {
     const own = ownIdOf(course?.id ?? '');
-    if (own) this.openOwn(own);
+    if (this.listed) this.openCourses();
+    else if (own) this.openOwn(own);
     else if (course?.code) this.openGenerator();
     else if (originalIndexOf(course?.id ?? '') !== null) this.openOriginals();
     else this.openCourses();
@@ -713,12 +753,13 @@ export class Game {
   /** La última pista que se ha elegido, o en la que se ha corrido. */
   private get lastCourse(): string | null { return this.chosen?.id ?? this.session?.course.id ?? null; }
 
-  /** Las pistas del cartucho, abiertas por la última que se corrió. @param from de las copas solo se viene a elegir el archivo */
-  private openOriginals(from: 'cups' | 'courses' = 'courses'): void {
-    const music = this.racing;
+  /** Las pistas del cartucho, abiertas por la última que se corrió. @param from de las copas, y de la sala, solo se viene a elegir el archivo */
+  private openOriginals(from: 'cups' | 'courses' | 'online' = 'courses'): void {
+    const music = this.racing, then = { cups: () => this.openCups(), online: () => this.openOnline(), courses: null }[from];
     this.originalsFrom = from;
     this.go('originals');
-    this.originals.open(this.plan, this.lastCourse, from === 'cups' ? () => this.openCups() : null);
+    this.online.room?.goTo('ship');
+    this.originals.open(this.plan, this.lastCourse, then);
     if (music) this.audio.playScene('select');
   }
 
@@ -883,10 +924,10 @@ export class Game {
 
   /** Va a una pista, que se construye si no es la que ya está cargada, y empieza la carrera. */
   private async travel(chosen: CourseSpec): Promise<void> {
-    // Las del cartucho van con el aspecto que se haya elegido: sin él, llevan nuestro decorado.
-    const course = chosen.look && this.settings.scenery === 1 ? { ...chosen, look: undefined } : chosen;
+    // Las del cartucho van con el aspecto que se haya elegido: sin él, llevan nuestro decorado. A distancia, el mismo en los dos equipos.
+    const course = chosen.look && (this.match ?? this.settings).scenery === 1 ? { ...chosen, look: undefined } : chosen;
     const { world, loading, cup, match } = this;
-    if (!cup && this.plan.mode !== 'death' && !this.home) rememberCourse(course);
+    if (!cup && this.plan.mode !== 'death' && !this.home && !isLent(course.id)) rememberCourse(course);
     if (course.code && !this.options.auto) this.drawn.race(course.code);
     const same = this.session?.course.id === course.id;
     if (match && same) {
@@ -933,7 +974,7 @@ export class Game {
     return own && this.plan.making ? 'back' : 'open';
   }
 
-  /** La pista de una carrera a distancia ya está: falta que la tenga el otro. */
+  /** La pista de una carrera a distancia ya está: falta que la tengan los demás. */
   private await(session: RaceSession, match: Match): void {
     const { room } = this.online;
     // Se ha ido mientras se cargaba.
@@ -941,10 +982,10 @@ export class Game {
       this.openOnline();
       return;
     }
-    session.begin(this.plan, null, { match, link: room.link, names: match.pilots.map(({ name }, i) => name || `Player ${i + 1}`), heard: () => this.runHidden() });
+    session.begin(this.plan, null, { match, join: (race, track, dice) => room.join(match, race, track, dice, { announce: (text) => this.status.announce(text), heard: () => this.runHidden() }) });
     this.screens.setPlan(this.plan);
     this.applySettings();
-    this.loading.tell(`Waiting for ${room.otherName}…`);
+    this.loading.tell(`Waiting for ${room.awaited}…`);
     room.loaded();
   }
 
@@ -1049,7 +1090,7 @@ export class Game {
     else if (stage === 'cups') this.cups.draw(start / 1000);
     else if (stage === 'cup') this.brief.draw(start / 1000);
     else if (stage === 'podium') this.podium.draw(t, start / 1000);
-    else if (stage === 'online') this.lobby.draw(start / 1000);
+    else if (stage === 'online') this.lobby.draw(t, start / 1000);
     // En la portada y el menú sobra tiempo: se adelantan los retratos de las naves.
     else if (stage !== 'loading' && stage !== 'standing') this.hangar.drawPortrait();
     this.showTouch();
@@ -1083,6 +1124,7 @@ export class Game {
     }
     else if (this.stage === 'race') this.stepRace();
     else this.stepMenus();
+    this.stepTrial();
   }
 
   /** Volumen, opciones y ayuda: se abren encima de cualquier otra pantalla. */
@@ -1091,6 +1133,18 @@ export class Game {
     if (all.wasPressed('pause') || all.wasPressed('cancel')) screens.back();
     else screens.handle(all);
     if (this.stage === 'menu') this.modes.visible = screens.shown === null;
+  }
+
+  /** Con su pantalla abierta, el aviso de adherencia se prueba con la palanca derecha: la otra mueve el menú. */
+  private stepTrial(): void {
+    const { trial, audio, input: { all }, settings: { grip, pilots: [{ ship, engines }] } } = this;
+    if (this.screens.shown !== 'feel') {
+      trial.reset();
+      audio.setGripTrial(null);
+      return;
+    }
+    trial.step(all.look.x, computeStats(shipAt(ship), engines[ship]), grip, all.rumble);
+    audio.setGripTrial(byEar(grip) ? { tension: trial.tension * gainOf(grip), slip: trial.slip } : null);
   }
 
   private stepMenus(): void {

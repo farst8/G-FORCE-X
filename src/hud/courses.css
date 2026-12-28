@@ -18,6 +18,19 @@
 .entry i { width: 1.1em; font-style: normal; font-size: 0.75em; color: #6d779b; }
 .entry.lit { background: linear-gradient(90deg, color-mix(in srgb, var(--neon) 55%, #0b0f1e), color-mix(in srgb, var(--neon) 14%, transparent)); color: #fff; }
 .entry.lit i { color: #fff; }
+/* Todas las pistas o solo las favoritas. */
+.shelves { flex: none; display: flex; align-items: center; gap: 0.3em; margin-bottom: 0.3em; }
+.shelves button { flex: 1; min-height: 2.1em; padding: 0 0.5em; border: 0; background: #0b0f1ec8; color: #aab3ce; font: inherit; font-size: 1.25em; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.shelves button.lit { background: #1d2647; box-shadow: inset 0 -0.16em 0 #ffc61a; color: #fff; }
+.courses .shelves kbd.key { margin: 0; }
+/* La estrella de las favoritas: en cada fila, apagada mientras no se señale, y detrás del nombre de la que se mira. */
+.star { cursor: pointer; color: #6d779b; font-style: normal; font-weight: 400; }
+.star.on { color: #ffc61a; }
+.entry .star { margin: 0 -0.5em 0 auto; padding: 0 0.5em; font-size: 0.86em; line-height: 2; opacity: 0; }
+.entry:is(.lit, :hover) .star, .entry .star.on, .touch .entry .star { opacity: 1; }
+.entry.lit .star:not(.on) { color: #c6cde0; }
+.sheet h1 .star { display: inline-block; margin-left: 0.3em; font-size: 0.68em; line-height: 1; vertical-align: 0.1em; text-shadow: none; }
+.sheet h1 .star:hover { filter: brightness(1.3); }
 .sheet { position: absolute; left: 30vw; right: 3em; bottom: 0; padding: 3em 0 2em; text-shadow: 0 0 0.5em #04050f; display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 0.5em 3em; }
 .sheet h1 { font-size: 4.6em; line-height: 1; font-weight: 800; letter-spacing: -0.03em; text-shadow: 0 0 0.35em #04050f, 0 0 0.35em #04050f; }
 .sheet > p:not(.hint) { grid-column: 1; font-size: 1.4em; font-weight: 500; color: #dfe4f2; }

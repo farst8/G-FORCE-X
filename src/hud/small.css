@@ -10,14 +10,15 @@
   .board svg { height: 35dvh; }
 
   /* Lo que se abre encima: pausa, opciones, volumen… Las filas, a dos columnas. */
-  .pause, .help, .volume, .options, .gp, .pack, .handheld { box-sizing: border-box; width: min(780px, 100vw); max-width: none; max-height: 100dvh; padding: 10px max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left)); }
+  .pause, .help, .volume, .options, .gp, .pack, .handheld, .feel { box-sizing: border-box; width: min(780px, 100vw); max-width: none; max-height: 100dvh; padding: 10px max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left)); }
   .screen h1 { font-size: 24px; line-height: 40px; }
-  .screen .menu { margin: 4px 0 0; } .volume .hint { display: none; }
+  .screen .menu { margin: 4px 0 0; } :is(.volume, .feel) .hint { display: none; }
   .screen .row { min-height: 44px; padding: 0 10px; font-size: 16px; }
-  .pause .row, .help .row, .pack .row, .gp .row { min-height: 44px; } .handheld .row { min-height: 56px; }
+  .pause .row, .help .row, .pack .row, .gp .row { min-height: 44px; } :is(.handheld, .feel) .row { min-height: 56px; }
   .row .value { width: 116px; }
   .screen .arrow { width: 40px; height: 44px; }
-  :is(.pause, .options) .menu { grid-template-columns: 1fr 1fr; gap: 3px 12px; }
+  :is(.pause, .options, .feel) .menu { grid-template-columns: 1fr 1fr; gap: 3px 12px; } .menu .subhead { grid-column: 1 / -1; }
+  .feel .row .value { width: 92px; } .feel .after { margin: 12px 10px 6px; }
   .pack { font-size: 13px; line-height: 1.35; } .pack p, .pack ul { margin-top: 5px; }
   .help table { font-size: 13px; line-height: 1.25; } .help td, .help th { white-space: normal; }
   .results { width: 100vw; max-width: none; max-height: 100dvh; bottom: 0; padding: 8px max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left)); }
@@ -78,6 +79,8 @@
   .courses .list .heading { margin: 0 0 0.4em; } .courses .list .heading canvas { width: 88%; }
   .courses :is(.tracks, .doors) { overflow: visible; mask-image: none; } .courses :is(.tracks, .doors) .entry { flex: none; min-height: 38px; }
   .entry { min-height: 38px; padding: 0 0.6em; font-size: 1.6em; }
+  .shelves button { min-height: 38px; font-size: 1.35em; } .touch .shelves kbd { display: none; }
+  .courses .entry .star { min-width: 34px; margin-right: -0.4em; text-align: center; line-height: 38px; } .touch .sheet h1 .star { padding: 0 8px; }
   .courses .model { left: 33vw; top: 0; width: 66vw; height: 66dvh; }
   .sheet { left: 35vw; right: var(--right); padding: 0 0 1em; gap: 0.2em 1.6em; }
   .sheet h1 { font-size: 2.9em; } .sheet > p:not(.hint) { font-size: 1.3em; }
@@ -118,11 +121,15 @@
   .online .list { width: 36vw; } .courses.online h2 { font-size: 2.5em; } .online .row { min-height: 42px; }
   .online .meeting { left: 41vw; right: var(--right); top: 5.8em; bottom: 0; align-content: start; gap: 0.8em; overflow-y: auto; touch-action: pan-y; } .online .meeting h1 { font-size: 2.4em; } .online .room-code { font-size: 6.4em; }
   .online .steps { gap: 0.4em; font-size: 1.42em; line-height: 1.32; } .online .letter { font-size: 1.1em; line-height: 1.3; } .online .news { font-size: 1.4em; }
-  .online .pilots { left: 40vw; right: var(--right); top: 5.2em; gap: 0.8em; } .online .pilot { height: 11.6em; padding: 0.7em 0.9em; } .online .pilot h3 { font-size: 1.8em; } .online .pilot .ship { max-width: 60%; font-size: 1.05em; } .online .pilot .picture { width: 19em; bottom: -1.4em; } .online .pilot .state { font-size: 1.2em; }
+  .online .pilots { left: 40vw; right: var(--right); top: 5.2em; gap: 0.8em; } .online .pilot { height: 11.6em; padding: 0.7em 0.9em; } .online .pilot h3 { font-size: 1.8em; } .online .pilot .ship { max-width: 60%; font-size: 1.05em; } .online .pilot .state { font-size: 1.2em; }
   .online .link { left: 40vw; top: 17.4em; margin-left: 0; font-size: 1.1em; }
   .online .terms { left: 41vw; right: var(--right); bottom: 0.8em; } .online .terms h1 { font-size: 2.6em; } .online .terms dl { gap: 0.2em 1.6em; margin-top: 0.3em; }
   .online .model { left: 40vw; top: 44dvh; height: 38dvh; }
   .online .version { padding-top: 0.6em; white-space: normal; }
+  .online .crowd { left: 40vw; right: var(--right); top: 0.8em; bottom: 8.4em; display: flex; flex-direction: column; } .online .crowd header { flex: none; align-content: start; gap: 0 1em; min-height: 40px; margin-bottom: 0.5em; padding-right: 96px; } .online .crowd strong { font-size: 2.6em; } .online .crowd header span { font-size: 1.35em; } .online .crowd .news { font-size: 1.25em; }
+  .online .crowd ul, .online .crowd.few ul { grid-template-columns: repeat(3, 1fr); gap: 0.4em; min-height: 0; overflow-y: auto; touch-action: pan-y; scrollbar-width: thin; }
+  .online .guest, .online .crowd.few .guest { height: 4.6em; grid-template-columns: 4.6em 1fr; align-content: normal; gap: 0.4em; padding: 0 0.4em 0 0.3em; } .online .guest canvas, .online .crowd.few .guest canvas { width: 4.6em; height: 3em; } .online .guest .who { padding-top: 0.5em; } .online .crowd.few .guest .who { padding-top: 0.5em; } .online .guest b { font-size: 1.25em; } .online .guest .state { font-size: 0.95em; }
+  .online.crowded .model { display: none; } .online.crowded .link { display: none; }
 
   /* Astillero: el botón de volver ocupa la esquina, y de abajo solo queda lo imprescindible. */
   .yard .stand .card { width: 46vw; } .yard .stand .hint { display: none; }

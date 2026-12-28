@@ -34,7 +34,7 @@ tirones y <kbd>L</kbd> copia su registro para poder mandarlo. Los niveles están
 - **Imagen:** con Graphics en *Automatic* empieza según el teléfono y baja la resolución, el suavizado o los reflejos si no llega a 60 imágenes por segundo; si bajar no
   sirve (porque el teléfono está ahorrando batería), devuelve lo quitado. *High*, *Medium* y *Low* la dejan fija.
 - **Menús:** el primer toque señala una nave, una pista o una copa, y el segundo, o el botón de abajo a la derecha, sigue. Con el dedo se gira la nave, y en el editor dos dedos acercan y corren el plano.
-- **Vibración:** vibra el teléfono con los golpes. Los iPhone no dejan que lo haga una web.
+- **Vibración:** vibra el teléfono con los golpes. Los iPhone no dejan que lo haga una web. El aviso de adherencia, en el teléfono, solo puede ir por sonido: Options, *Grip warning*, *Warn me with*, *Sound*.
 - **Pantalla completa:** en Android, sola al primer toque (Options, Full screen). En un iPhone hay que añadirlo a la pantalla de inicio: Compartir, Añadir a pantalla de inicio. En los iPhone el
   volumen de la música tampoco se puede cambiar desde una web: solo quitarla.
 - **Tu pack:** copia la carpeta al teléfono y elígela en Options, Your own pack. Si el navegador no abre carpetas (Samsung Internet, por ejemplo), *Choose the files* coge los archivos sueltos y los coloca
@@ -52,11 +52,11 @@ paréntesis el que tenían antes). Las marcas y los ajustes guardados son los de
 | Time Attack | La pista para uno solo, a tres vueltas, con su propio récord y contra el fantasma de tu mejor carrera |
 | Death Race | Tú contra 29 rivales en Kill Box, sin vueltas ni puestos: gana quien los destruye a todos, y cuenta el tiempo |
 | VS Battle | Dos jugadores a pantalla partida, cada uno en su mitad, y 28 rivales |
-| Online Race | Contra alguien que está en otro ordenador, con 28 rivales y sin servidor: uno crea una sala y le pasa su código al otro |
+| Online Race | Contra gente que está en otros equipos, con rivales o sin ninguno: dos hablando directamente, sin servidor, o hasta treinta en una sala grande. Uno crea la sala y pasa su código a los demás |
 | Practice | Vueltas sin fin entre 29 rivales, con el boost abierto desde la salida. No guarda marcas |
 | Course Editor | Tus propias pistas: hacerlas, cambiarlas, probarlas y correr en ellas |
 | Ship Builder | Tus propias naves: montarlas por piezas, pintarlas y correr con ellas en cualquier modo |
-| Options | Volumen, cámara, reflejos, imagen, vibración, físicas, aspecto de las pistas originales y controles |
+| Options | Volumen, cámara, reflejos, imagen, vibración, aviso de adherencia, físicas, aspecto de las pistas originales y controles |
 
 **Death Race:** el marcador grande dice cuántos rivales quedan y debajo salen los cuatro que tienes más a mano, con los metros que faltan (en negativo si van
 justo detrás). Como en el original, el boost está abierto desde la salida, los rivales llevan la mitad de energía y motores tranquilos, y evitan la zona de
@@ -90,10 +90,10 @@ par, los últimos. Quien se queda fuera sigue la carrera de un rival hasta que a
 la pausa, fila Two-player split). Si se desconecta un mando, el juego se para. A dos no hay cámara de cabina, la carrera solo se repite desde la pausa y
 de los récords cuenta únicamente la mejor vuelta.
 
-**A distancia (Online Race):** dos jugadores, cada uno en su ordenador y a pantalla completa, y 28 rivales. No hay servidor: los dos juegos hablan directamente.
+**A distancia, dos (Online Race, *Create a room*):** dos jugadores, cada uno en su ordenador y a pantalla completa, y 28 rivales, o ninguno. No hay servidor: los dos juegos hablan directamente. Para más gente, la sala grande (más abajo).
 1. Uno elige *Create a room* y le salen seis letras. Se las manda al otro por WhatsApp o por donde sea, y deja esa pantalla abierta.
 2. El otro elige *Join with a code* y las escribe (o las pega). En unos segundos están los dos en la sala.
-3. Cada uno pone su nave y su ajuste; quien ha creado la sala escoge la pista, el nivel de los rivales y las físicas. Cuando los dos marcan *Ready to race*, empieza.
+3. Cada uno pone su nave y su ajuste; quien ha creado la sala escoge la pista, los rivales (*None* es correr solo los dos) y las físicas. Las dos naves se ven en su ficha, y se giran arrastrándolas. Cuando los dos marcan *Ready to race*, empieza.
 - **Los dos necesitan el mismo juego**, con el mismo número de versión, que sale abajo a la izquierda. Lo más seguro es copiar la carpeta entera de un ordenador al otro.
   Si no coincide, el juego lo dice.
 - **Si los códigos no funcionan** (hay redes que no dejan llegar a los repetidores públicos), *Invite with a text* da un texto de una línea para mandar; el otro lo pega en *Answer an
@@ -109,13 +109,30 @@ de los récords cuenta únicamente la mejor vuelta.
 - **En carrera:** tu nave responde al momento, como siempre. La del otro se dibuja donde debería estar, y si resulta que ha hecho otra cosa se corrige en unas centésimas; cuanto más
   lejos estéis, más se nota (la sala dice a cuántos milisegundos). La pausa no para la carrera, solo enseña el menú. Si uno se va o se le corta la conexión, su nave la lleva el piloto automático y el
   otro termina la carrera.
-- **Pistas:** valen las nuestras y las del generador. Las de tu cartucho y las que has hecho en el editor, de momento, no.
+- **Pistas:** valen las nuestras, las del generador y las de *My Courses* de quien ha creado la sala: la que elija le llega sola al otro, que no tiene que hacer nada. Si le gusta, la
+  guarda con *Save this course*, en la sala o al acabar la carrera, y se le queda en su *My Courses*; si no, no se le queda nada.
+- **Las pistas originales** valen si los dos tenéis el archivo del cartucho y sus pistas son las mismas. Del cartucho no se manda nada: cada equipo corre con las suyas, y para saber si son iguales
+  solo se compara un número calculado a partir de ellas. Quien no las tenga puede elegir su archivo sin salir de la sala. El aspecto (*Look*) lo decide quien ha creado la sala, porque el
+  decorado contra el que se choca cambia.
 - **Qué ve cada uno del otro:** su nombre (*Your name*), su nave y, si sabe buscarla, la dirección de internet de su casa, como en cualquier conexión directa. Para encontrarse, el juego pregunta tu
   dirección a un servicio público (de Google o de Cloudflare) y deja un mensaje cifrado con el código en unos repetidores públicos (Nostr). La carrera no pasa por ninguno de ellos. Para usar otro repetidor Nostr, los dos: `?repetidor=wss://…` en la dirección.
 
+**A distancia, hasta treinta (Online Race, *Create a big room*):** todos en la misma carrera, cada uno en su equipo. Va siempre por el puente, así que da igual qué red tenga cada uno, y nadie puede averiguar la dirección de nadie.
+1. Uno elige *Create a big room* y manda el código, que empieza siempre por X. Los demás entran con *Join with a code*, como en una sala de dos.
+2. En la sala sale la lista de todos, con su nave y si están listos. Manda quien la ha creado: elige la pista, los rivales y las físicas. Los demás ponen su nave y marcan *Ready to race*.
+3. Cuando quiera, quien manda pulsa *Start the race*, y corren los que estén listos. Los demás se quedan en la sala para la siguiente, y se puede entrar o salir en cualquier momento.
+- **Los rivales** completan la parrilla hasta treinta. Con *None* corren solo las personas. Las personas salen detrás de los rivales, por sorteo.
+- **Nadie espera a nadie.** Si a uno le va mal la red o se le para el equipo un momento, los demás no lo notan: el puente da por hecho que sigue igual, y si pasa un segundo callado, su nave la lleva el piloto automático hasta que vuelva. A él, al volver, el juego lo lleva
+  de golpe a donde está de verdad. Cuanto peor sea su red, más correcciones verá en los demás.
+- **Si se corta la conexión**, el juego vuelve a llamar solo durante un minuto y se sigue en la misma carrera. Si se cierra o se recarga la página, no: hay que entrar otra vez en la sala y esperar a la siguiente.
+- **Si tarda en cargar la pista**, la carrera empieza sin él quince segundos después de que la tenga la mitad, y entra en cuanto la tenga. Hasta entonces lleva su nave el piloto automático.
+- **Si se va quien manda**, pasa a mandar quien más tiempo lleve. Si solo se le ha cortado, se le guarda el mando medio minuto.
+- **En carrera**, cada persona lleva su nombre encima de la nave (se ven los seis más cercanos), sale en rosa en el mapa y en la clasificación, y tú en azul.
+- Todos necesitan la misma versión del juego. Las pistas propias de quien manda les llegan solas a los demás, y en las originales corren los que tengan las mismas que él.
+
 **El puente (carpeta `bridge/`):** es un programa pequeño para Cloudflare Workers que pasa los mensajes de un jugador al otro cuando sus redes no se dejan llamar. Cabe en el plan
-gratuito: al llegar al límite del día (unas ocho horas de carrera) deja de atender hasta el siguiente, no cobra. No guarda nada ni sabe nada de la carrera, y si la conexión
-directa sale en siete segundos no se usa. El de esta página ya está puesto (`antigravity-bridge.farst8.workers.dev`). Para instalar otro, con una cuenta de Cloudflare: `cd bridge && npm install && npx wrangler login && npx wrangler deploy`. La dirección que da, con
+gratuito: al llegar al límite del día (unas ocho horas de carrera de dos, unas tres y media de ocho personas o cerca de una de treinta) deja de atender hasta el siguiente, no cobra. No guarda nada. Entre dos, si la conexión
+directa sale en siete segundos no se usa. En las salas grandes hace además de árbitro: junta las órdenes de todos, decide con cuáles se da cada paso y las reparte veinte veces por segundo, para que en todos los equipos salga la misma carrera. El de esta página ya está puesto (`antigravity-bridge.farst8.workers.dev`). Para instalar otro, con una cuenta de Cloudflare: `cd bridge && npm install && npx wrangler login && npx wrangler deploy`. La dirección que da, con
 `wss://` delante en vez de `https://`, va en `BRIDGE`, en `src/net/bridge.ts`; para probar otra sin tocar nada, `?puente=wss://…` en la dirección del juego. Si publicas el juego en
 otra página, ponla en `PAGES`, en `bridge/wrangler.jsonc`: el puente solo atiende a la que diga ahí y a las copias abiertas desde el disco.
 
@@ -244,6 +261,10 @@ En las seis de la selva hay hojas que se levantan al paso de las naves, luciérn
 Aparte está **Kill Box**, la de Death Race, que no se elige: un cuadrado de pie con las esquinas redondeadas, de 4,2 km, que se corre por la cara de
 dentro. Suelo, pared, techo boca abajo y la otra pared, alrededor de un reactor. Hay tres tramos sin muros (la pared que sube, el techo y la pared que baja),
 donde quien se sale cae a la calle, y dos zonas de recarga: una en el suelo, protegida, y otra en el borde abierto del techo.
+
+**Pistas favoritas:** en la elección de pista, Y en el mando, F en el teclado o un clic en la estrella marcan la que se señala, y lo mismo la quitan. Con LB y RB (Q y E, o las
+dos pestañas de encima de la lista) se pasa de todas las pistas a solo las favoritas, y desde ahí se corren igual. Valen también las del generador, las propias y las de tu cartucho: se
+marcan en sus pantallas y salen todas juntas. Una que se quita sigue en la lista hasta que se sale de ella, por si ha sido sin querer. Se guardan en el navegador; una propia sigue siendo favorita aunque se edite.
 
 El juego recuerda la última pista. Con
 `?pista=metro`, `?pista=marea`, `?pista=cinta`, `?pista=ocho`, `?pista=canon`, `?pista=abismo`, `?pista=mano` o `?pista=puerto` en la dirección se salta la portada y el menú, y esa sale ya elegida; `?pista=caja` arranca directamente en Death Race y `?pista=pruebas` es la pista de pruebas. Añade `?auto=1` para ver una carrera con piloto automático
@@ -389,13 +410,16 @@ esas:
 | --- | --- |
 | Tamaño | Las naves miden un 14 % menos, como allí. La distancia a la que chocan es la misma en las dos |
 | Palanca | Gira en proporción desde el centro y llega al tope antes del final |
-| L y R | Giran algo menos que un derrape mientras empujan de lado; a la vez, o ya de costado, giran del todo |
 | Golpes | El golpe lateral y el giro no quitan el agarre si no se mantiene L o R. A dos jugadores hacen el mismo daño que los de los rivales |
 | Boost | Puede dejar la energía a cero: el siguiente toque destruye la nave. Un panel de la pista ocupa su sitio, y deja de gastar |
 | Saltos | Por encima de los muros la nave vuela libre: puede salirse, caer en otro tramo o soltarse del techo de un looping. Bajar el morro importa más |
 | Bordes | Sin muros, el borde no perdona al aterrizar. En la caída pesa más |
 | Cuestas | No frenan ni empujan (solo cambia Scarlet Canyon) |
 | Final | Sin energía, el trompo dura dos segundos y medio, también el de los rivales |
+
+L y R agarran igual con las dos. Mientras empujan de lado la nave gira algo más que sin ellos, pero no tanto como derrapando; con los dos a la vez, o ya
+de costado, gira del todo. Al soltarlos, el agarre vuelve en cuanto se frena la deriva. Los rivales giran con las nuestras un poco más que quien juega: a esa
+medida están hechos sus niveles.
 
 **Cámaras:** la tecla V o R3 pasa de normal a media, cerca, lejos y cabina; también se elige en la pausa, y se recuerda. En la cabina los
 instrumentos marcan energía, velocidad, puesto y vuelta, y la tira de luz del salpicadero avisa de recarga, turbo y poca energía.
@@ -415,8 +439,20 @@ hasta que se sale.
 **En el aire:** se oye el viento por el casco. Crece con la velocidad, sube de tono al picar y baja al levantar el morro, se va hacia el lado
 al que se inclina la nave y se agita al girar.
 
-**Vibración:** el mando vibra con golpes, turbos, aterrizajes, derrapes, barro, hielo, recarga y energía baja. La fuerza se elige en la fila
-Vibration de Options y de la pausa (Full, Soft u Off). Funciona en Brave, Chrome, Edge y Safari; Firefox no sabe hacer vibrar un mando.
+**Vibración:** el mando tiene dos motores. Mientras se rueda, el fino solo avisa de la adherencia; el grave lleva el derrape, el barro, el hielo, el roce
+con el muro y la recarga. Los golpes, los aterrizajes y el arranque del turbo dan un toque con los dos, y en el aire el fino acompaña el vuelo, muy suave. La fuerza de todo se elige en la fila Vibration de Options y de la pausa (Full, Soft
+u Off). Funciona en Brave, Chrome, Edge y Safari; Firefox no sabe hacer vibrar un mando.
+
+**Aviso de adherencia:** crece según se gasta el agarre en una curva y se corta en cuanto la nave derrapa; entonces entra el motor grave. Calla cuando no hay
+agarre que perder: en el aire, sobre hielo, con L o R mantenidos y a velocidades a las que esa nave no derrapa ni con la palanca a tope (por debajo de unos
+890 a 1020 km/h). En un volantazo no da tiempo a avisar: sirve para apurar una curva larga, no como alarma. Se ajusta en *Grip warning*, en Options y en la pausa:
+- **Warn me with:** *Controller*, *Sound* (un silbido que sube de tono; sirve con teclado, Firefox y teléfonos), *Both* u *Off*.
+- **It starts:** con qué parte del agarre gastada empieza: *Early* 55 %, *Medium* 65 %, *Late* 80 %.
+- **Strength:** *Light*, *Medium* o *Strong*, para la vibración y para el sonido.
+- **Show me:** una curva de prueba que pasa del límite, sin entrar en carrera. Con la palanca derecha del mando se hace a mano. En la barra, la raya amarilla es donde
+  empieza el aviso y la blanca, el límite.
+- **Vibrations you can bring back:** las que se han quitado para que no lo tapen, cada una con su interruptor: el zumbido del turbo, el pulso de energía baja, el temblor
+  por encima de 1000 km/h, el zumbido de L y R, y los dos motores a la vez en derrapes, muros y suelos.
 
 **Naves destruidas:** quedan en la pista, quemadas y humeando, hasta que acaba la carrera. Son solo imagen: no estorban. Cada rival
 que destruyes suma una estrella bajo los tiempos.
@@ -482,9 +518,9 @@ se conserva hasta que empieza otra carrera.
 | `src/original` | Lector del cartucho del jugador: el archivo (`cartridge`), los datos de cada pista (`courseData`) y su paso a circuito de este juego (`layout`) |
 | `src/generator` | Generador de pistas: parámetros (`traits`), códigos (`courseCode`), dibujo en planta (`layout`, `lap`), alturas, anchos, cruces y lo que lleva encima (`blueprint`; las bandas de salto, en `bands`, y los turbos y la energía a la carta, en `supplies`), y la inspección que comprueba que se puede correr (`inspector`) |
 | `src/editor` | Editor de pistas, sin nada de pantalla: lo que se guarda de una pista (`sketch`, `sketchFile`), cómo se convierte en circuito (`compile`) y al revés (`convert`), los cambios (`edit`), los avisos (`checker`) y la mesa que lo une todo, con lo que se puede deshacer (`workbench`). `relay` reparte turbos y energía por toda la vuelta |
-| `src/game` | De la portada a la carrera (`game`), una pista cargada y lo que se corre en ella (`session`), pistas (`courses`, `generatedCourses`, `ownCourses`, `originalCourses`), copas (`cups`), motor de cada nave en cada pista (`tunes`), quedar con alguien a distancia (`online`), modos, puesto de cada jugador (`seat`), alarma de energía, lo que se nota en el mando (`haptics`), marcas y ajustes |
+| `src/game` | De la portada a la carrera (`game`), una pista cargada y lo que se corre en ella (`session`), pistas (`courses`, `generatedCourses`, `ownCourses`, `lentCourses`, las que manda el otro a distancia, `originalCourses`), copas (`cups`), motor de cada nave en cada pista (`tunes`), quedar con alguien a distancia (`online`), modos, puesto de cada jugador (`seat`), alarma de energía, lo que se nota en el mando (`haptics`), el aviso de adherencia (`gripSense`; sus ajustes, en `gripFeel`, y la prueba, en `gripTrial`), marcas y ajustes |
 | `src/race` | Rivales con IA, dificultades, clasificación, choques, ataques y derribos |
-| `src/net` | Correr a distancia: conexión directa (`link`, `invite`), quedar con un código (`meeting`), la sala (`room`), la misma carrera en los dos equipos, que se rehace cuando una orden llega tarde (`netRace`, `memento`, `orders`), y su ida y vuelta (`wire`) |
+| `src/net` | Correr a distancia: conexión directa (`link`, `invite`), quedar con un código (`meeting`), la sala (`room`), la misma carrera en todos los equipos, que se rehace cuando una orden llega tarde (`sharedRace`, `memento`, `orders`), de dos (`netRace`, y su ida y vuelta en `wire`) o de muchos (`crowdRace`, `crowdWire`), y las salas de muchos (`party`, y su llamada al puente en `partyLink`). Lo común a las dos salas, en `lobby` |
 | `src/shipyard` | Naves propias, sin nada de pantalla: las piezas y lo que pesan (`catalogue`), el plano, su código y sus límites (`blueprint`), modelos y azar (`drafts`) y las que hay (`fleet`) |
 | `src/pack` | Los archivos del jugador que el juego no trae: dónde está cada uno, o la copia guardada en el navegador |
 | `web` | La página de entrada para publicarlo y lo que la prepara (`prepara.mjs`) |
@@ -492,7 +528,7 @@ se conserva hasta que empieza otra carrera.
 | `src/input` | Teclado y mandos, cuál lleva cada jugador (`hands`) y su vibración (`rumble`) |
 | `src/camera` | Cámara de persecución con inercia y FOV dinámico, cabina y plano de los restos; planos de presentación y de meta |
 | `src/rendering` | Three.js: pista, sobrecarga de los turbos (`overcharge`), envoltura de recarga (`chargeShell`), ciudad (`city`, `cityLife`), mar e islas (`sea`, `seaLife`, `islands`), nubes y ciudad esférica (`clouds`, `sphereCity`), aros y túnel de luz (`ringGates`, `lightTunnel`), el aspecto fiel de las pistas originales (`classic`: colores en `look`, cielo, horizonte, suelos, calzada, bordillos y lo que hay a los lados), cañón (`canyon`, `canyonTerrain`, `rock`), su estructura de montaña rusa (`trestle`) y su atardecer (`sunset`), looping, rampas y bandas de salto (`loopFrame`, `jumpRamps`, `leapBands`), bruma del abismo (`abyssMist`), hielo y barro (`groundView`), lago helado, coloso, excavación y aurora (`frozenLake`, `titan`, `glacier`, `icefield`, `aurora`), pantalla de salida (`startScreen`), hangar de la elección (`showroom`), ambiente, asfalto mojado (`wetRoad`, `stage`), naves (`ships/`: cada una se monta dos veces, con las planchas justas para verla de lejos y con todo el detalle para verla de cerca; de eso se encargan `refine`, que bisela los cantos, y `dress`, que pone planchas, registros y rejillas en relieve donde el diseño deja sitio), barra de energía (`energyBar`), cabina, restos (`wreckModel`, `wrecks`), fuego, estelas y explosiones |
-| `src/hud` | Indicadores de carrera, rótulos, minimapa, portada (`cover`, `titleScreen`), menú principal (`modeMenu`, con los carteles del jugador en `boardArt` y los de repuesto en `neon` y `pilotArt`), elección y ajuste de la nave (`hangar`, `shipCard`), elección de pista (`courseSelect`, `courseArt`) y de copa (`cupSelect`, con los escudos en `crests`), generador de pistas (`generatorScreen`, `codeEntry`), pistas originales (`originalScreen`), correr a distancia (`onlineScreen`), pistas propias y su editor (`ownScreen`, `editorScreen`, `planView`, `heightStrip`), carga (`loading`) y pantallas con opciones (`screens`) |
+| `src/hud` | Indicadores de carrera, rótulos, minimapa, portada (`cover`, `titleScreen`), menú principal (`modeMenu`, con los carteles del jugador en `boardArt` y los de repuesto en `neon` y `pilotArt`), elección y ajuste de la nave (`hangar`, `shipCard`), elección de pista (`courseSelect`, `courseArt`, y las favoritas con `favouriteStar`) y de copa (`cupSelect`, con los escudos en `crests`), generador de pistas (`generatorScreen`, `codeEntry`), pistas originales (`originalScreen`), correr a distancia (`onlineScreen`, y la lista de una sala grande en `crowdList`), pistas propias y su editor (`ownScreen`, `editorScreen`, `planView`, `heightStrip`), carga (`loading`) y pantallas con opciones (`screens`) |
 
 **Licencia:** el código, los modelos, las pistas y los dibujos son AGPL-3.0 ([LICENSE](../LICENSE)): quien publique una versión cambiada tiene que dar también su código. Las bibliotecas, la letra
 y los sonidos conservan la suya.

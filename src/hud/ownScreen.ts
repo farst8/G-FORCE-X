@@ -2,7 +2,8 @@ import { writeSketch } from '../editor/sketchFile';
 import type { CourseSpec } from '../game/courses';
 import { chooseFiles, readFile, saveFile } from '../game/files';
 import type { OwnCourse } from '../game/ownCourses';
-import { addOwn, dropOwn, duplicateOwn, findOwn, openOwn, ownCourses, ownSpec, plainOval } from '../game/ownCourses';
+import { forgetFavourite } from '../game/favourites';
+import { addOwn, dropOwn, duplicateOwn, findOwn, openOwn, ownCourses, nameOwn, ownSpec, plainOval } from '../game/ownCourses';
 import { marksOf } from '../game/marks';
 import type { Plan } from '../game/modes';
 import { formatTime } from '../game/records';
@@ -14,6 +15,7 @@ import { drawModel, fitCanvas, lengthOf, modelOf } from './courseArt';
 import { recordFacts } from './courseFacts';
 import './courses.css';
 import type { CourseActions } from './courseSelect';
+import { FavouriteStar, STAR_HINT } from './favouriteStar';
 import './generator.css';
 import type { MenuRow } from './menu';
 import { Menu } from './menu';
@@ -43,6 +45,7 @@ export class OwnScreen {
   private readonly root = document.createElement('div');
   private readonly model = document.createElement('canvas');
   private readonly name = document.createElement('h1');
+  private readonly star: FavouriteStar;
   private readonly about = document.createElement('p');
   private readonly facts = document.createElement('dl');
   private readonly title = document.createElement('h2');
@@ -58,13 +61,14 @@ export class OwnScreen {
 
   constructor(container: HTMLElement, private readonly settings: Settings, private readonly actions: OwnActions) {
     this.menu = new Menu([], actions.sound);
+    this.star = new FavouriteStar(this.name, actions.sound);
     this.root.className = 'courses generator own';
     this.root.hidden = true;
     this.model.className = 'model';
     this.notice.className = 'said';
     const list = Object.assign(document.createElement('div'), { className: 'list' }), sheet = Object.assign(document.createElement('section'), { className: 'sheet' });
     list.append(this.title, this.holder, this.notice);
-    sheet.append(this.name, this.about, this.facts, Object.assign(document.createElement('p'), { className: 'hint', innerHTML: '<span><kbd>A</kbd> Select <kbd class="b">B</kbd> Back <kbd class="key">Start</kbd> Controls</span>' }));
+    sheet.append(this.name, this.about, this.facts, Object.assign(document.createElement('p'), { className: 'hint', innerHTML: `<span><kbd>A</kbd> Select ${STAR_HINT} <kbd class="b">B</kbd> Back <kbd class="key">Start</kbd> Controls</span>` }));
     this.root.append(this.model, list, sheet);
     container.append(this.root);
     // Un archivo de pista también se puede soltar encima.
@@ -95,6 +99,10 @@ export class OwnScreen {
     }
     if (input.wasPressed('pause')) {
       actions.help();
+      return;
+    }
+    if (input.wasPressed('favourite')) {
+      this.star.toggle();
       return;
     }
     const { focus } = menu;
@@ -128,11 +136,12 @@ export class OwnScreen {
   }
 
   private rowsOf(page: Page): MenuRow[] {
-    const { settings, actions } = this, back = (to: Page): MenuRow => ({ label: 'Back', accept: () => this.turnTo(to) });
+    // Con alguien esperando en la sala no se hacen pistas: se elige una de las hechas.
+    const { settings, actions } = this, remote = (): boolean => this.plan.online === true, back = (to: Page): MenuRow => ({ label: 'Back', accept: () => this.turnTo(to) });
     switch (page) {
       case 'course': return [
         { label: 'Race this course', accept: () => { const { spec } = this; if (spec) actions.race(spec); } },
-        { label: 'Edit', accept: () => { if (this.chosen) actions.edit(this.chosen); } },
+        { label: 'Edit', accept: () => { if (this.chosen) actions.edit(this.chosen); }, hidden: remote },
         rivalsRow(settings, () => this.plan, (plan) => {
           this.plan = plan;
           actions.planned(plan);
@@ -161,7 +170,7 @@ export class OwnScreen {
       ];
       default: return [
         ...this.courses.map(({ id, sketch }): MenuRow => ({ label: sketch.name, accept: () => { this.chosen = id; this.turnTo('course'); } })),
-        { label: 'New course', accept: () => this.turnTo('fresh') },
+        { label: 'New course', accept: () => this.turnTo('fresh'), hidden: remote },
         { label: 'Open a file', accept: () => this.browse(), note: () => 'Or drop it here' },
         { label: 'Back', accept: actions.back },
       ];
@@ -202,7 +211,10 @@ export class OwnScreen {
   }
 
   private drop(): void {
-    if (this.chosen) dropOwn(this.chosen);
+    if (this.chosen) {
+      dropOwn(this.chosen);
+      forgetFavourite(nameOwn(this.chosen));
+    }
     this.chosen = null;
     this.turnTo('list');
     this.say('Deleted');
@@ -234,7 +246,7 @@ export class OwnScreen {
     this.title.classList.toggle('long', this.title.textContent.length > 16);
     this.root.style.setProperty('--neon', hex(neon));
     this.root.style.setProperty('--sky', hex(course?.theme.skyHorizon ?? 0x10203a));
-    this.name.textContent = name;
+    this.star.show(name, course);
     this.about.textContent = about;
     const facts: Array<readonly [string, string]> = [];
     if (course && own) {

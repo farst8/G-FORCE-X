@@ -11,6 +11,7 @@ import { buildCircuit } from '../track/circuitBuilder';
 import { LAPS } from '../race/race';
 import type { CourseSpec } from './courses';
 import { NEONS, SETTINGS, lapsFor, listOf, paceOf, thingsOf } from './generatedCourses';
+import { print } from './print';
 
 /** Las pistas propias se piden por su número, y llevan detrás una huella de cómo son: al cambiarlas, sus marcas dejan de valer. */
 const PREFIX = 'p-', KEY = 'pista-propia.';
@@ -108,6 +109,28 @@ export function duplicateOwn({ sketch, kmh }: OwnCourse): string | null {
   return addOwn({ ...sketch, name: `${base} ${n}` }, kmh);
 }
 
+/** Cómo es cada una, sin su nombre: para saber si ya se tiene. */
+const shapes = new WeakMap<OwnCourse, string>();
+function shapeOf(own: OwnCourse): string {
+  const shape = shapes.get(own) ?? writeSketch({ ...own.sketch, name: '' });
+  shapes.set(own, shape);
+  return shape;
+}
+
+/** ¿Está ya entre las propias, aunque se llame de otra manera? */
+export const hasOwn = (own: OwnCourse): boolean => [...all().values()].some((one) => shapeOf(one) === shapeOf(own));
+
+/**
+ * Guarda con las propias una pista hecha por otro jugador. Si puede ser, con el mismo número que tiene en su equipo: así las marcas que ya se hayan
+ * hecho en ella siguen valiendo. @returns si el navegador la ha podido guardar, o nada si ya no caben más
+ */
+export function takeOwn(own: OwnCourse): { readonly kept: boolean } | null {
+  const id = all().has(own.id) ? duplicateOwn(own) : all().size < MOST_OWN ? own.id : null;
+  if (id === null) return null;
+  if (id === own.id) return { kept: keepOwn(id, own.sketch, own.kmh) };
+  try { return { kept: localStorage.getItem(KEY + id) !== null }; } catch { return { kept: false }; }
+}
+
 /** Prepara una pista generada para el editor. */
 export function sketchFrom({ circuit, name, music, neon, theme }: CourseSpec): Sketch {
   const place = (Object.keys(SETTINGS) as Array<keyof typeof SETTINGS>).find((one) => SETTINGS[one].theme === theme);
@@ -126,13 +149,6 @@ export function plainOval(name: string): Sketch {
   };
 }
 
-/** Huella corta de un texto (FNV-1a). */
-function print(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return (hash >>> 0).toString(36);
-}
-
 /** Las últimas que se han construido, con el texto del que salieron. */
 const built = new Map<string, { readonly text: string; readonly spec: CourseSpec }>();
 const KEPT = 10;
@@ -140,17 +156,25 @@ const KEPT = 10;
 /** Ritmo de los rivales donde los pilotos de pruebas no han terminado. */
 const UNPROVEN_PACE = 0.92;
 
-/** Una pista propia lista para correrla o para enseñarla. */
-export function ownSpec({ id, sketch, kmh }: OwnCourse): CourseSpec {
-  const text = `${writeSketch(sketch)}/${kmh ?? ''}`, known = built.get(id);
-  if (known?.text === text) return known.spec;
+/** Lo que se corre en una pista hecha a mano, con un número suyo o de otro jugador. */
+export function specOf({ id, sketch, kmh }: Pick<OwnCourse, 'id' | 'sketch' | 'kmh'>, text = textOf({ sketch, kmh })): CourseSpec {
   const { circuit } = compile(sketch), track = buildCircuit(circuit), { name, neon, place, music, ...shape } = sketch;
   // Las marcas son del trazado: cambiarle el nombre, el color o la música no las borra. El sitio sí cuenta, porque hay edificios contra los que chocar.
   const marks = `${PREFIX}${id}-${print(writeSketch({ ...shape, place, name: '', neon: 0, music: 'muteCity' }))}`;
-  const laps = lapsFor(track.length), spec: CourseSpec = {
+  const laps = lapsFor(track.length);
+  return {
     id: `${PREFIX}${id}-${print(text)}`, name, neon, circuit, track, theme: SETTINGS[place].theme, music, seed: id, about: describe(sketch), pace: kmh === null ? UNPROVEN_PACE : paceOf(kmh), laps,
     lapKey: MARKS[0] + marks, raceKey: MARKS[1] + marks + (laps === LAPS ? '' : `-${laps}`),
   };
+}
+
+const textOf = ({ sketch, kmh }: Pick<OwnCourse, 'sketch' | 'kmh'>): string => `${writeSketch(sketch)}/${kmh ?? ''}`;
+
+/** Una pista propia lista para correrla o para enseñarla. */
+export function ownSpec(own: OwnCourse): CourseSpec {
+  const { id } = own, text = textOf(own), known = built.get(id);
+  if (known?.text === text) return known.spec;
+  const spec = specOf(own, text);
   built.delete(id);
   built.set(id, { text, spec });
   for (const old of built.keys()) {

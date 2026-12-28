@@ -45,6 +45,8 @@ export class Vehicle {
   /** Velocidad que llevaba al desaparecer: la heredan sus restos. */
   readonly finalVel = new Vec3();
   gripping = true;
+  /** Parte del agarre que ha gastado en este paso, de 0 a 1: pasada de ahí, derrapa. 0 si no hay nada que perder: sin agarre, sin gas o con el toque de gas, que lo asegura. */
+  gripLoad = 0;
   airborne = false;
   /** Hielo o barro bajo la nave. */
   ground: GroundKind | null = null;
@@ -159,6 +161,7 @@ export class Vehicle {
     this.boostTimer = this.padTimer = this.slideTurbo = this.gripTimer = this.slideSteps = this.strafePush = 0;
     this.wallHit = this.wallSide = this.strafeDir = 0;
     this.gripping = true;
+    this.gripLoad = 0;
     this.airborne = this.recharging = this.onPit = false;
     this.energy = this.stats.maxEnergy;
     this.status = 'racing';
@@ -344,7 +347,7 @@ export class Vehicle {
     if (rules.attackSlips && this.attack !== 'none') {
       rate = lerp(turnGrip, turnSlide, C.ATTACK_TURN_MIX);
     } else if (strafing) {
-      // Con L o R a la vez, o ya sin empuje lateral, se gira como derrapando (racer.c, driftAttackForce a 0).
+      // Con L y R a la vez, o ya sin empuje lateral, se gira como derrapando (racer.c, driftAttackForce a 0).
       if (this.strafePush !== 0 && rules.strafeTurn < 1) rate = lerp(turnGrip, turnSlide, rules.strafeTurn);
     } else if (this.gripping) {
       // Soltar el acelerador cierra un poco más el giro (racer.c, factor 0.125).
@@ -407,6 +410,7 @@ export class Vehicle {
   private applyGrip(input: DriveInput, accelerate: boolean, strafing: boolean): void {
     const jolted = this.jolted && this.rules.contactSlips;
     this.jolted = false;
+    this.gripLoad = 0;
     if (this.ground === 'ice') {
       this.gripping = false;
       this.slideSteps = 0;
@@ -424,6 +428,7 @@ export class Vehicle {
       this.gripping = true;
     } else {
       this.gripping = amount <= (this.gripping ? gripLimit : slideLimit);
+      if (this.gripping) this.gripLoad = amount / gripLimit;
     }
     if (this.gripTimer > 0) this.gripTimer--;
 

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GeneratorLog } from '../src/game/generatorLog';
+import { GripTrial } from '../src/game/gripTrial';
 import type { Plan } from '../src/game/modes';
 import { TRY_ALONE, TRY_RACE } from '../src/game/modes';
 import { addOwn, plainOval } from '../src/game/ownCourses';
@@ -75,7 +76,7 @@ describe('probar la pista que se está haciendo', () => {
 
   it('desde la pausa y los resultados se puede volver al editor y cambiar de nave', () => {
     const edit = vi.fn(), actions = {
-      edit, fullscreen: { offered: () => false, installable: () => false }, pack: { offered: false, contents: () => '', news: () => '', choose: quiet, forget: quiet }, sound: quiet,
+      edit, grip: { trial: () => new GripTrial(), play: quiet }, fullscreen: { offered: () => false, installable: () => false }, pack: { offered: false, contents: () => '', news: () => '', choose: quiet, forget: quiet }, sound: quiet,
     } as unknown as ScreenActions;
     const screens = new Screens(document.body, settings, actions), pause = document.querySelector('.screen.pause')!, results = document.querySelector('.screen.results')!;
     const offered = (plan: Plan, editing: Editing): [string[], string[]] => {

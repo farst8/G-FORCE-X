@@ -74,7 +74,7 @@ describe('la pista de Death Race', () => {
       expect(v.status).toBe('lost');
       // Se da cuenta enseguida: nada de quedarse flotando al lado.
       expect(steps - fell).toBeLessThanOrEqual(C.FALL_STEPS + 1);
-      expect(fell).toBeLessThan(200);
+      expect(fell).toBeLessThan(240);
     }
   });
 

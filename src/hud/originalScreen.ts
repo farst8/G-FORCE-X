@@ -14,6 +14,7 @@ import { drawModel, fitCanvas, lengthOf, modelOf } from './courseArt';
 import { recordFacts } from './courseFacts';
 import './courses.css';
 import { courseHeading, paintCrest } from './crests';
+import { FavouriteStar, STAR_HINT } from './favouriteStar';
 import type { CourseActions } from './courseSelect';
 import './generator.css';
 import type { MenuRow } from './menu';
@@ -38,6 +39,7 @@ export class OriginalScreen {
   private readonly root = document.createElement('div');
   private readonly model = document.createElement('canvas');
   private readonly name = document.createElement('h1');
+  private readonly star: FavouriteStar;
   private readonly about = document.createElement('p');
   private readonly facts = document.createElement('dl');
   private readonly title = document.createElement('h2');
@@ -59,6 +61,7 @@ export class OriginalScreen {
 
   constructor(container: HTMLElement, private readonly settings: Settings, private readonly actions: CourseActions) {
     this.menu = new Menu([], actions.sound);
+    this.star = new FavouriteStar(this.name, actions.sound);
     this.root.className = 'courses generator original';
     this.root.hidden = true;
     this.model.className = 'model';
@@ -76,7 +79,7 @@ export class OriginalScreen {
     this.row.className = 'crests';
     this.row.append(...this.crests);
     list.append(this.heading, this.title, this.row, this.holder, this.notice);
-    sheet.append(this.name, this.about, this.facts, Object.assign(document.createElement('p'), { className: 'hint', innerHTML: '<span><kbd>A</kbd> Select <kbd class="key">◂ ▸</kbd> Cup <kbd class="b">B</kbd> Back <kbd class="key">Start</kbd> Controls</span>' }));
+    sheet.append(this.name, this.about, this.facts, Object.assign(document.createElement('p'), { className: 'hint', innerHTML: `<span><kbd>A</kbd> Select <kbd class="key">◂ ▸</kbd> Cup ${STAR_HINT} <kbd class="b">B</kbd> Back <kbd class="key">Start</kbd> Controls</span>` }));
     this.root.append(this.model, list, sheet);
     container.append(this.root);
     // El archivo también se puede soltar encima.
@@ -111,6 +114,10 @@ export class OriginalScreen {
     }
     if (input.wasPressed('pause')) {
       actions.help();
+      return;
+    }
+    if (input.wasPressed('favourite')) {
+      if (page === 'list') this.star.toggle();
       return;
     }
     const { focus } = menu, across = Number(input.wasPressed('menuRight')) - Number(input.wasPressed('menuLeft'));
@@ -158,7 +165,8 @@ export class OriginalScreen {
   }
 
   private rowsOf(page: Page): MenuRow[] {
-    const { settings, actions } = this;
+    // A distancia, los rivales y el aspecto se eligen en la sala, y las pistas no se olvidan a medias.
+    const { settings, actions } = this, remote = (): boolean => this.plan.online === true;
     switch (page) {
       case 'empty': return [
         { label: 'Choose the file', accept: () => this.browse(), note: () => 'A .z64, .n64 or .v64 file. Or drop it here' },
@@ -171,7 +179,7 @@ export class OriginalScreen {
       default: return [
         ...originalCourses().slice(this.cup * PER_CUP, (this.cup + 1) * PER_CUP).map((course): MenuRow => ({ label: course.name, preview: true, accept: () => actions.race(course) })),
         {
-          label: 'Rivals', value: () => DIFFICULTIES[settings.difficulty].name, hidden: () => this.plan.mode === 'trial',
+          label: 'Rivals', value: () => DIFFICULTIES[settings.difficulty].name, hidden: () => remote() || this.plan.mode === 'trial',
           change: (d) => {
             settings.difficulty = (settings.difficulty + d + DIFFICULTIES.length) % DIFFICULTIES.length;
             actions.changed();
@@ -186,14 +194,14 @@ export class OriginalScreen {
           },
         },
         {
-          label: 'Look', value: () => SCENERIES[settings.scenery], note: () => SCENERY_NOTES[settings.scenery],
+          label: 'Look', value: () => SCENERIES[settings.scenery], note: () => SCENERY_NOTES[settings.scenery], hidden: remote,
           change: () => {
             settings.scenery = (settings.scenery + 1) % SCENERIES.length;
             actions.changed();
             this.menu.refresh();
           },
         },
-        { label: 'Forget these courses', accept: () => this.turnTo('sure') },
+        { label: 'Forget these courses', accept: () => this.turnTo('sure'), hidden: remote },
         { label: 'Back', accept: actions.back },
       ];
     }
@@ -241,7 +249,7 @@ export class OriginalScreen {
     this.crests.forEach((crest, i) => crest.classList.toggle('lit', i === this.cup));
     this.root.style.setProperty('--neon', hex(neon));
     this.root.style.setProperty('--sky', hex(spec?.theme.skyHorizon ?? 0x10203a));
-    this.name.textContent = name;
+    this.star.show(name, spec);
     this.about.textContent = about;
     const facts: Array<readonly [string, string]> = [];
     if (spec) facts.push(['Length', lengthOf(spec)], ...recordFacts(spec, settings, plan.mode));

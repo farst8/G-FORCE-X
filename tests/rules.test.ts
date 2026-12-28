@@ -10,7 +10,7 @@ import { Vec3 } from '../src/math/vec3';
 import * as C from '../src/physics/constants';
 import { BALANCED, computeStats } from '../src/physics/machine';
 import type { Rules } from '../src/physics/rules';
-import { ORIGINAL_RULES, OWN_RULES, RULES } from '../src/physics/rules';
+import { ORIGINAL_RULES, OWN_RULES, PILOT_RULES, RULES, rivalRules } from '../src/physics/rules';
 import { Vehicle } from '../src/physics/vehicle';
 import { DIFFICULTIES } from '../src/race/difficulty';
 import { Race } from '../src/race/race';
@@ -61,10 +61,43 @@ describe('físicas del original', () => {
     expect(new Race(metro, [stats], DIFFICULTIES[0], { rivals: 0 }).rules).toBe(OWN_RULES);
   });
 
-  it('con L o R se gira menos que en las nuestras mientras empujan de lado, y lo mismo sin tocarlos', () => {
-    const [own, original] = RULES.map((rules) => turned(rolling(rules), { steer: 1, strafeRight: true }));
-    expect(original).toBeLessThan(own - 5);
-    expect(turned(rolling(ORIGINAL_RULES), { steer: 1 })).toBeCloseTo(turned(rolling(OWN_RULES), { steer: 1 }), 6);
+  it('L y R se agarran y giran igual en las nuestras, a cualquier velocidad y hacia los dos lados', () => {
+    for (const kmh of [500, 700, 1000, 1300]) for (const input of [{ steer: 1 }, { steer: 1, strafeRight: true }, { steer: 0.5, strafeRight: true }, { steer: 1, strafeLeft: true }, { strafeRight: true }, { steer: 1, strafeLeft: true, strafeRight: true }]) {
+      const [own, original] = RULES.map((rules) => {
+        const v = rolling(rules, kmh), turn = turned(v, input);
+        return [turn, v.localLateral, v.kmh];
+      });
+      own.forEach((value, i) => expect(value).toBeCloseTo(original[i], 6));
+    }
+  });
+
+  it('con R del lado de la curva se gira más que sin ella, y al soltarla la nave se recupera en menos de la mitad que con el giro de antes', () => {
+    expect(turned(rolling(OWN_RULES), { steer: 1, strafeRight: true })).toBeGreaterThan(turned(rolling(OWN_RULES), { steer: 1 }) + 20);
+    const [now, before] = [OWN_RULES, PILOT_RULES].map((rules) => {
+      const v = rolling(rules, 1000);
+      for (let i = 0; i < 20; i++) v.step({ ...drive, steer: 1, strafeRight: true });
+      const slide = Math.abs(v.localLateral);
+      let steps = 0;
+      for (; !v.gripping && steps < 120; steps++) v.step(drive);
+      return { slide, steps };
+    });
+    expect(now.slide).toBeLessThan(before.slide / 2);
+    expect(now.steps).toBeLessThan(before.steps / 2);
+  });
+
+  it('las naves que lleva el juego giran con L y R como siempre: de eso dependen los niveles y las pistas de los códigos', () => {
+    const race = new Race(metro, [stats], DIFFICULTIES[1], { rivals: 1 }), speeds = race.ships.map((ship) => {
+      const v = new Vehicle(plane, stats, ship['rules']);
+      v.reset(2000);
+      v.vel.copy(v.basis.forward).scale(30);
+      return turned(v, { steer: 1, strafeRight: true });
+    });
+    expect(speeds[1]).toBeGreaterThan(speeds[0] + 30);
+    expect({ ...PILOT_RULES, strafeTurn: OWN_RULES.strafeTurn }).toEqual(OWN_RULES);
+    expect(PILOT_RULES.strafeTurn).toBe(1);
+    expect([rivalRules(OWN_RULES), rivalRules(ORIGINAL_RULES)]).toEqual([PILOT_RULES, ORIGINAL_RULES]);
+    // En línea se guarda y se recupera toda la carrera: lo que no cambia va congelado (net/memento.ts).
+    expect(Object.isFrozen(PILOT_RULES)).toBe(true);
   });
 
   it('un golpe sin L ni R mantenidos no quita el agarre', () => {

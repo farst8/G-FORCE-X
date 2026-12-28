@@ -126,7 +126,7 @@ export class Overcharge {
       this.to.set(n.x + (hash(seed + 1) - 0.5) * 70 * size, n.y + (hash(seed + 2) - 0.25) * 34 * size, n.z + (45 + 70 * hash(seed + 3)) * size);
       this.bolt(batch, view, seed, 11 * size, few ? 4 : 6, 0.62 * level, few);
     }
-    if (v.height > GROUND_REACH || v.height < -1 || v.aloft || v.status === 'falling') return;
+    if (batch.mirrored || v.height > GROUND_REACH || v.height < -1 || v.aloft || v.status === 'falling') return;
     for (let i = 0; i < (few ? 1 : 2); i++) {
       // Descargas al asfalto, con su mancha de luz donde tocan.
       const seed = this.seed(i + 40), side = hash(seed) < 0.5 ? -1 : 1;

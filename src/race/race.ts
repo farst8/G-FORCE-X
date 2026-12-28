@@ -4,7 +4,7 @@ import * as C from '../physics/constants';
 import type { MachineStats } from '../physics/machine';
 import { computeStats } from '../physics/machine';
 import type { Rules } from '../physics/rules';
-import { OWN_RULES } from '../physics/rules';
+import { OWN_RULES, rivalRules } from '../physics/rules';
 import { Vehicle } from '../physics/vehicle';
 import { Autopilot } from '../track/autopilot';
 import { CornerLimits } from '../track/cornerLimits';
@@ -107,6 +107,8 @@ export class Race {
   private readonly drivers: readonly RivalDriver[];
   /** Quien lleva la nave de cada jugador después de la meta. */
   private readonly pilots: readonly Autopilot[];
+  /** A cuánto se puede ir en cada sitio. */
+  private readonly corners: CornerLimits;
   private readonly random: () => number;
   private readonly pace: number;
   private readonly field: RaceField & { clock: number };
@@ -137,14 +139,14 @@ export class Race {
     this.pilots = stats.map(() => new Autopilot(track));
     // Un segundo jugador ocupa el sitio del primer rival: los demás conservan su número.
     const entries = RIVALS.slice(extra, extra + rivals);
-    const corners = new CornerLimits(track, rules.freeFlight), beside = track.side ? new CornerLimits(track.side.track, rules.freeFlight) : undefined;
+    const corners = this.corners = new CornerLimits(track, rules.freeFlight), beside = track.side ? new CornerLimits(track.side.track, rules.freeFlight) : undefined;
     this.drivers = entries.map(() => new RivalDriver(track, corners, random, hunt, rules, beside));
     const machine = (ship: number): MachineStats => {
       if (!hunt) return computeStats(SHIPS[ship], SHIPS[ship].engine);
       const own = computeStats(SHIPS[ship], random() * HUNTED_ENGINE);
       return { ...own, maxEnergy: own.maxEnergy * HUNTED_ENERGY };
     };
-    this.ships = [...stats.map((own) => new Vehicle(track, own, rules)), ...entries.map((r) => new Vehicle(track, machine(r.ship), rules))];
+    this.ships = [...stats.map((own) => new Vehicle(track, own, rules)), ...entries.map((r) => new Vehicle(track, machine(r.ship), rivalRules(rules)))];
     this.racers = this.ships.map((v, i) => createRacer(i, v));
     this.standings = new Standings(this.racers, track.length, laps);
     this.field = { racers: this.racers, players: this.racers.slice(0, this.players), laps, clock: 0 };
@@ -174,7 +176,8 @@ export class Race {
   /**
    * Nueva parrilla: los rivales se barajan un poco, y ese orden dice lo bueno que será hoy cada uno.
    * @param lead pasos de espera antes del 3, mientras llega la pantalla de la salida
-   * @param line quién sale en cada puesto, del primero al último; sin decirlo, los rivales por su orden y los jugadores detrás, a la par si son dos
+   * @param line quién sale en cada puesto, del primero al último; sin decirlo, los rivales por su orden y los jugadores detrás: a la par si son
+   * dos y, si son más, en las filas de siempre y por sorteo
    */
   reset(lead = 0, line: readonly number[] | null = null): void {
     const { players } = this, grid = this.racers.slice(players);
@@ -184,7 +187,8 @@ export class Race {
     if (line) line.forEach((id, row) => place(this.racers[id], row));
     else {
       grid.forEach((r, i) => place(r, i));
-      this.field.players.forEach((r, i) => place(r, grid.length, players === 1 ? undefined : i * 2 - 1));
+      if (players > 2) this.draw(this.field.players).forEach((r, i) => place(r, grid.length + i));
+      else this.field.players.forEach((r, i) => place(r, grid.length, players === 1 ? undefined : i * 2 - 1));
     }
     this.standings.reset();
     const hunters = Math.min(this.level.hunters, this.drivers.length);
@@ -203,6 +207,16 @@ export class Race {
     this.credit.fill(0);
     this.exploded.fill(false);
     this.burning.fill(0);
+  }
+
+  /** Los mismos, en un orden al azar. */
+  private draw(racers: readonly Racer[]): Racer[] {
+    const drawn = [...racers];
+    for (let i = drawn.length - 1; i > 0; i--) {
+      const k = Math.floor(this.random() * (i + 1));
+      [drawn[i], drawn[k]] = [drawn[k], drawn[i]];
+    }
+    return drawn;
   }
 
   /** Tras `reset`, coloca a los jugadores en otro sitio, ya en marcha, y da la salida en el paso siguiente. */
@@ -234,7 +248,7 @@ export class Race {
         continue;
       }
       const previousS = v.s;
-      const command = r.id >= players ? this.drivers[r.id - players].drive(r, this.field, this.level) : r.finishSteps > 0 ? this.pilots[r.id].drive(v, 0, this.track.gapAhead(v.s, COOLDOWN_RUN_UP) ? COOLDOWN_LEAP_KMH : COOLDOWN_KMH) : inputs[r.id] ?? this.pilots[r.id].drive(v);
+      const command = r.id >= players ? this.drivers[r.id - players].drive(r, this.field, this.level) : r.finishSteps > 0 ? this.pilots[r.id].drive(v, 0, this.track.gapAhead(v.s, COOLDOWN_RUN_UP) ? COOLDOWN_LEAP_KMH : COOLDOWN_KMH) : inputs[r.id] ?? this.pilots[r.id].drive(v, 0, this.corners.at(v.s) * C.KMH_PER_UNIT);
       // Quien no la encendió durante la cuenta sale desde el suelo.
       if (command.accelerate) this.wake(v, r.id);
       v.step(command);
@@ -306,7 +320,7 @@ export class Race {
     const { players } = this.field;
     for (const { id, finishSteps, position } of players) if (finishSteps === this.clock) this.events.push({ type: 'finish', player: id, position });
     const leader = players.find((r) => r.position === 1 && r.finishSteps === 0)?.id ?? -1;
-    if (leader >= 0 && leader !== this.leader && this.drivers.length > 0 && !this.hunt && this.clock > LEAD_MIN_STEPS) this.events.push({ type: 'lead', player: leader });
+    if (leader >= 0 && leader !== this.leader && this.racers.length > 1 && !this.hunt && this.clock > LEAD_MIN_STEPS) this.events.push({ type: 'lead', player: leader });
     this.leader = leader;
   }
 

@@ -16,9 +16,9 @@ import type { Track } from '../src/track/track';
 const SEED = 4711, LEAD = 40;
 const stats = (players: number) => [5, 12, 20].slice(0, players).map((ship) => computeStats(SHIPS[ship], SHIPS[ship].engine));
 
-function newRace(track: Track, players: number, laps = 1) {
+function newRace(track: Track, players: number, laps = 1, rivals?: number) {
   const dice = rollDice(SEED);
-  return { dice, race: new Race(track, stats(players), DIFFICULTIES[2], { random: dice, laps }) };
+  return { dice, race: new Race(track, stats(players), DIFFICULTIES[2], { random: dice, laps, ...(rivals === undefined ? {} : { rivals }) }) };
 }
 
 /** Un jugador nervioso: el piloto automático, con volantazos, golpes y trompos que nadie puede adivinar. */
@@ -47,8 +47,8 @@ const placesOf = (race: { readonly ships: Race['ships'] }): number[] => race.shi
 interface Parcel { readonly at: number; readonly to: number; readonly from: number; readonly first: number; readonly orders: readonly number[] }
 
 /** Corre la misma carrera en varios equipos, con una red que retrasa y pierde paquetes. */
-function runTogether(track: Track, players: number, steps: number, { delay = 6, jitter = 4, loss = 0.1, laps = 1, nerves = 90, each }: { delay?: number; jitter?: number; loss?: number; laps?: number; nerves?: number; each?: (nets: readonly NetRace[], events: readonly RaceEvent[][]) => void }) {
-  const nets = Array.from({ length: players }, (_, me) => { const { race, dice } = newRace(track, players, laps); return new NetRace(race, track, dice, SEED, me); });
+function runTogether(track: Track, players: number, steps: number, { delay = 6, jitter = 4, loss = 0.1, laps = 1, nerves = 90, rivals, each }: { delay?: number; jitter?: number; loss?: number; laps?: number; nerves?: number; rivals?: number; each?: (nets: readonly NetRace[], events: readonly RaceEvent[][]) => void }) {
+  const nets = Array.from({ length: players }, (_, me) => { const { race, dice } = newRace(track, players, laps, rivals); return new NetRace(race, track, dice, SEED, me); });
   const drivers = nets.map((_, me) => nervous(track, nerves + me)), weather = seededRandom(5), heard: RaceEvent[][] = nets.map(() => []), parcels: Parcel[] = [];
   let most = 0, waits = 0;
   for (const net of nets) net.reset(LEAD);
@@ -148,6 +148,24 @@ describe('una carrera en varios equipos', () => {
     }
     expect(nets[0].final.length).toBe(30);
     expect(nets[1].final.map(({ id, ...rest }) => ({ id: id > 1 ? id : 1 - id, ...rest }))).toEqual(nets[0].final);
+  }, 60_000);
+
+  it('sin rivales corren solo los jugadores, con la misma llegada en los dos', () => {
+    const track = trackOf(findCourse('ocho')), { nets } = runTogether(track, 2, 3400, { laps: 1, nerves: 20, rivals: 0 });
+    expect(nets.map((net) => [net.ships.length, net.racers.length])).toEqual([[2, 2], [2, 2]]);
+    expect(nets[0].sumAt(3300)).toBe(nets[1].sumAt(3300));
+    expect(nets[0].final.map(({ id }) => id).sort()).toEqual([0, 1]);
+    expect(nets[1].final.map(({ id, ...rest }) => ({ id: 1 - id, ...rest }))).toEqual(nets[0].final);
+    // Sigue habiendo a quien adelantar, y se dice.
+    const { race } = newRace(track, 2, 3, 0), pilots = [0, 1].map(() => new Autopilot(track)), leads: number[] = [];
+    race.reset(LEAD);
+    while (race.clock < 2400) {
+      // El primero se para a mitad de camino.
+      race.step(pilots.map((pilot, i) => (i === 0 && race.clock > 1200 ? neutralInput() : pilot.drive(race.ships[i]))));
+      for (const event of race.events) if (event.type === 'lead') leads.push(event.player);
+      race.events.length = 0;
+    }
+    expect(leads.at(-1)).toBe(1);
   }, 60_000);
 
   it('si un jugador se va, su nave sigue en carrera', () => {

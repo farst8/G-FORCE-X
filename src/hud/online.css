@@ -19,9 +19,10 @@
 
 .online .model { left: 30em; width: auto; right: 0; top: 38dvh; height: 46dvh; }
 .online .pilots { position: absolute; left: 32em; right: 3em; top: 2.4em; display: grid; grid-template-columns: 1fr 1fr; gap: 1.6em; }
-.online .pilot { position: relative; box-sizing: border-box; min-width: 0; height: 19em; padding: 1.2em 1.5em; background: linear-gradient(100deg, #0b0f1ef0 30%, color-mix(in srgb, var(--paint, #6d779b) 26%, #0b0f1e)); box-shadow: inset 0 0.25em 0 color-mix(in srgb, var(--paint, #6d779b) 80%, #fff); overflow: hidden; }
-.online .pilot .picture { position: absolute; right: -2em; bottom: -2.6em; width: 32em; }
-.online .pilot canvas { display: block; width: 100%; height: auto; }
+/* Las dos naves, en el lienzo del hangar: cada ficha es una ventana a la suya, oscurecida por donde se lee. */
+.online .lounge > canvas { position: absolute; inset: 0; pointer-events: none; }
+.online .pilot { position: relative; box-sizing: border-box; min-width: 0; height: 19em; padding: 1.2em 1.5em; background: linear-gradient(100deg, #0b0f1ee6 12%, #0b0f1e00 56%); box-shadow: inset 0 0.25em 0 color-mix(in srgb, var(--paint, #6d779b) 80%, #fff); overflow: hidden; cursor: grab; touch-action: none; }
+.online .pilot:active { cursor: grabbing; }
 .online .pilot h3 { position: relative; font-size: 2.6em; line-height: 1.1; font-weight: 800; letter-spacing: -0.02em; text-shadow: 0 0 0.3em #04050f; }
 .online .pilot .ship { position: relative; margin-top: 0.2em; font-size: 1.2em; font-weight: 500; color: #dfe4f2; text-shadow: 0 0 0.4em #04050f; }
 .online .pilot .state { position: absolute; left: 1.05em; bottom: 0.9em; padding: 0.3em 0.75em; font-size: 1.45em; font-weight: 800; background: #1d2647; color: #dfe4f2; }
@@ -32,3 +33,28 @@
 .online .terms dl { display: flex; flex-wrap: wrap; gap: 0.7em 2.6em; margin-top: 0.9em; font-size: 1.2em; }
 .online .terms dt { color: #c6cde0; font-weight: 500; }
 .online .terms dd { font-size: 1.35em; }
+
+/* Sala de muchos: en vez de las dos fichas, una lista con el retrato de cada nave. */
+.online .crowd { position: absolute; left: 32em; right: 3em; top: 2.2em; }
+.online .crowd header { display: flex; align-items: baseline; gap: 0 1.4em; flex-wrap: wrap; margin-bottom: 1.2em; }
+.online .crowd strong { font-size: 4.6em; line-height: 1; font-weight: 800; letter-spacing: 0.08em; color: #fff; text-shadow: 0 0 0.35em var(--neon), 0 0 0.08em var(--neon); user-select: text; }
+.online .crowd header span { font-size: 1.7em; font-weight: 700; color: #dfe4f2; }
+.online .crowd .news { min-height: 0; font-size: 1.5em; }
+.online .crowd ul { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.6em; margin: 0; padding: 0; list-style: none; }
+.online .guest { position: relative; box-sizing: border-box; min-width: 0; height: 5.7em; display: grid; grid-template-columns: 7em 1fr; align-items: center; gap: 0.7em; padding: 0 0.7em 0 0.3em; background: linear-gradient(100deg, color-mix(in srgb, var(--paint, #6d779b) 26%, #0b0f1e), #0b0f1ee6 70%); box-shadow: inset 0.25em 0 0 color-mix(in srgb, var(--paint, #6d779b) 80%, #fff); overflow: hidden; }
+.online .guest canvas { width: 7em; height: 4.4em; object-fit: contain; }
+.online .guest .who { min-width: 0; display: grid; align-self: start; padding-top: 0.7em; }
+.online .guest :is(b, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.online .guest b { font-size: 1.4em; line-height: 1.15; font-weight: 800; color: #fff; }
+.online .guest small { font-size: 1.05em; font-weight: 500; color: #c6cde0; }
+.online .guest .state { position: absolute; right: 0; bottom: 0; padding: 0.15em 0.6em; font-size: 1.05em; font-weight: 800; background: #1d2647; color: #dfe4f2; }
+.online .guest.ready .state { background: #2f9e44; color: #fff; }
+.online .guest.host .state { background: #ffc61a; color: #0b0f1e; }
+.online .guest.racing { opacity: 0.6; }
+.online .guest.me { outline: 0.15em solid #fff; outline-offset: -0.15em; }
+.online .crowd.few ul { grid-template-columns: repeat(4, 1fr); gap: 0.9em; }
+.online .crowd.few .guest { height: 11em; grid-template-columns: 1fr; align-content: start; gap: 0; padding: 0 0.9em; }
+.online .crowd.few .guest canvas { width: 100%; height: 7em; }
+.online .crowd.few .guest .who { padding: 0; }
+.online.crowded .model { top: 48dvh; height: 38dvh; }
+.online.crowded .link { left: auto; right: 2.6em; top: auto; bottom: 1.6em; }

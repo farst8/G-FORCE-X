@@ -83,7 +83,7 @@ export const holdOf = ({ turn, on, hold }: Pick<Twist, 'turn' | 'on' | 'hold'>):
 const EDGE_BEND = 1 / 5000;
 /** Lo que tiene que medir para que no pase, según el semiancho de la calzada. Con las entradas y salidas suaves de circuitBuilder.ts, lo que más se dobla un giro de `a` radianes en `l` unidades es π²·a / 2l². */
 export const smoothTwist = (twist: Pick<Twist, 'turn' | 'on' | 'hold'>, half: number): number =>
-  holdOf(twist) + sweepsOf({ turn: twist.turn / 360, on: twist.on }).reduce((long, turns) => long + Math.sqrt((turns * Math.PI ** 3 * half) / EDGE_BEND), 0);
+  holdOf(twist) + sweepsOf({ turn: twist.turn / 360, on: twist.on }).reduce((long, turns) => long + Math.sqrt((turns * Math.PI * Math.PI * Math.PI * half) / EDGE_BEND), 0);
 /** Lo que necesita una calzada con ese peralte, en radianes, para enderezarse sin que pase. */
 export const smoothLean = (bank: number, half: number): number => Math.sqrt((bank * exact.square(Math.PI) * half) / 2 / EDGE_BEND);
 export const isSharp = (twist: Twist, half: number): boolean => twist.length < smoothTwist(twist, half);

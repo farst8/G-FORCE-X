@@ -23,6 +23,8 @@ export const GRIP_TAP_STEPS = 30;
 export const STRAFE_FORCE = 1;
 /** Velocidad lateral a la que el empuje L/R se anula. */
 export const STRAFE_MAX_LATERAL = 8;
+/** Mientras L o R empujan se gira más que con agarre, pero no tanto como derrapando: esta parte de la diferencia (racer.c, factor 0.4). */
+export const STRAFE_TURN_MIX = 0.4;
 /** Empuje de motor que se pierde al derrapar y al girar. */
 export const STRAFE_THRUST_LOSS = 0.16;
 export const TURN_THRUST_LOSS = 0.5;

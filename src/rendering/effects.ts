@@ -31,6 +31,9 @@ interface Ground { readonly up: Vec3; readonly at: Vec3 }
 export class Effects {
   readonly group = new THREE.Group();
   private readonly batch = new SpriteBatch();
+  /** Las mismas luces, vistas en un suelo pulido. */
+  private reflection: SpriteBatch | null = null;
+  private floor = 0;
   private readonly particles = new Particles();
   private readonly ships: readonly ShipEffects[];
   private readonly debrisMesh = new THREE.InstancedMesh(
@@ -64,6 +67,17 @@ export class Effects {
     this.debrisMesh.frustumCulled = false;
     this.debrisMesh.count = 0;
     this.group.add(this.debrisMesh, this.batch.mesh);
+  }
+
+  /**
+   * Las refleja en un suelo llano y pulido.
+   * @param floor altura del suelo, que no debe tapar lo que se dibuje después por debajo; @param shine parte de la luz que devuelve; @param order turno de dibujo, después del suelo
+   */
+  reflectOn(floor: number, shine: number, order: number): void {
+    this.floor = floor;
+    this.reflection = new SpriteBatch(this.batch, shine);
+    this.reflection.mesh.renderOrder = order;
+    this.group.add(this.reflection.mesh);
   }
 
   /** Tras cambiar el aspecto de una nave en `looks`. */
@@ -267,15 +281,13 @@ export class Effects {
       this.at.copy(s.pos).addScaled(s.wind, t - 1);
       this.batch.quad(s.kind, this.at, this.a.copy(s.a).scale(r), this.offset.copy(s.b).scale(r), s.color, (1 - age) ** (s.kind === SPRITE.ring ? 1 : 1.6) * 0.9);
     }
-    const eye = camera.position;
-    vehicles.forEach((v, i) => {
-      const { pos, group } = views[i];
-      if (!group.visible) return;
-      const dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z;
-      this.ships[i].draw(this.batch, views[i], v, Math.sqrt(dx * dx + dy * dy + dz * dz), t);
-    });
-    this.particles.draw(this.batch, t);
+    this.drawLights(this.batch, camera, vehicles, views, t);
     this.batch.end();
+    if (this.reflection) {
+      this.reflection.begin(camera, this.floor);
+      this.drawLights(this.reflection, camera, vehicles, views, t);
+      this.reflection.end();
+    }
 
     let count = 0;
     for (const d of this.debris) {
@@ -290,6 +302,17 @@ export class Effects {
     this.debrisMesh.count = count;
     this.debrisMesh.instanceMatrix.needsUpdate = true;
     if (this.debrisMesh.instanceColor) this.debrisMesh.instanceColor.needsUpdate = true;
+  }
+
+  /** Los motores de cada nave y las chispas sueltas. */
+  private drawLights(batch: SpriteBatch, { position: eye }: THREE.Camera, vehicles: readonly Vehicle[], views: readonly ShipView[], t: number): void {
+    vehicles.forEach((v, i) => {
+      const { pos, group } = views[i];
+      if (!group.visible) return;
+      const dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z;
+      this.ships[i].draw(batch, views[i], v, Math.sqrt(dx * dx + dy * dy + dz * dz), t);
+    });
+    this.particles.draw(batch, t);
   }
 
   /** Bocanada de fuego o humo con volumen. */

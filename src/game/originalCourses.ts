@@ -9,6 +9,7 @@ import type { Theme } from '../rendering/palette';
 import { ABYSS_NIGHT, CANYON_DUSK, CITY_NIGHT, CLOUD_NIGHT, DISTRICT_NIGHT, EMBER_NIGHT, GLACIER_NIGHT, HUSH_NIGHT, OCEAN_NIGHT, SAND_DUSK } from '../rendering/palette';
 import type { CourseSpec } from './courses';
 import { listOf, thingsOf } from './generatedCourses';
+import { print } from './print';
 
 /**
  * Las pistas originales, leídas del cartucho de quien juega. El juego no las trae: hasta que se elige el archivo, este apartado está
@@ -85,6 +86,7 @@ function specOf(layout: OriginalLayout, index: number): CourseSpec {
 const NONE: readonly CourseSpec[] = [];
 /** Las que hay, o nulo si aún no se ha mirado en el navegador. */
 let courses: readonly CourseSpec[] | null = null;
+let mark = '';
 
 const pack = (bytes: Uint8Array): string => {
   let text = '';
@@ -100,6 +102,7 @@ export function originalCourses(): readonly CourseSpec[] {
   try {
     const saved = localStorage.getItem(KEY);
     courses = (saved ? readLayouts(unpack(saved))?.map(specOf) : null) ?? NONE;
+    if (saved && courses.length > 0) mark = print(saved);
   } catch { /* Sin almacenamiento, o con lo guardado estropeado, hay que elegir el archivo otra vez. */ }
   return courses;
 }
@@ -108,6 +111,9 @@ export function originalCourse(id: string): CourseSpec | null {
   const index = originalIndexOf(id);
   return index === null ? null : originalCourses()[index] ?? null;
 }
+
+/** Huella de las que hay, para saber si las de otro equipo son las mismas sin enseñar nada de ellas; vacía si no hay ninguna. */
+export const originalsMark = (): string => (originalCourses().length > 0 ? mark : '');
 
 /** Cómo ha ido la lectura de un cartucho. */
 export type Import = { readonly problem: string } | { readonly kept: boolean };
@@ -123,9 +129,11 @@ function keep(reading: Reading): Import {
   if ('problem' in reading) return reading;
   const layouts = readLayouts(reading.bytes);
   if (!layouts) return { problem: 'The courses in that file have been changed or are damaged' };
+  const text = pack(reading.bytes);
   courses = layouts.map(specOf);
+  mark = print(text);
   try {
-    localStorage.setItem(KEY, pack(reading.bytes));
+    localStorage.setItem(KEY, text);
     return { kept: true };
   } catch { return { kept: false }; }
 }

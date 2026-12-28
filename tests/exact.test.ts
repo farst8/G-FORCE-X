@@ -59,10 +59,12 @@ describe('una pista es la misma en todos los navegadores', () => {
 
   it('nada de lo que decide una pista usa funciones que cambian de un navegador a otro', () => {
     const loose = /Math\.(?:a?sinh?|a?cosh?|a?tanh?|atan2|hypot|pow|cbrt|exp|expm1|log|log2|log10|log1p)\b|(?<!BigInt\([^)]*\) |\dn )\*\* /;
-    for (const folder of ['generator', 'track', 'physics']) for (const file of readdirSync(join('src', folder))) {
-      readFileSync(join('src', folder, file), 'utf8').split('\n').forEach((line, i) => {
+    // Las del cartucho y las hechas a mano también se corren a distancia: cada equipo construye la suya.
+    const files = [...['generator', 'track', 'physics', 'original'].flatMap((folder) => readdirSync(join('src', folder)).map((file) => join(folder, file))), ...['compile', 'edit', 'sketch', 'sketchFile'].map((name) => join('editor', `${name}.ts`))];
+    for (const file of files) {
+      readFileSync(join('src', file), 'utf8').split('\n').forEach((line, i) => {
         const code = line.replace(/\/\*.*?\*\//g, '').replace(/\/\/.*$/, '');
-        if (!/^\s*(?:\/\*)?\*/.test(code)) expect(loose.test(code), `${folder}/${file}:${i + 1}: ${line.trim()}`).toBe(false);
+        if (!/^\s*(?:\/\*)?\*/.test(code)) expect(loose.test(code), `${file}:${i + 1}: ${line.trim()}`).toBe(false);
       });
     }
   });

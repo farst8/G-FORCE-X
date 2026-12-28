@@ -29,7 +29,7 @@ Nothing to install. On a computer, play with a keyboard or a controller. On a ph
 - **Time Attack:** the course all to yourself, against the ghost of your best race.
 - **Death Race:** you against 29 rivals inside the Kill Box. It ends when nobody else is left.
 - **VS Battle:** two players on a split screen, with 28 rivals.
-- **Online Race:** make a room, send its six-letter code to a friend and race. The two devices talk to each other directly, with no game server; if your networks refuse that, a small bridge (the `bridge/` folder, a free Cloudflare Worker) passes the race along.
+- **Online Race:** make a room, send its six-letter code to a friend and race, with computer rivals or just the two of you. You can race on the courses you make, and your friend can keep them. The two devices talk to each other directly, with no game server; if your networks refuse that, a small bridge (the `bridge/` folder, a free Cloudflare Worker) passes the race along. A *big room* takes up to 30 players, all in the same race: everything goes through the bridge, and nobody waits for anybody with a bad connection.
 - **Course Generator and Course Editor:** a new course every time, shared with a short code, or one built by you, piece by piece: loops, tubes, jumps over the void, twists and corners banked as far as you like. Ask for leap bands to cut corners through the air, for more or fewer boosts, easy or hard to chain, and for as many energy zones as you like.
 - **Ship Builder:** your own ship, part by part, to race in any mode.
 
@@ -95,7 +95,7 @@ npm run build   # writes index.html: the whole game in one file, opens with a do
 
 It is written in TypeScript with [three.js](https://threejs.org) and [Vite](https://vite.dev). Physics, track, input, camera, rendering and on-screen display live in separate folders under `src`. The code comments and the [full manual](docs/MANUAL.md) are in Spanish.
 
-To play online, both players need the same version: it is the six-character number at the bottom left of the menu.
+To play online, everybody needs the same version: it is the six-character number at the bottom left of the menu.
 
 ## Your own music and pictures
 

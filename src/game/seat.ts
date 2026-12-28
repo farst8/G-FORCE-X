@@ -13,6 +13,9 @@ import type { GameRenderer } from '../rendering/gameRenderer';
 import { Autopilot } from '../track/autopilot';
 import type { Track } from '../track/track';
 import { EnergyAlarm } from './energyAlarm';
+import type { GripFeel } from './gripFeel';
+import { startOf } from './gripFeel';
+import { GripSense } from './gripSense';
 import { Haptics } from './haptics';
 import { formatTime } from './records';
 
@@ -38,6 +41,7 @@ export class Seat {
   record = false;
   private readonly alarm = new EnergyAlarm();
   private readonly haptics = new Haptics();
+  private readonly sense = new GripSense();
   private overSteps = 0;
   private wasBoosting = false;
   /** A quién sigue la cámara cuando ya no corre y el otro jugador sí. */
@@ -57,6 +61,7 @@ export class Seat {
     this.watched = null;
     this.alarm.reset();
     this.haptics.reset();
+    this.sense.reset();
     this.hud.clear();
   }
 
@@ -78,14 +83,18 @@ export class Seat {
     }
   }
 
-  /** Sacudidas y vibración de lo que le ha pasado a su nave en este paso. @param energyBefore la que tenía antes de él */
-  feel(v: Vehicle, energyBefore: number): void {
-    const { chase } = this, hand = this.hand();
+  /**
+   * Sacudidas y vibración de lo que le ha pasado a su nave en este paso.
+   * @param energyBefore la energía que tenía antes de él @returns lo cerca que está de perder el agarre, de 0 a 1
+   */
+  feel(v: Vehicle, energyBefore: number, feel: GripFeel): number {
+    const { chase } = this, hand = this.hand(), tension = this.sense.step(v, startOf(feel));
     this.hud.meter.update(v);
     if (v.wallHit > 0.8) chase.shake(6 * clamp(v.wallHit / 10, 0.2, 1));
     if (v.boosting && !this.wasBoosting) chase.shake(6);
-    if (hand) this.haptics.step(v, energyBefore, hand.rumble);
+    if (hand) this.haptics.step(v, energyBefore, hand.rumble, tension, feel);
     this.wasBoosting = v.boosting;
+    return tension;
   }
 
   /** Lo que ve y nota de un suceso de la carrera. */
@@ -123,10 +132,10 @@ export class Seat {
     }
   }
 
-  /** @returns si toca un pitido de energía baja */
-  warn({ vehicle: v, finishSteps }: Racer): boolean {
+  /** @param felt si se nota también en la mano @returns si toca un pitido de energía baja */
+  warn({ vehicle: v, finishSteps }: Racer, felt: boolean): boolean {
     const beep = this.alarm.step(v.energy / v.stats.maxEnergy, v.status === 'racing' && finishSteps === 0);
-    if (beep) this.hand()?.rumble.hit(0.22, 0.35, 90);
+    if (beep && felt) this.hand()?.rumble.hit(0.22, 0.35, 90);
     return beep;
   }
 

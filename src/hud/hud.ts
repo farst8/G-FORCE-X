@@ -395,7 +395,7 @@ export class Hud {
       const r = order[i === 0 ? 0 : first + i - 1];
       row.hidden = !r;
       if (!r) return;
-      row.className = r === you ? 'you' : r.retiredAt > 0 ? 'out' : r.id === this.nemesis ? 'nemesis' : '';
+      row.className = r === you ? 'you' : r.retiredAt > 0 ? 'out' : r.id === this.nemesis ? 'nemesis' : race.players > 2 && r.id < race.players ? 'mate' : '';
       const seconds = (r.distance - you.distance) / Math.max(12, you.vehicle.speed) / 60;
       const tenths = Math.abs(seconds).toFixed(1), sign = tenths === '0.0' ? '' : seconds > 0 ? '−' : '+';
       const gap = r === you ? '' : r.retiredAt > 0 ? 'Out' : Math.abs(r.distance - you.distance) > this.trackLength ? '1 lap' : sign + tenths;

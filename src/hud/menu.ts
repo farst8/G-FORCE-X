@@ -7,6 +7,8 @@ export interface Tile { readonly name: string; /** Dibujo encima del nombre, en 
 /** Fila de un menú: una opción que cambia a izquierda y derecha, o un botón. */
 export interface MenuRow {
   readonly label: string;
+  /** Título de lo que empieza en esta fila, encima de ella. */
+  readonly heading?: string;
   /** Texto actual de la opción. */
   readonly value?: () => string;
   /** Aclaración en pequeño, debajo del nombre. */
@@ -39,7 +41,7 @@ export interface MenuRow {
 export class Menu {
   readonly element = document.createElement('div');
   private index = 0;
-  private readonly rows: ReadonlyArray<{ readonly row: MenuRow; readonly element: HTMLElement; readonly value: HTMLElement | null; readonly amount: HTMLElement | null; readonly chip: HTMLElement | null; readonly note: HTMLElement | null; readonly tiles: readonly HTMLElement[] }>;
+  private readonly rows: ReadonlyArray<{ readonly row: MenuRow; readonly element: HTMLElement; readonly value: HTMLElement | null; readonly amount: HTMLElement | null; readonly chip: HTMLElement | null; readonly note: HTMLElement | null; readonly heading: HTMLElement | null; readonly tiles: readonly HTMLElement[] }>;
 
   /** @param primary qué hace aceptar en una fila sin acción propia; @param onSound aviso para el sonido de menú */
   constructor(rows: readonly MenuRow[], private readonly onSound: (sound: 'move' | 'accept') => void, private readonly primary?: () => void) {
@@ -88,8 +90,9 @@ export class Menu {
         });
       }
       element.addEventListener('pointermove', ({ pointerType }) => { if (pointerType !== 'touch') this.select(i); });
-      this.element.append(element);
-      return { row, element, value, amount, chip, note, tiles };
+      const heading = row.heading ? Object.assign(document.createElement('div'), { className: 'subhead', textContent: row.heading }) : null;
+      this.element.append(...(heading ? [heading, element] : [element]));
+      return { row, element, value, amount, chip, note, heading, tiles };
     });
     this.refresh();
   }
@@ -131,9 +134,10 @@ export class Menu {
 
   refresh(): void {
     this.settle();
-    this.rows.forEach(({ row, element, value, amount, chip, note, tiles }, i) => {
+    this.rows.forEach(({ row, element, value, amount, chip, note, heading, tiles }, i) => {
       element.classList.toggle('focused', i === this.index);
       element.hidden = row.hidden?.() ?? false;
+      if (heading) heading.hidden = element.hidden;
       if (element.hidden) return;
       if (note) note.textContent = row.note?.() ?? '';
       tiles.forEach((tile, k) => tile.classList.toggle('lit', k === row.tiles?.now()));

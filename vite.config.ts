@@ -19,4 +19,6 @@ export default defineConfig({
   define: { __BUILD__: JSON.stringify(buildId(join(import.meta.dirname, 'src'))) },
   build: { outDir: '..', emptyOutDir: false },
   plugins: [viteSingleFile()],
+  // Solo para las pruebas: el puente usa algo que nada más existe en Cloudflare, y el juego no lo toca.
+  resolve: { alias: { 'cloudflare:workers': join(import.meta.dirname, 'tests/cloudflareWorkers.ts') } },
 });

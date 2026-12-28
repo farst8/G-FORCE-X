@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { Extra, GripFeel } from '../src/game/gripFeel';
+import { EXTRAS, defaultFeel } from '../src/game/gripFeel';
 import { Haptics } from '../src/game/haptics';
 import { Rumble } from '../src/input/rumble';
 import { neutralInput } from '../src/input/driveInput';
@@ -70,7 +72,7 @@ describe('vibración', () => {
 
 describe('lo que se nota de la nave', () => {
   /** Fuerza que se pide en cada paso con una nave en marcha. */
-  const ride = (prepare: (v: Vehicle, step: number) => void, steps: number): { strong: number; weak: number }[] => {
+  const ride = (prepare: (v: Vehicle, step: number) => void, steps: number, feel: GripFeel = defaultFeel()): { strong: number; weak: number }[] => {
     const v = new Vehicle(track, stats), haptics = new Haptics(), input = neutralInput();
     v.reset(2000, 0);
     input.accelerate = true;
@@ -83,14 +85,47 @@ describe('lo que se nota de la nave', () => {
       const before = v.energy;
       v.step(input);
       prepare(v, i);
-      haptics.step(v, before, { hit: note, hum: note } as unknown as Rumble);
+      haptics.step(v, before, { hit: note, hum: note } as unknown as Rumble, 0, feel);
       felt.push(now);
     }
     return felt;
   };
 
-  it('el turbo arranca fuerte y se va apagando', () => {
-    const felt = ride((v, i) => { if (i === 100) v.padTimer = 90; }, 180), at = (i: number): number => felt[i].strong + felt[i].weak;
+  /** Como de fábrica, pero con una vibración recuperada. */
+  const withExtra = (extra: Extra): GripFeel => ({ ...defaultFeel(), extras: { ...defaultFeel().extras, [extra]: true } });
+
+  it('el turbo es un golpe al encenderse, y luego calla', () => {
+    const felt = ride((v, i) => { if (i === 100) v.padTimer = 90; }, 180);
+    expect(felt[100].strong + felt[100].weak).toBeGreaterThan(1);
+    expect(felt[110].strong + felt[110].weak).toBeLessThan(0.05);
+  });
+
+  it('rodando, el motor fino queda libre para el aviso de adherencia, y cada vibración recuperada vuelve sola', () => {
+    const causes: Record<Exclude<Extra, 'energy'>, (v: Vehicle) => void> = {
+      boost: (v) => { v.padTimer = 50; },
+      rush: (v) => { v.speed = 1500 / 21.6; },
+      slide: (v) => { v.strafeDir = 1; v.speed = 700 / 21.6; },
+      both: (v) => { v.gripping = false; v.localLateral = 8; },
+    };
+    for (const extra of EXTRAS) {
+      if (extra === 'energy') continue;
+      // La nave no se mueve de su sitio: solo cuenta la causa que se le pone.
+      const feltWith = (feel: GripFeel): number => {
+        const v = new Vehicle(track, stats), haptics = new Haptics();
+        v.reset(2000, 0);
+        let weak = 0;
+        causes[extra](v);
+        haptics.step(v, v.energy, { hit: () => undefined, hum: (_: number, fine: number) => { weak = Math.max(weak, fine); } } as unknown as Rumble, 0, feel);
+        return weak;
+      };
+      expect(feltWith(defaultFeel()), extra).toBe(0);
+      expect(feltWith(withExtra(extra)), extra).toBeGreaterThan(0.1);
+      for (const other of EXTRAS) if (other !== extra) expect(feltWith(withExtra(other)), `${extra} con ${other}`).toBe(0);
+    }
+  });
+
+  it('el turbo recuperado arranca fuerte y se va apagando', () => {
+    const felt = ride((v, i) => { if (i === 100) v.padTimer = 90; }, 180, withExtra('boost')), at = (i: number): number => felt[i].strong + felt[i].weak;
     expect(at(99)).toBeLessThan(0.1);
     expect(at(100)).toBeGreaterThan(1);
     expect(at(110)).toBeGreaterThan(at(150));

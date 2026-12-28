@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as exact from '../../math/exact';
 import { valueNoise } from '../../math/noise';
 import { seededRandom } from '../../math/random';
 import { Vec3, clamp } from '../../math/vec3';
@@ -117,19 +118,23 @@ const streets = ({ plot, street, line, lamp, night, circuit }: Streets): Lamplit
   return image;
 };
 
-/** Relieve de cada sitio, en unidades sobre el fondo. */
+/** Relieve de cada sitio, en unidades sobre el fondo. Quien cae choca con él: la altura sale igual en todos los navegadores (math/exact.ts), o a distancia no se correría lo mismo. */
 type Relief = (x: number, z: number) => number;
 const DUNES: Relief = (() => {
   const broad = valueNoise(301), sweep = valueNoise(302);
   return (x, z) => {
     // Crestas largas que serpentean: la cara de sotavento cae más deprisa.
     const bend = (sweep(x / 5200 + 40, z / 5200 + 40) - 0.5) * 3.4, t = z / 1900 + x / 5200 + bend, saw = t - Math.floor(t), crest = saw < 0.72 ? saw / 0.72 : (1 - saw) / 0.28;
-    return 30 + 420 * crest ** 1.5 * (0.35 + 0.9 * broad(x / 3100 + 9, z / 3100 + 9));
+    return 30 + 420 * crest * Math.sqrt(crest) * (0.35 + 0.9 * broad(x / 3100 + 9, z / 3100 + 9));
   };
 })();
-const rolling = (seed: number, high: number, wide: number, sharp = 1): Relief => {
+/** @param sharp cuánto se afilan las cumbres, en octavos: se eleva a uno y esos octavos, a base de raíces cuadradas */
+const rolling = (seed: number, high: number, wide: number, sharp: 0 | 2 | 3 = 0): Relief => {
   const a = valueNoise(seed), b = valueNoise(seed + 1), c = valueNoise(seed + 2);
-  return (x, z) => high * (0.62 * a(x / wide + 90, z / wide + 90) + 0.28 * b((x / wide) * 2.7 + 50, (z / wide) * 2.7 + 50) + 0.1 * c((x / wide) * 7.1 + 50, (z / wide) * 7.1 + 50)) ** sharp;
+  return (x, z) => {
+    const rise = 0.62 * a(x / wide + 90, z / wide + 90) + 0.28 * b((x / wide) * 2.7 + 50, (z / wide) * 2.7 + 50) + 0.1 * c((x / wide) * 7.1 + 50, (z / wide) * 7.1 + 50), quarter = Math.sqrt(Math.sqrt(rise));
+    return high * rise * (sharp > 0 ? quarter : 1) * (sharp > 2 ? Math.sqrt(quarter) : 1);
+  };
 };
 /** Mesetas: el ruido se corta en escalones. */
 const terraces = (seed: number, high: number, wide: number): Relief => {
@@ -176,7 +181,7 @@ const FLOORS: Readonly<Record<Exclude<Venue, 'blue'>, Floor>> = {
     props: (m, glow, at, random, room, night) => {
       const half = PLOT * (1 - STREET) * 0.5; let top = 0;
       for (let i = 0; i < 3; i++) {
-        const w = 130 + random() * 230, d = 130 + random() * 230, x = (random() - 0.5) * 2 * (half - w / 2), z = (random() - 0.5) * 2 * (half - d / 2), h = Math.min(room, 90 + random() ** 2 * 420);
+        const w = 130 + random() * 230, d = 130 + random() * 230, x = (random() - 0.5) * 2 * (half - w / 2), z = (random() - 0.5) * 2 * (half - d / 2), h = Math.min(room, 90 + exact.square(random()) * 420);
         if (h < 60) continue;
         const wall = pick(random, [0x6a3a78, 0x5a3068, 0x7c4684, 0x87508c]);
         boxed(m, at, x, z, w, d, 0, h, wall, 0x8e5a94);
@@ -245,7 +250,7 @@ const FLOORS: Readonly<Record<Exclude<Venue, 'blue'>, Floor>> = {
     },
   },
   white: {
-    tile: 4200, relief: rolling(320, 480, 3000, 1.3),
+    tile: 4200, relief: rolling(320, 480, 3000, 2),
     paint: () => terrain(1024, (() => {
       const wide = tiling(11), fine = tiling(12);
       return (u, v, chance, out) => {
@@ -268,7 +273,7 @@ const FLOORS: Readonly<Record<Exclude<Venue, 'blue'>, Floor>> = {
     tile: PLOT * PLOTS, relief: null,
     paint: (night) => streets({ plot: [0x3a5668, 0x445f70, 0x304a5c, 0x4e6c7e], street: 0x16303e, line: 0x5ce8f0, lamp: 0xa0ffff, night, circuit: true }),
     props: (m, glow, at, random, room) => {
-      const h = Math.min(room, 40 + random() ** 2 * 330), w = PLOT * (1 - STREET) - 30;
+      const h = Math.min(room, 40 + exact.square(random()) * 330), w = PLOT * (1 - STREET) - 30;
       if (h < 30 || random() < 0.25) return 0;
       boxed(m, at, 0, 0, w, w, 0, h, 0x35505f, 0x56727f);
       const n = 2 + Math.floor(random() * 2), size = w / n;
@@ -295,7 +300,7 @@ const FLOORS: Readonly<Record<Exclude<Venue, 'blue'>, Floor>> = {
     },
   },
   fire: {
-    tile: 4600, relief: rolling(340, 300, 1900, 1.4),
+    tile: 4600, relief: rolling(340, 300, 1900, 3),
     paint: () => terrain(1024, (() => {
       const wide = tiling(17), fine = tiling(18);
       return (u, v, chance, out) => {
@@ -353,7 +358,7 @@ class Ceiling {
     const i = Math.floor(x / this.size), j = Math.floor(z / this.size);
     let low = Infinity;
     for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const [px, pz, y, half] of this.cells.get(this.key(a, b)) ?? []) {
-      const away = Math.hypot(px - x, pz - z) - half;
+      const away = exact.hypot(px - x, pz - z) - half;
       // Al lado de la pista sube poco a poco: no hace falta que la caída se vea cortada a pico.
       if (away < 1100) low = Math.min(low, y + Math.max(0, away - 260) * 0.7);
     }

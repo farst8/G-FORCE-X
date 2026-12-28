@@ -1,6 +1,7 @@
 import * as exact from '../math/exact';
 import { KMH_PER_UNIT } from '../physics/constants';
 import { BALANCED, computeStats } from '../physics/machine';
+import { PILOT_RULES } from '../physics/rules';
 import { Vehicle } from '../physics/vehicle';
 import { Autopilot } from './autopilot';
 import { LeapPilot } from './leapPilot';
@@ -31,7 +32,7 @@ const RUN_UP = 600, LONGEST = 360, SETTLED = 40;
 
 /** Vuela el atajo con el piloto que usan los rivales. @returns si se cae en la pista de más adelante y se sigue corriendo */
 export function flies(track: Track, pad: LeapPad, landing: LeapLanding, kmh: number): boolean {
-  const v = new Vehicle(track, computeStats(BALANCED, 0.5)), pilot = new Autopilot(track), leaper = new LeapPilot(track), lane = LeapPilot.lane(pad);
+  const v = new Vehicle(track, computeStats(BALANCED, 0.5), PILOT_RULES), pilot = new Autopilot(track), leaper = new LeapPilot(track), lane = LeapPilot.lane(pad);
   v.reset(track.wrap(pad.start - RUN_UP), lane);
   v.vel.copy(v.basis.forward).scale(kmh / KMH_PER_UNIT);
   let flown = false, landed = 0;

@@ -17,6 +17,8 @@ export interface SoundState {
   /** Intensidad del derrape, de 0 a 1, y lado hacia el que resbala (-1 izquierda, 1 derecha). */
   readonly slide: number;
   readonly slideSide: number;
+  /** Lo cerca que está de perder el agarre, si se ha pedido que suene: de 0 a 1, o algo más si se quiere fuerte. */
+  readonly tension: number;
   /** Propulsor lateral que se mantiene pulsado (L o R): -1 izquierda, 1 derecha, 0 ninguno. */
   readonly strafe: number;
   /** Giro con signo, de -1 (izquierda) a 1 (derecha): el motor se esfuerza al virar. */
@@ -43,7 +45,7 @@ export type SoundName = SampleName | RecordingName;
 
 interface Layer { source: AudioBufferSourceNode; readonly filter: BiquadFilterNode; readonly gain: GainNode; readonly pan: StereoPannerNode }
 
-type LayerName = 'body' | 'voice' | 'burn' | 'hiss' | 'wind' | 'scrape' | 'charge' | 'jets' | 'ice' | 'mud' | 'glide' | 'whistle';
+type LayerName = 'body' | 'voice' | 'burn' | 'hiss' | 'wind' | 'scrape' | 'charge' | 'jets' | 'ice' | 'mud' | 'glide' | 'whistle' | 'tension';
 
 const GLIDE = 0.06;
 /** Tras unos segundos a ritmo constante el motor se retira un poco para no fatigar. */
@@ -93,6 +95,15 @@ const BUFFET_RATE = 7.5;
 const BUFFET_DEPTH = 0.45;
 /** Sin asfalto que devuelva el ruido, el motor se oye más lejos. */
 const FLIGHT_DUCK = 0.3;
+
+/**
+ * Aviso de adherencia: el mismo silbido del aire, mucho más agudo que en vuelo y por encima de cualquier motor. Sube de tono y de volumen
+ * hasta el límite, como una rueda que empieza a cantar, y se corta al derrapar.
+ */
+const TENSION_LEVEL = 0.5;
+const TENSION_RATE = [1.9, 3] as const;
+/** Parte del volumen que tiene ya nada más empezar, para que se oiga venir. */
+const TENSION_FAINT = 0.35;
 
 const isRecording = (name: SoundName): name is RecordingName => (RECORDING_NAMES as readonly string[]).includes(name);
 
@@ -176,6 +187,7 @@ export class ShipSound {
       charge: this.layer('recarga', 'lowpass', this.effectsBus), jets: this.layer('chorro', 'lowpass', this.effectsBus),
       ice: this.layer('hielo', 'highpass', this.effectsBus), mud: this.layer('barro', 'lowpass', this.effectsBus),
       glide: this.layer('planeo', 'lowpass', this.effectsBus), whistle: this.layer('silbido', 'lowpass', this.effectsBus),
+      tension: this.layer('silbido', 'highpass', this.effectsBus),
     };
   }
 
@@ -234,6 +246,8 @@ export class ShipSound {
     this.set('hiss', at, on * RECORDED_LOOP_GAIN * (0.05 * Math.max(0, speed - 0.5) * load + 0.12 * fire), lerp(0.55, 0.85, speed), 1500);
     this.set('wind', at, (s.silent ? 0 : 1) * 0.22 * Math.min(1.3, speed) ** 2.2, lerp(0.8, 1.25, speed), 250 + 350 * speed);
     this.set('scrape', at, (s.silent ? 0 : 1) * 0.6 * s.slide, 0.85 + 0.35 * s.slide, 1200 + 900 * s.slide, 0.55 * s.slideSide);
+    const tight = s.silent ? 0 : s.tension;
+    this.set('tension', at, RECORDED_LOOP_GAIN * TENSION_LEVEL * (TENSION_FAINT * Math.min(1, tight * 5) + (1 - TENSION_FAINT) * tight), lerp(...TENSION_RATE, Math.min(1, tight)), 700);
     // El tono sube con la barra. Se llena en menos de lo que se tarda en cruzar la zona: a partir de ahí sigue sonando, más calmado.
     this.brim = follow(this.brim, s.energy < 1 ? 0 : 1, 0.25);
     this.set('charge', at, RECORDED_LOOP_GAIN * this.charge * lerp(CHARGE_LEVEL, CHARGE_FULL_LEVEL, this.brim), lerp(0.75, 1.3, s.energy), 11_000);

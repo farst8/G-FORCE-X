@@ -1,5 +1,6 @@
 import { KMH_PER_UNIT } from '../physics/constants';
 import { BALANCED, computeStats } from '../physics/machine';
+import { PILOT_RULES } from '../physics/rules';
 import { Vehicle } from '../physics/vehicle';
 import { Autopilot } from './autopilot';
 import { CornerLimits } from './cornerLimits';
@@ -26,7 +27,7 @@ const rampOf = (track: Track, { start }: TrackSpan): number => track.zones.jumps
 
 /** Corre hasta pasar un salto al vacío. @param limit a cuánto se puede ir en cada sitio, en km/h @returns si se cae al otro lado y se sigue corriendo */
 function run(track: Track, { start: lip, length }: TrackSpan, from: number, kmh: number, lane: number, limit: (s: number) => number): boolean {
-  const v = new Vehicle(track, computeStats(BALANCED, ENGINE)), pilot = new Autopilot(track), before = track.wrap(lip - from);
+  const v = new Vehicle(track, computeStats(BALANCED, ENGINE), PILOT_RULES), pilot = new Autopilot(track), before = track.wrap(lip - from);
   v.reset(from);
   v.vel.copy(v.basis.forward).scale(kmh / KMH_PER_UNIT);
   for (let steps = 0, landed = 0; steps < LONGEST + before / SLOWEST; steps++) {

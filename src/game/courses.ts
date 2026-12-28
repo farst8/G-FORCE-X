@@ -40,6 +40,7 @@ import type { OriginalCircuit } from '../original/layout';
 import { buildOriginal } from '../original/layout';
 import type { Track } from '../track/track';
 import { codeOf, generatedCourse } from './generatedCourses';
+import { lentCourse } from './lentCourses';
 import { originalCourse } from './originalCourses';
 import { ownCourse } from './ownCourses';
 
@@ -238,14 +239,14 @@ const KEY = 'pista';
 export function findCourse(id: string | null): CourseSpec {
   const find = (name: string | null): CourseSpec | undefined => {
     const code = codeOf(name ?? '');
-    return code ? generatedCourse(code) : ownCourse(name ?? '') ?? originalCourse(name ?? '') ?? [...COURSES, DEATH_COURSE, TEST].find((c) => c.id === name);
+    return code ? generatedCourse(code) : ownCourse(name ?? '') ?? lentCourse(name ?? '') ?? originalCourse(name ?? '') ?? [...COURSES, DEATH_COURSE, TEST].find((c) => c.id === name);
   };
   let last: string | null = null;
   try { last = localStorage.getItem(KEY); } catch { /* Sin almacenamiento se empieza por la primera. */ }
   return find(id) ?? find(last) ?? COURSES[0];
 }
 
-/** Se puede correr a distancia en las que tiene todo el mundo: las nuestras y las generadas, que salen de su código. */
+/** Las que tiene todo el mundo, y no hay que mandar para correr en ellas a distancia: las nuestras y las generadas, que salen de su código. */
 export const isShared = (id: string): boolean => Boolean(codeOf(id)) || COURSES.some((course) => course.id === id);
 
 /** Será la que se ofrezca la próxima vez. */

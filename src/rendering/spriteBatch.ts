@@ -188,7 +188,14 @@ function atlas(): THREE.DataTexture {
 /** Valores por sprite: centro y dibujo, semieje a y opacidad, semieje b y brillo, color y alfa. */
 const STRIDE = 16;
 
+/** Reflejo en un suelo llano: cada punto se pasa al otro lado, y lo que ya estaba por debajo del suelo no se refleja. */
+const MIRROR = { MIRRORED: '' } as const;
+
 const VERTEX = /* glsl */ `
+#ifdef MIRRORED
+uniform float level; uniform float shine;
+varying float vRise;
+#endif
 attribute vec4 centerKind; attribute vec4 axisOpaque; attribute vec4 axisHeat; attribute vec4 tint;
 varying vec2 vUv; varying vec4 vTint; varying vec2 vLook; varying float vBlaze; varying vec3 vSky;
 void main() {
@@ -196,7 +203,14 @@ void main() {
   vec2 cell = vec2(mod(centerKind.w, ${COLUMNS}.0), floor(centerKind.w / ${COLUMNS}.0));
   vUv = (cell + 0.5 + position.xy * 0.496) / vec2(${COLUMNS}.0, ${ROWS}.0);
   vTint = tint; vLook = vec2(axisOpaque.w, axisHeat.w);
-  vec4 eye = viewMatrix * vec4(centerKind.xyz, 1.0);
+  vec3 center = centerKind.xyz, spot = center + axisOpaque.xyz * position.x + axisHeat.xyz * position.y;
+#ifdef MIRRORED
+  vTint.a *= shine;
+  vRise = spot.y - level;
+  center.y = 2.0 * level - center.y;
+  spot.y = level - vRise;
+#endif
+  vec4 eye = viewMatrix * vec4(center, 1.0);
   // Dentro de la cabina no entra nada: las luces a un palmo de la cámara se apagan.
   vTint.a *= smoothstep(12.0, 42.0, -eye.z);
   if (vBlaze > 0.5) {
@@ -205,10 +219,13 @@ void main() {
     vSky = vec3(axisOpaque.y / size, axisHeat.y / size, 0.45);
     vTint.a *= smoothstep(0.7, 2.4, -eye.z / size);
   }
-  gl_Position = projectionMatrix * viewMatrix * vec4(centerKind.xyz + axisOpaque.xyz * position.x + axisHeat.xyz * position.y, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(spot, 1.0);
 }`;
 /** Alfa premultiplicado: `vLook.x` = 0 suma luz y 1 tapa lo de detrás; `vLook.y` gradúa el corazón blanco. */
 const FRAGMENT = /* glsl */ `
+#ifdef MIRRORED
+varying float vRise;
+#endif
 uniform sampler2D map;
 varying vec2 vUv; varying vec4 vTint; varying vec2 vLook; varying float vBlaze; varying vec3 vSky;
 /* De metal apagado a blanco: 0 es hollín y 1, el corazón de la explosión. */
@@ -219,6 +236,9 @@ vec3 burning(float t) {
   return mix(c, vec3(1.0, 0.99, 0.92), smoothstep(0.76, 1.0, t));
 }
 void main() {
+#ifdef MIRRORED
+  if (vRise < 0.0) discard;
+#endif
   if (vBlaze > 0.5) {
     // vTint.a es cuánto queda: al bajar, la bocanada se rompe primero por donde es más fina.
     vec4 p = texture2D(map, vUv);
@@ -246,6 +266,8 @@ void main() {
  */
 export class SpriteBatch {
   readonly mesh: THREE.Mesh;
+  /** Es el reflejo de otro: lo que ya está pegado al suelo no se le añade. */
+  readonly mirrored: boolean;
   private readonly geometry = new THREE.InstancedBufferGeometry();
   private readonly data = new Float32Array(CAPACITY * STRIDE);
   private readonly buffer = new THREE.InstancedInterleavedBuffer(this.data, STRIDE);
@@ -254,8 +276,14 @@ export class SpriteBatch {
   private readonly eye = new Vec3();
   private readonly right = new Vec3();
   private readonly up = new Vec3();
+  private readonly map: THREE.Texture;
+  /** Altura del suelo en el que se refleja, si este lote es un reflejo. */
+  private readonly level = { value: 0 };
 
-  constructor() {
+  /** @param source el lote del que este es el reflejo en un suelo llano; sin él, es un lote normal; @param shine parte de la luz que devuelve ese suelo */
+  constructor(source: SpriteBatch | null = null, shine = 1) {
+    this.mirrored = source !== null;
+    this.map = source?.map ?? atlas();
     this.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     this.geometry.setIndex([0, 1, 2, 0, 2, 3]);
     this.buffer.setUsage(THREE.DynamicDrawUsage);
@@ -263,7 +291,7 @@ export class SpriteBatch {
       this.geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(this.buffer, 4, i * 4));
     });
     this.mesh = new THREE.Mesh(this.geometry, new THREE.ShaderMaterial({
-      uniforms: { map: { value: atlas() } }, vertexShader: VERTEX, fragmentShader: FRAGMENT,
+      uniforms: { map: { value: this.map }, level: this.level, shine: { value: shine } }, defines: this.mirrored ? { ...MIRROR } : {}, vertexShader: VERTEX, fragmentShader: FRAGMENT,
       transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     }));
@@ -271,13 +299,20 @@ export class SpriteBatch {
     this.mesh.renderOrder = 10;
   }
 
-  begin(camera: THREE.Camera): void {
+  /** @param level en un reflejo, a qué altura está el suelo */
+  begin(camera: THREE.Camera, level = 0): void {
     this.count = 0;
     camera.updateMatrixWorld();
     const e = camera.matrixWorld.elements;
     this.right.set(e[0], e[1], e[2]);
     this.up.set(e[4], e[5], e[6]);
     this.eye.set(e[12], e[13], e[14]);
+    if (!this.mirrored) return;
+    // Lo que se ve en el suelo es lo que vería la cámara desde el otro lado: hacia ella se vuelven los sprites.
+    this.level.value = level;
+    this.right.y *= -1;
+    this.up.y *= -1;
+    this.eye.y = 2 * level - this.eye.y;
   }
 
   end(): void {

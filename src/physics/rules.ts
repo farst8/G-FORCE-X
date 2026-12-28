@@ -6,7 +6,7 @@ import * as C from './constants';
  */
 export interface Rules {
   readonly id: 'own' | 'original';
-  /** Con L o R mantenido se gira entre lo que da el agarre (0) y lo que da el derrape (1). */
+  /** Con L o R empujando de lado se gira entre lo que da el agarre (0) y lo que da el derrape (1). */
   readonly strafeTurn: number;
   /** Mientras dura un golpe o un giro la nave no agarra, y gira a medias. */
   readonly attackSlips: boolean;
@@ -45,7 +45,7 @@ export interface Rules {
 }
 
 export const OWN_RULES: Rules = {
-  id: 'own', strafeTurn: 1, attackSlips: true, contactSlips: false, reserve: C.BOOST_MIN_ENERGY, padTakesOver: false, thrustCeiling: Infinity, slope: 1,
+  id: 'own', strafeTurn: C.STRAFE_TURN_MIX, attackSlips: true, contactSlips: false, reserve: C.BOOST_MIN_ENERGY, padTakesOver: false, thrustCeiling: Infinity, slope: 1,
   fallGravity: C.FALL_GRAVITY, fallDrag: 1, spinOut: C.SPIN_OUT_STEPS, rivalSpinOut: C.RIVAL_SPIN_OUT_STEPS,
   openMargin: C.LANDING_MARGIN, landingDepth: C.LANDING_DEPTH, fallDepth: C.FALL_DEPTH, freeFlight: false, strongAttacks: true, directSteering: false, shipSize: 1,
 };
@@ -56,10 +56,19 @@ export const OWN_RULES: Rules = {
  * multiplicado por diez solo cuando juega uno). Las naves miden allí unas 37 unidades de ancho y las nuestras, 43.
  */
 export const ORIGINAL_RULES: Rules = {
-  id: 'original', strafeTurn: 0.4, attackSlips: false, contactSlips: true, reserve: 0, padTakesOver: true, thrustCeiling: 2000 / C.KMH_PER_UNIT, slope: 0,
+  id: 'original', strafeTurn: C.STRAFE_TURN_MIX, attackSlips: false, contactSlips: true, reserve: 0, padTakesOver: true, thrustCeiling: 2000 / C.KMH_PER_UNIT, slope: 0,
   fallGravity: C.GRAVITY, fallDrag: 0.94, spinOut: 150, rivalSpinOut: 150,
   openMargin: 0, landingDepth: 100, fallDepth: 100, freeFlight: true, strongAttacks: false, directSteering: true, shipSize: 0.86,
 };
+
+/**
+ * Las nuestras para las naves que lleva el juego: con L y R giran del todo, como hacíamos antes con todas. A su medida están la trazada del
+ * piloto automático (track/autopilot.ts), la velocidad de cada curva (track/cornerLimits.ts) y los niveles de los rivales. Y de lo que hacen los
+ * pilotos de pruebas (generator/inspector.ts, track/leapAim.ts, track/gapFlight.ts) depende la pista de cada código: si esto cambia, cambian ellas.
+ */
+export const PILOT_RULES: Rules = Object.freeze({ ...OWN_RULES, strafeTurn: 1 });
+/** Con cuáles corren los rivales. */
+export const rivalRules = (rules: Rules): Rules => (rules === OWN_RULES ? PILOT_RULES : rules);
 
 /** En el orden en que se eligen (game/settings.ts, PHYSICS). */
 export const RULES: readonly Rules[] = [OWN_RULES, ORIGINAL_RULES];

@@ -61,7 +61,7 @@ describe('efectos de sonido', () => {
 
   it('en el aire responden a la velocidad, al cabeceo, al alabeo y a la guiñada', () => {
     const flying: SoundState = {
-      lit: 1, kmh: 900, throttle: true, boosting: false, slide: 0, slideSide: 0, strafe: 0, turn: 0, onPit: false, energy: 1, ground: null,
+      lit: 1, kmh: 900, throttle: true, boosting: false, slide: 0, slideSide: 0, tension: 0, strafe: 0, turn: 0, onPit: false, energy: 1, ground: null,
       flight: 1, dive: 0, bank: 0, skew: 0, enclosure: 0, silent: false,
     };
     /** Último valor pedido a cada mando de las dos capas de vuelo, tras un segundo volando así. */

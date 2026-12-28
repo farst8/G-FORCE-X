@@ -1,13 +1,15 @@
 import { DurableObject } from 'cloudflare:workers';
+import { Party } from './party.js';
+import { isWelcome } from './welcome.js';
 
 /**
  * Puente para correr a distancia cuando las redes de los dos jugadores no se dejan llamar directamente. Es un programa de Cloudflare Workers: cada
  * código de sala es un objeto (Durable Object) con dos asientos, y todo lo que dice uno se le pasa al otro tal cual. No sabe nada de la carrera,
- * no guarda nada, y el juego solo lo usa cuando la conexión directa no sale.
+ * no guarda nada, y el juego solo lo usa cuando la conexión directa no sale. Las salas de muchos, en /party/…, van aparte: en party.js.
  *
  * Lo que dice el propio puente empieza por «!»: «!1» o «!2» es cuántos hay en la sala, y «!pong» contesta a «!ping» sin despertar al objeto.
  */
-const ROOM = /^\/room\/([A-Z0-9]{6})$/;
+const ROOM = /^\/room\/([A-Z0-9]{6})$/, PARTY = /^\/party\/([A-Z0-9]{6})$/;
 const SEATS = ['host', 'guest'];
 /** Un asiento sin señales de vida en este rato se puede ocupar: quien estaba ha cerrado de golpe. El juego llama cada cuatro segundos. */
 const STALE_MS = 15_000;
@@ -17,22 +19,18 @@ const MOST_PER_SECOND = 200;
 /** Con qué se cuelga a quien llega a una sala llena. */
 const TAKEN = 4001;
 
-/** Solo se atiende al juego: su página, una copia abierta desde el disco (su origen es «null») y el propio equipo de quien lo desarrolla. */
-function isWelcome(origin, pages) {
-  if (origin === null || origin === 'null') return true;
-  return pages.includes(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
-}
-
 export default {
   async fetch(request, env) {
-    const { pathname, searchParams } = new URL(request.url), code = ROOM.exec(pathname)?.[1];
+    const { pathname, searchParams } = new URL(request.url), code = ROOM.exec(pathname)?.[1], party = PARTY.exec(pathname)?.[1];
     if (pathname === '/') return new Response('The bridge is up.\n');
-    if (!code || !SEATS.includes(searchParams.get('seat'))) return new Response('There is nothing here.\n', { status: 404 });
+    if (!party && (!code || !SEATS.includes(searchParams.get('seat')))) return new Response('There is nothing here.\n', { status: 404 });
     if (request.headers.get('Upgrade') !== 'websocket') return new Response('This is only for the game.\n', { status: 426 });
     if (!isWelcome(request.headers.get('Origin'), env.PAGES)) return new Response('This bridge belongs to another page.\n', { status: 403 });
-    return env.ROOMS.getByName(code).fetch(request);
+    return (party ? env.PARTIES.getByName(party) : env.ROOMS.getByName(code)).fetch(request);
   },
 };
+
+export { Party };
 
 export class Room extends DurableObject {
   /** Mensajes de cada uno en el segundo en curso. */

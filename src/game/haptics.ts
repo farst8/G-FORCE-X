@@ -3,6 +3,8 @@ import { clamp, lerp } from '../math/vec3';
 import { BOOST_STEPS } from '../physics/constants';
 import { flightOf } from '../physics/flight';
 import type { AttackKind, Vehicle } from '../physics/vehicle';
+import type { GripFeel } from './gripFeel';
+import { defaultFeel, gainOf, inHand } from './gripFeel';
 
 /** Velocidad a la que el suelo ya se nota del todo, y tramo en que el casco empieza a temblar de pura velocidad, en km/h. */
 const GROUND_FULL_KMH = 700;
@@ -14,11 +16,31 @@ const HARD_FALL = 14;
 /** Recargando, un latido suave cada tantos pasos. */
 const BEAT = 16;
 const BEAT_ON = 5;
+/** Aviso de adherencia: lo que pide al motor fino nada más empezar, para que arranque, y en el mismo límite. */
+const TENSION_FAINT = 0.16;
+const TENSION_FULL = 0.62;
+/** Derrape ya roto, a toda su fuerza: en el motor pesado, que se distingue del aviso; y repartido entre los dos, como estaba antes de haberlo. */
+const SLIDE_HEAVY = 0.34;
+const SLIDE_BOTH = [0.12, 0.42] as const;
+/** Rodar sobre hielo, cuando va al motor pesado. */
+const ICE_HEAVY = 0.12;
+
+/** El aviso de que se acaba el agarre: el motor fino, que solo hace esto. @param tension de 0 a 1 */
+export function humTension(rumble: Rumble, tension: number, feel: GripFeel): void {
+  if (tension > 0 && inHand(feel)) rumble.hum(0, lerp(TENSION_FAINT, TENSION_FULL, tension) * gainOf(feel));
+}
+
+/** El derrape. @param slip de 0 a 1 */
+export function humSlide(rumble: Rumble, slip: number, { extras }: GripFeel): void {
+  if (extras.both) rumble.hum(SLIDE_BOTH[0] * slip, SLIDE_BOTH[1] * slip);
+  else rumble.hum(SLIDE_HEAVY * slip, 0);
+}
 
 /**
  * Lo que la nave hace sentir en las manos. Las causas y sus proporciones siguen al original (racer.c, los usos de
- * Controller_Rumble): golpe fuerte al perder energía, arranque del turbo que se va apagando con él, suelo sucio, y un fondo que
- * crece con lo que se fuerza la nave. Las caídas, el vuelo y la recarga son propios.
+ * unk_88 y unk_8C): golpe fuerte al perder energía, arranque del turbo, suelo sucio, y un fondo que crece con lo que se fuerza la
+ * nave. Las caídas, el vuelo y la recarga son propios. Rodando, el motor fino es solo para el aviso de adherencia, y todo lo demás va
+ * al pesado; lo que se quitó para eso vuelve si se elige (gripFeel.ts, EXTRAS).
  */
 export class Haptics {
   private wasBoosting = false;
@@ -38,31 +60,32 @@ export class Haptics {
     this.flight = this.sinking = this.beat = 0;
   }
 
-  /** Un paso de carrera. @param energyBefore la energía antes de él */
-  step(v: Vehicle, energyBefore: number, rumble: Rumble): void {
-    const pace = clamp(v.kmh / GROUND_FULL_KMH, 0, 1);
+  /** Un paso de carrera. @param energyBefore la energía antes de él; @param tension lo cerca que está de perder el agarre, de 0 a 1 (gripSense.ts) */
+  step(v: Vehicle, energyBefore: number, rumble: Rumble, tension = 0, feel: GripFeel = defaultFeel()): void {
+    const pace = clamp(v.kmh / GROUND_FULL_KMH, 0, 1), { extras } = feel, fine = extras.both ? 1 : 0;
     this.strike(v, energyBefore, rumble);
     if (v.status === 'spinningOut') rumble.hum(0.55, 0.5);
     if (v.status !== 'racing') return;
 
+    humTension(rumble, tension, feel);
     // Turbo: fuerte al prenderse y cada vez menos según se gasta.
-    if (v.boosting) {
+    if (v.boosting && extras.boost) {
       const left = Math.max(v.boostTimer, v.padTimer) / BOOST_STEPS;
       rumble.hum(lerp(0.08, 0.38, left), lerp(0.16, 0.5, left));
     }
     // Lo que se fuerza la nave: derrape, propulsores laterales, roce con el muro y velocidad extrema.
     const slip = v.gripping || v.airborne ? 0 : clamp((Math.abs(v.localLateral) - 1) / 11, 0, 1);
-    rumble.hum(0.12 * slip, 0.42 * slip);
-    if (v.strafeDir !== 0 && v.attack === 'none') rumble.hum(0, 0.16 * pace);
-    if (v.wallHit > 0.25) rumble.hum(0.3, 0.2);
-    rumble.hum(0, 0.13 * clamp((v.kmh - RUSH_START_KMH) / (RUSH_FULL_KMH - RUSH_START_KMH), 0, 1));
-    if (v.ground === 'mud') rumble.hum(0.4 * pace, 0.2 * pace);
-    else if (v.ground === 'ice') rumble.hum(0, 0.14 * pace);
+    humSlide(rumble, slip, feel);
+    if (extras.slide && v.strafeDir !== 0 && v.attack === 'none') rumble.hum(0, 0.16 * pace);
+    if (v.wallHit > 0.25) rumble.hum(0.3, 0.2 * fine);
+    if (extras.rush) rumble.hum(0, 0.13 * clamp((v.kmh - RUSH_START_KMH) / (RUSH_FULL_KMH - RUSH_START_KMH), 0, 1));
+    if (v.ground === 'mud') rumble.hum(0.4 * pace, 0.2 * pace * fine);
+    else if (v.ground === 'ice') rumble.hum(ICE_HEAVY * pace * (1 - fine), 0.14 * pace * fine);
     // En el aire, casi nada salvo al cruzar la nave: el golpe está en volver al suelo.
     rumble.hum(0, flightOf(v) * pace * (0.04 + 0.2 * Math.abs(v.turnLoad)));
 
     this.beat = v.recharging ? (this.beat + 1) % BEAT : 0;
-    if (v.recharging) rumble.hum(this.beat < BEAT_ON ? 0.2 : 0, 0.1);
+    if (v.recharging) rumble.hum(this.beat < BEAT_ON ? 0.2 : 0, 0.1 * fine);
   }
 
   /** Golpes sueltos: lo que empieza o acaba en este paso. */

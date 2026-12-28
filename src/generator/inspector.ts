@@ -1,6 +1,7 @@
 import type { MachineStats } from '../physics/machine';
 import { BALANCED, computeStats } from '../physics/machine';
 import { KMH_PER_UNIT } from '../physics/constants';
+import { PILOT_RULES } from '../physics/rules';
 import { Vehicle } from '../physics/vehicle';
 import { Autopilot } from '../track/autopilot';
 import { CornerLimits } from '../track/cornerLimits';
@@ -78,7 +79,7 @@ function padLane(track: Track, s: number): number | null {
 
 /** Da una vuelta con el piloto automático, a trozos. @returns pasos que ha tardado, o dónde se ha perdido por el camino */
 function* testLap(track: Track, stats: MachineStats, corners: CornerLimits, lane: number, chases: boolean): Generator<undefined, { readonly steps: number } | { readonly lost: number }> {
-  const v = new Vehicle(track, stats), pilot = new Autopilot(track), most = track.length / SLOWEST;
+  const v = new Vehicle(track, stats, PILOT_RULES), pilot = new Autopilot(track), most = track.length / SLOWEST;
   v.reset(0);
   let before = 0;
   for (let steps = 1; steps < most; steps++) {

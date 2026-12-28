@@ -7,11 +7,13 @@ import { canBuzz } from '../input/rumble';
 import { DIFFICULTIES } from '../race/difficulty';
 import { SHIPS } from '../race/roster';
 import { SHIP_NUMBERS, isKept } from '../shipyard/fleet';
+import type { GripFeel } from './gripFeel';
+import { readFeel } from './gripFeel';
 
 /** Lo que elige cada jugador. Cada nave, de serie o propia, recuerda su ajuste de motor por su número (shipyard/fleet.ts). */
 export interface Pilot { ship: number; livery: number; view: number; engines: number[] }
 /** Lo que se elige antes de correr. */
-export interface Settings { readonly pilots: readonly [Pilot, Pilot]; difficulty: number; ghost: number; split: number; reflections: number; pace: number; rumble: number; throttle: number; knock: number; graphics: number; fullscreen: number; scenery: number; physics: number; volumes: Volumes }
+export interface Settings { readonly pilots: readonly [Pilot, Pilot]; difficulty: number; ghost: number; split: number; reflections: number; pace: number; rumble: number; throttle: number; knock: number; graphics: number; fullscreen: number; scenery: number; physics: number; volumes: Volumes; grip: GripFeel }
 
 /** Correr contra el fantasma de la pista, o a solas. */
 export const GHOSTS = ['On', 'Off'] as const;
@@ -78,6 +80,7 @@ export function loadSettings(liveries: number): Settings {
     scenery: index(saved.scenery, SCENERIES.length, 0),
     physics: index(saved.physics, PHYSICS.length, 0),
     volumes: readVolumes(saved.volumes),
+    grip: readFeel(saved.grip),
   };
 }
 
