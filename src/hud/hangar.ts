@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import type { CourseSpec } from '../game/courses';
 import type { Pilot, Settings } from '../game/settings';
 import type { Hands } from '../input/hands';
@@ -31,7 +32,7 @@ export interface HangarActions {
   readonly help: () => void;
   /** Un jugador ha cambiado algo; `ship` dice si es otra nave. */
   readonly changed: (player: number, ship: boolean) => void;
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 
 /** La carrera para la que se prepara la nave. */
@@ -283,7 +284,7 @@ export class Hangar {
     const { actions, stands } = this, { step, tune, pilot } = stands[player];
     this.showroom.turn(player, buttons.look.x, buttons.look.y);
     if (buttons.wasPressed('cancel')) {
-      actions.sound('move');
+      actions.sound('back');
       if (step === 'ready') this.enter(player, this.first);
       // Al elegir, el segundo solo deja su sitio; con la pista delante, cualquiera de los dos vuelve atrás.
       else if (player === 0 || step === 'tune') this.leave();
@@ -367,7 +368,7 @@ export class Hangar {
     this.enter(player, 'ready');
     this.showroom.ignite(player);
     // Las filas del menú ya suenan por su cuenta.
-    if (step === 'grid') actions.sound('accept');
+    if (step === 'grid') actions.sound('start');
     if (!this.playing.every((stand) => stand.step === 'ready')) return;
     if (purpose === 'choose') actions.chosen();
     else actions.ready();

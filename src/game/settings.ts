@@ -13,10 +13,13 @@ import { readFeel } from './gripFeel';
 /** Lo que elige cada jugador. Cada nave, de serie o propia, recuerda su ajuste de motor por su número (shipyard/fleet.ts). */
 export interface Pilot { ship: number; livery: number; view: number; engines: number[] }
 /** Lo que se elige antes de correr. */
-export interface Settings { readonly pilots: readonly [Pilot, Pilot]; difficulty: number; ghost: number; split: number; reflections: number; pace: number; rumble: number; throttle: number; knock: number; graphics: number; fullscreen: number; scenery: number; models: number; physics: number; volumes: Volumes; grip: GripFeel }
+export interface Settings { readonly pilots: readonly [Pilot, Pilot]; difficulty: number; ghost: number; chase: number; split: number; reflections: number; pace: number; rumble: number; throttle: number; knock: number; graphics: number; fullscreen: number; scenery: number; models: number; physics: number; effects: number; volumes: Volumes; grip: GripFeel }
 
 /** Correr contra el fantasma de la pista, o a solas. */
 export const GHOSTS = ['On', 'Off'] as const;
+/** Lo mismo en una pista del cartucho, que trae además el de los desarrolladores: con los dos, con el propio, con el suyo o a solas. */
+export const CHASES = ['Both', 'Yours', 'Staff', 'Off'] as const;
+export const [CHASE_BOTH, CHASE_OWN, CHASE_STAFF, CHASE_NONE] = [0, 1, 2, 3] as const;
 /** Cómo se reparten la pantalla dos jugadores: el primero a la izquierda, o arriba. */
 export const SPLITS = ['Side by side', 'Top and bottom'] as const;
 /** Reflejos del asfalto: lo que se ve en pantalla, o solo el resplandor de la ciudad. */
@@ -49,6 +52,10 @@ export const SCENERY_NOTES = ['Original colours, drawn anew', 'With our own nigh
 export const SHIP_MODELS = ['Mk II', 'Original'] as const;
 export const SHIP_MODEL_NOTES = ['The 30 classics, redesigned', 'The 30 classics, drawn anew'] as const;
 
+/** Efectos de sonido: los nuestros o, con el cartucho cargado, los suyos. */
+export const EFFECTS = ['Our own', 'Original'] as const;
+export const EFFECTS_NOTES = ['Each ship has its own engine', 'Engine, knocks and alarms, from your cartridge'] as const;
+
 /** Con qué físicas se corre, en el orden de RULES (physics/rules.ts). Cada una tiene sus propios récords y fantasmas. */
 export const PHYSICS = ['Our own', 'Original'] as const;
 export const PHYSICS_NOTES = ['Steadier ships, kinder edges', 'Its handling and ship size'] as const;
@@ -72,6 +79,8 @@ export function loadSettings(liveries: number): Settings {
     pilots: [readPilot(saved.pilots?.[0] ?? saved, liveries, FLEET[0]), readPilot(saved.pilots?.[1] ?? {}, liveries, FLEET[1])],
     difficulty: index(saved.difficulty, DIFFICULTIES.length, 1),
     ghost: index(saved.ghost, GHOSTS.length, 0),
+    // Quien ya corría sin fantasma sigue sin ninguno.
+    chase: index(saved.chase, CHASES.length, index(saved.ghost, GHOSTS.length, 0) === 0 ? CHASE_BOTH : CHASE_NONE),
     split: index(saved.split, SPLITS.length, 0),
     reflections: index(saved.reflections, REFLECTIONS.length, 0),
     pace: index(saved.pace, PACES.length, 0),
@@ -84,6 +93,7 @@ export function loadSettings(liveries: number): Settings {
     scenery: index(saved.scenery, SCENERIES.length, 0),
     models: index(saved.models, SHIP_MODELS.length, 0),
     physics: index(saved.physics, PHYSICS.length, 0),
+    effects: index(saved.effects, EFFECTS.length, 0),
     volumes: readVolumes(saved.volumes),
     grip: readFeel(saved.grip),
   };

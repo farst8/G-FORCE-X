@@ -4,6 +4,14 @@ import { COURSES, findCourse, trackOf } from '../src/game/courses';
 import { Championship } from '../src/game/championship';
 import type { CupKind } from '../src/game/cups';
 import { cupKinds, describeCup, findCup, newCup, previewCup } from '../src/game/cups';
+import { marksOf } from '../src/game/marks';
+import { Vec3 } from '../src/math/vec3';
+import { RULES } from '../src/physics/rules';
+import { shipAt } from '../src/shipyard/fleet';
+import { chaseIn, chaseOf, staffFact } from '../src/game/chase';
+import { Ghost, createGhostPose } from '../src/game/ghost';
+import { hasStaff, staffGhost, staffRun } from '../src/game/staffGhosts';
+import { readRun } from '../src/original/ghosts';
 import { CUP_NAMES, PER_CUP, findOriginals, forgetOriginals, importCartridge, importFrom, originalCourses, originalIndexOf, originalsMark } from '../src/game/originalCourses';
 import { inForce } from '../src/game/originalOptions';
 import { SCENERIES, loadSettings, saveSettings } from '../src/game/settings';
@@ -17,7 +25,7 @@ import { OriginalScreen } from '../src/hud/originalScreen';
 import type { ScreenActions } from '../src/hud/screens';
 import { Screens } from '../src/hud/screens';
 import type { Online } from '../src/game/online';
-import { COURSE_BYTES, COURSE_COUNT, readCartridge } from '../src/original/cartridge';
+import { COURSE_BYTES, COURSE_COUNT, GHOST_BYTES, readCartridge } from '../src/original/cartridge';
 import { SKIES, VENUES, checksum, readLayout, readLayouts } from '../src/original/courseData';
 import { buildOriginal, dressingOf } from '../src/original/layout';
 import { CLASSIC_SKIES, CLASSIC_VENUES, classicTheme, pavementOf } from '../src/rendering/classic/look';
@@ -78,10 +86,10 @@ describe('lectura del cartucho', () => {
     }
   });
 
-  it('no lee más que la cabecera y las pistas', async () => {
+  it('no lee más que la cabecera, los fantasmas y las pistas', async () => {
     const file = new Blob([cartridge()]), read: number[] = [];
     await readCartridge({ size: file.size, slice: (from, to) => { read.push((to ?? 0) - (from ?? 0)); return file.slice(from, to); } });
-    expect(read).toEqual([0x40, COURSE_BYTES * COURSE_COUNT]);
+    expect(read).toEqual([0x40, GHOST_BYTES + COURSE_BYTES * COURSE_COUNT]);
   });
 
   it('dice qué pasa con un archivo que no vale', async () => {
@@ -461,7 +469,7 @@ describe('apartado de pistas originales', () => {
     forgetOriginals();
     screens.show('options');
     expect(seen()).toEqual([]);
-    expect(inForce(settings)).toMatchObject({ physics: 0, models: 0 });
+    expect(inForce(settings)).toMatchObject({ physics: 0, models: 0, effects: 0 });
     // Lo elegido no se pierde: vuelve con las pistas.
     await importCartridge(new Blob([cartridge()]));
     expect(inForce(loadSettings(8))).toMatchObject({ physics: 1, scenery: 1, models: 1 });
@@ -513,5 +521,121 @@ describe('apartado de pistas originales', () => {
     document.querySelector('.original')?.dispatchEvent(drop);
     await done;
     expect(originalCourses()).toHaveLength(COURSE_COUNT);
+  });
+});
+
+/** Una grabación como las del cartucho: la ficha y lo que se movió cada dos pasos. */
+function recording(time: number, laps: readonly number[], pilot: number, moves: readonly number[]): Uint8Array {
+  const data = moves.flatMap((d) => (Math.abs(d) < 0x80 ? [d & 255] : [0x80, (d >> 8) & 255, d & 255])), bytes = new Uint8Array(Math.ceil((0x60 + data.length) / 16) * 16), view = new DataView(bytes.buffer);
+  view.setUint16(0x2, 2);
+  view.setInt32(0xc, time);
+  view.setUint8(0x20, pilot);
+  laps.forEach((lap, i) => view.setInt32(0x44 + i * 4, lap));
+  view.setInt32(0x50, data.length);
+  view.setUint32(0x54, data.length);
+  bytes.set(data, 0x60);
+  return bytes;
+}
+const LEAD = 216, toMs = (steps: number): number => (steps * 1000) / 60;
+/** Alguien que no se mueve en `steps` pasos. */
+const parked = (steps: number): Uint8Array => recording(toMs(steps), [toMs(steps), 0, 0], 5, Array.from({ length: ((steps + LEAD) / 2) * 3 }, () => 0));
+
+/** Una carrera del piloto automático en la pista de prueba, y su grabación. */
+function lapsOfPilot() {
+  const track = trackWith(), race = new Race(track, [computeStats(BALANCED, 0.5)], DIFFICULTIES[1], { rivals: 0 }), [ship] = race.ships, [racer] = race.racers, pilot = new Autopilot(track);
+  const start = track.sample(track.length - 146, createFrame()).pos, spots = [new Vec3(Math.round(start.x), Math.round(start.y), Math.round(start.z))], path: Array<{ pos: Vec3; distance: number }> = [];
+  while (spots.length < LEAD / 2) spots.push(spots[0]);
+  while (racer.finishSteps === 0) {
+    if (race.started) {
+      path[race.clock] = { pos: new Vec3().copy(ship.pos), distance: racer.distance };
+      if (race.clock % 2 === 0) spots.push(new Vec3(Math.round(ship.pos.x), Math.round(ship.pos.y), Math.round(ship.pos.z)));
+    }
+    race.step([pilot.drive(ship)]);
+  }
+  const moves = spots.slice(1).flatMap((p, i) => [p.x - spots[i].x, p.y - spots[i].y, p.z - spots[i].z]);
+  return { track, path, racer, bytes: recording(toMs(racer.finishSteps), racer.lapSteps.map(toMs), 9, moves) };
+}
+
+/** Un cartucho con fantasmas: el primero, el que se diga, y los demás, parados. */
+function haunted(first: Uint8Array = parked(600)): Uint8Array<ArrayBuffer> {
+  const bytes = cartridge();
+  let at = AT - GHOST_BYTES;
+  for (let i = 0; i < COURSE_COUNT; i++) {
+    const run = i === 0 ? first : parked(600 + i * 2);
+    bytes.set(run, at);
+    at += run.length;
+  }
+  return bytes;
+}
+
+describe('fantasmas de los desarrolladores', () => {
+  beforeEach(() => {
+    forgetOriginals();
+    localStorage.clear();
+  });
+
+  it('corren por nuestra pista como corrieron, con sus tiempos y su nave', () => {
+    const { track, path, racer, bytes } = lapsOfPilot(), { run, next } = readRun(bytes, 0)!, ghost = staffGhost(run, track), pose = createGhostPose(), delta = new Vec3();
+    expect(next).toBe(bytes.length);
+    expect(Math.abs(run.steps - racer.finishSteps)).toBeLessThan(0.1);
+    expect(shipAt(ghost.look.ship).name).toBe('Gemini');
+    // La de prueba sale a un lado de la parrilla, y la grabación empieza en el centro.
+    for (let clock = 14; clock < path.length - 2; clock += 7) {
+      // En altura se le sube lo que las nuestras flotan de más, y aquí la grabada ya era nuestra.
+      expect(delta.subVectors(ghost.at(clock, pose).pos, path[clock].pos).length()).toBeLessThan(14);
+      expect(pose.basis.forward.dot(track.sample(path[clock].distance, createFrame()).basis.forward)).toBeGreaterThan(0.9);
+      if (clock > 200) expect(Math.abs(ghost.timeAt(path[clock].distance) - clock)).toBeLessThan(1.5);
+    }
+    expect(Math.abs(ghost.gapAfter(racer.lapSteps))).toBeLessThan(0.1);
+  });
+
+  it('se guardan con las pistas, se van con ellas, y sin ellos las pistas valen igual', async () => {
+    const saved = (): boolean => localStorage.getItem('fantasmas-originales') !== null;
+    await importCartridge(new Blob([haunted()]));
+    expect([hasStaff(), saved(), staffRun(3)?.steps]).toEqual([true, true, 606]);
+    forgetOriginals();
+    expect([hasStaff(), saved(), staffRun(3)]).toEqual([false, false, null]);
+    await importCartridge(new Blob([haunted()]));
+    const broken = haunted();
+    broken[AT - GHOST_BYTES + 0x20] = 99;
+    await importCartridge(new Blob([broken]));
+    expect([originalCourses().length, hasStaff(), saved()]).toEqual([COURSE_COUNT, false, false]);
+  });
+
+  it('no se aceptan si la grabación no cuadra con su ficha', () => {
+    const good = parked(600);
+    expect(readRun(good, 0)).not.toBeNull();
+    for (const [at, value] of [[0x3, 1], [0x20, 30], [0xe, 0], [0x54, 200], [0x46, 0]] as const) {
+      const bad = good.slice();
+      bad[at] = value;
+      expect(readRun(bad, 0), `byte ${at}`).toBeNull();
+    }
+    expect(readRun(good.slice(0, 0x70), 0)).toBeNull();
+  });
+
+  it('se elige contra quién correr, y se ve el tiempo a batir', async () => {
+    const settings = loadSettings(3), labels = (): string | undefined => { const chase = chaseOf(findCourse('o-1'), settings); return chase?.labels[chase.at]; };
+    await importCartridge(new Blob([cartridge()]));
+    const course = findCourse('o-1');
+    expect([chaseOf(course, settings), staffFact(course, 0)]).toEqual([null, null]);
+    await importCartridge(new Blob([haunted()]));
+    expect(chaseIn(course, settings)).toEqual({ own: true, staff: true });
+    expect(labels()).toBe('Staff 0:10.00');
+    chaseOf(course, settings)!.turn(1);
+    expect([labels(), chaseIn(course, settings).staff]).toEqual(['Off', false]);
+    chaseOf(course, settings)!.turn(1);
+    expect([staffFact(course, 0), staffFact(course, 600), staffFact(course, 599)]).toEqual([['Staff ghost', '0:10.00'], ['Staff ghost', '0:10.00'], ['Staff ghost', '0:10.00, beaten']]);
+    marksOf(course, RULES[0]).ghosts.best = new Ghost(700, [700], { ship: 9, livery: 0 }, new Uint8Array(58));
+    const seen = Array.from({ length: 4 }, () => { const { own, staff } = chaseIn(course, settings), label = labels(); chaseOf(course, settings)!.turn(1); return [label, own, staff]; });
+    expect(seen).toEqual([['Yours and staff', true, true], ['Yours 0:11.67', true, false], ['Staff 0:10.00', false, true], ['Off', false, false]]);
+    // En las nuestras, lo de siempre.
+    expect(chaseIn(findCourse('metro'), { ghost: 0, chase: 3 })).toEqual({ own: true, staff: false });
+  });
+
+  it('quien corría sin fantasma sigue sin ninguno', () => {
+    localStorage.setItem('eleccion', '{"ghost":1}');
+    expect(loadSettings(3).chase).toBe(3);
+    localStorage.setItem('eleccion', '{"ghost":1,"chase":2}');
+    expect(loadSettings(3).chase).toBe(2);
   });
 });

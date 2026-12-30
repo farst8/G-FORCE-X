@@ -9,6 +9,8 @@ import { LIGHT_BLENDING } from './wetRoad';
 
 /** Violeta, como en el mapa (hud/minimap.ts), pero más vivo: al sumarse varias caras aclara. */
 const GHOST_COLOR = 0x8c5cff;
+/** El de los desarrolladores, ámbar: lejos del violeta y del azul de los turbos. */
+export const STAFF_COLOR = 0xffa21f;
 /** Encima de la nave del jugador, o pegado a la cámara, estorbaría: se desvanece entre estas distancias. */
 const SHIP_FADE = [24, 130] as const;
 const EYE_FADE = [40, 150] as const;
@@ -36,8 +38,8 @@ export class GhostView {
   private readonly y = new THREE.Vector3();
   private readonly z = new THREE.Vector3();
 
-  constructor() {
-    const { level, boost, time } = this, color = { value: new THREE.Color().setHex(GHOST_COLOR, THREE.LinearSRGBColorSpace) };
+  constructor(tint = GHOST_COLOR) {
+    const { level, boost, time } = this, color = { value: new THREE.Color().setHex(tint, THREE.LinearSRGBColorSpace) };
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
       uniforms: { color, level, boost, time }, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...LIGHT_BLENDING,
       vertexShader: `

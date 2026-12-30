@@ -1,15 +1,16 @@
+import type { Chase } from '../game/chase';
+import { chaseOf } from '../game/chase';
 import type { CourseSpec } from '../game/courses';
 import { chooseFiles } from '../game/files';
-import { marksOf } from '../game/marks';
 import type { CupKind } from '../game/cups';
 import type { Plan } from '../game/modes';
 import { CUP_NAMES, PER_CUP, forgetOriginals, importCartridge, originalCourses, originalIndexOf } from '../game/originalCourses';
 import { inForce } from '../game/originalOptions';
-import { formatTime } from '../game/records';
+import { forgetSound, keepSound, openSound } from '../game/originalSound';
 import type { Settings } from '../game/settings';
-import { GHOSTS, SCENERIES, SCENERY_NOTES, SHIP_MODELS, SHIP_MODEL_NOTES } from '../game/settings';
+import { SCENERIES, SCENERY_NOTES, SHIP_MODELS, SHIP_MODEL_NOTES } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
-import { RULES } from '../physics/rules';
+import { hasStaff } from '../game/staffGhosts';
 import { DIFFICULTIES } from '../race/difficulty';
 import { drawModel, fitCanvas, lengthOf, modelOf } from './courseArt';
 import { recordFacts } from './courseFacts';
@@ -27,7 +28,7 @@ const EXTENSIONS = '.z64,.n64,.v64';
 const TURN_RATE = 0.22;
 const SWEEP = 0.7;
 export const ORIGINALS = { name: 'Original Courses', neon: 0xff5a5a, about: 'The 24 courses of the original, read from your own cartridge file' } as const;
-const HOW = 'Choose the F-Zero X file you copied from your cartridge. Only the course layouts are read, and they stay in this browser';
+const HOW = 'Choose the F-Zero X file you copied from your cartridge. Its course layouts, staff ghosts, music and sounds are read, and they stay in this browser';
 
 /** empty: aún no hay cartucho · list: las pistas de una copa · sure: antes de olvidarlas */
 type Page = 'empty' | 'list' | 'sure';
@@ -108,7 +109,7 @@ export class OriginalScreen {
   step(input: Buttons): void {
     const { actions, menu, page } = this;
     if (input.wasPressed('cancel')) {
-      actions.sound('move');
+      actions.sound('back');
       if (page === 'sure') this.turnTo('list');
       else actions.back();
       return;
@@ -137,7 +138,7 @@ export class OriginalScreen {
 
   private get spec(): CourseSpec | null { return this.page === 'empty' ? null : originalCourses()[this.index] ?? null; }
   private get cup(): number { return Math.floor(this.index / PER_CUP); }
-  private get ghostSteps(): number { return this.spec ? marksOf(this.spec, RULES[inForce(this.settings).physics]).ghosts.best?.steps ?? 0 : 0; }
+  private get chase(): Chase | null { return this.spec && this.plan.mode === 'trial' ? chaseOf(this.spec, this.settings) : null; }
 
   /** La pista de una fila de la lista, o nulo si esa fila es otra cosa: primero van las seis. */
   private pointed(row: number): number | null { return row < PER_CUP ? this.cup * PER_CUP + row : null; }
@@ -188,11 +189,16 @@ export class OriginalScreen {
           },
         },
         {
-          label: 'Ghost', value: () => (settings.ghost === 0 ? formatTime(this.ghostSteps) : GHOSTS[1]), hidden: () => this.plan.mode !== 'trial' || this.ghostSteps === 0,
-          change: () => {
-            settings.ghost = 1 - settings.ghost;
+          label: 'Ghost', value: () => this.chase?.labels[this.chase.at] ?? '', hidden: () => this.chase === null,
+          change: (d) => {
+            this.chase?.turn(d);
             actions.changed();
+            this.menu.refresh();
           },
+        },
+        {
+          label: 'Staff ghosts', value: () => 'Not loaded', note: () => 'Choose your cartridge again to bring them', hidden: () => this.plan.mode !== 'trial' || hasStaff(),
+          accept: () => this.browse(),
         },
         {
           label: 'Look', value: () => SCENERIES[settings.scenery], note: () => SCENERY_NOTES[settings.scenery], hidden: remote,
@@ -220,6 +226,7 @@ export class OriginalScreen {
 
   private forget(): void {
     forgetOriginals();
+    forgetSound();
     this.index = 0;
     this.turnTo('empty');
     this.say('Forgotten');
@@ -234,6 +241,7 @@ export class OriginalScreen {
     this.reading = true;
     this.say('Reading…');
     const result = await importCartridge(file);
+    if (!('problem' in result)) await keepSound(file).then(openSound);
     this.reading = false;
     if (this.root.hidden) return;
     if ('problem' in result) {

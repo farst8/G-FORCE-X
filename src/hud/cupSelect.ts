@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import { SPARES, markOf } from '../game/championship';
 import type { CourseSpec } from '../game/courses';
 import { findCourse } from '../game/courses';
@@ -24,7 +25,7 @@ export interface CupSelectActions {
   readonly help: () => void;
   /** Se ha cambiado el nivel de los rivales. */
   readonly changed: () => void;
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 
 const TURN_RATE = 0.3;
@@ -106,7 +107,7 @@ export class CupSelect {
   step(input: Buttons): void {
     const { actions, menu } = this, across = Number(input.wasPressed('menuRight')) - Number(input.wasPressed('menuLeft'));
     if (input.wasPressed('cancel')) {
-      actions.sound('move');
+      actions.sound('back');
       actions.back();
     } else if (input.wasPressed('pause')) actions.help();
     // En la primera fila, izquierda y derecha cambian de copa; en la de los rivales, su nivel.

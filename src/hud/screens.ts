@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import type { Channel } from '../audio/volumes';
 import { CHANNELS, CHANNEL_NAMES, DEFAULT_VOLUMES, nudge } from '../audio/volumes';
 import { VIEW_NAMES } from '../camera/chaseCamera';
@@ -9,8 +10,9 @@ import { TRIAL_FULL } from '../game/gripTrial';
 import type { Plan } from '../game/modes';
 import { fastest, formatGap, formatMark, formatTime } from '../game/records';
 import { hasOriginals } from '../game/originalOptions';
+import { hasSound } from '../game/originalSound';
 import type { Settings } from '../game/settings';
-import { FULLSCREENS, GRAPHICS, GRAPHICS_NOTES, GRAPHICS_NOTES_DESK, KNOCKS, KNOCK_OFF, PACES, PHYSICS, PHYSICS_NOTES, REFLECTIONS, RUMBLES, SCENERIES, SCENERY_NOTES, SHIP_MODELS, SHIP_MODEL_NOTES, SPLITS, THROTTLES, THROTTLE_NOTES } from '../game/settings';
+import { EFFECTS, EFFECTS_NOTES, FULLSCREENS, GRAPHICS, GRAPHICS_NOTES, GRAPHICS_NOTES_DESK, KNOCKS, KNOCK_OFF, PACES, PHYSICS, PHYSICS_NOTES, REFLECTIONS, RUMBLES, SCENERIES, SCENERY_NOTES, SHIP_MODELS, SHIP_MODEL_NOTES, SPLITS, THROTTLES, THROTTLE_NOTES } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
 import type { SensorState } from '../input/knock';
 import { canBuzz, canRumble } from '../input/rumble';
@@ -69,7 +71,7 @@ export interface ScreenActions {
   readonly pack: PackActions;
   /** Los datos del jugador, para llevárselos a otro navegador. */
   readonly data: DataActions;
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 
 export interface KnockTrial {
@@ -174,7 +176,7 @@ const PACK_HELP = `<h1>Load pack</h1>
   <ul>
     <li><b>Audio</b>, with <b>Music</b> and <b>Voice</b> inside</li>
     <li><b>Rotulos</b>, with the pictures of the title, the signs, the original cups and the pilots</li>
-    <li>the file of your cartridge, for its 24 courses</li>
+    <li>the file of your cartridge, for its 24 courses, and its music, voices and sound effects</li>
   </ul>
   <p>Any of them will do. It is copied into this browser once and stays on this device, even if the browser calls it an upload.</p>`;
 
@@ -202,6 +204,8 @@ export interface Outcome {
   readonly record: boolean;
   /** Diferencia con el fantasma, si se corría contra uno. */
   readonly gap: number | null;
+  /** Y con el del desarrollador. */
+  readonly staffGap: number | null;
 }
 
 /** Un dato del resumen: su nombre y su valor. */
@@ -281,7 +285,7 @@ export class Screens {
         this.refreshPack();
       },
     };
-    const cycle = (key: 'split' | 'reflections' | 'pace' | 'rumble' | 'scenery' | 'models' | 'physics' | 'throttle' | 'knock' | 'graphics' | 'fullscreen', count: number) => (d: number): void => {
+    const cycle = (key: 'split' | 'reflections' | 'pace' | 'rumble' | 'scenery' | 'models' | 'physics' | 'effects' | 'throttle' | 'knock' | 'graphics' | 'fullscreen', count: number) => (d: number): void => {
       settings[key] = (settings[key] + d + count) % count;
       actions.changed();
     };
@@ -366,6 +370,7 @@ export class Screens {
         { label: 'Physics', value: () => PHYSICS[settings.physics], change: cycle('physics', PHYSICS.length), note: () => PHYSICS_NOTES[settings.physics], hidden: basic },
         { label: 'Original courses look', value: () => SCENERIES[settings.scenery], change: cycle('scenery', SCENERIES.length), note: () => SCENERY_NOTES[settings.scenery], hidden: basic },
         { label: 'Ship models', value: () => SHIP_MODELS[settings.models], change: cycle('models', SHIP_MODELS.length), note: () => SHIP_MODEL_NOTES[settings.models], hidden: basic },
+        { label: 'Sound effects', value: () => EFFECTS[settings.effects], change: cycle('effects', EFFECTS.length), note: () => EFFECTS_NOTES[settings.effects], hidden: () => !hasSound() },
         { label: 'Load pack', accept: () => { this.open('pack'); this.refreshPack(); }, note: () => actions.pack.contents() || 'Music, voices, pictures and original courses, from a zip' },
         removePack,
         { label: 'Save my data', accept: () => { actions.data.save(); this.menus.options.refresh(); }, note: () => actions.data.saved() || 'Your courses, ships, records and settings, in one file' },
@@ -405,7 +410,7 @@ export class Screens {
       pack: new Menu([
         { label: 'Choose the zip', accept: () => actions.pack.choose('zip'), note: () => (byTouch() ? '' : 'Or drop it on this page') },
         { label: 'Choose a folder', accept: () => actions.pack.choose('folder'), note: () => 'The same, already unzipped' },
-        { label: 'Choose the cartridge', accept: () => actions.pack.choose('files'), hidden: byTouch, note: () => 'Just a .z64, .n64 or .v64 file, for its 24 courses' },
+        { label: 'Choose the cartridge', accept: () => actions.pack.choose('files'), hidden: byTouch, note: () => 'A .z64, .n64 or .v64 file: its 24 courses, music and sound' },
         { label: 'Choose the files', accept: () => actions.pack.choose('files'), hidden: () => !byTouch(), note: () => 'All at once, if this browser cannot open folders' },
         { label: 'Use the pack folder', accept: actions.pack.useFolder, hidden: () => !actions.pack.folderOff(), note: () => 'The one next to the game, which you removed' },
         removePack,
@@ -602,7 +607,7 @@ export class Screens {
     }));
   }
 
-  private facts(you: Racer, { race, lap: bestLap, best, record, gap }: Outcome): Fact[] {
+  private facts(you: Racer, { race, lap: bestLap, best, record, gap, staffGap }: Outcome): Fact[] {
     const { laps } = race.standings, alone = race.racers.length === 1;
     const lap: Fact = ['Lap record', formatMark(bestLap)], kills: Fact[] = alone ? [] : [['KOs', killStars(you.kos)]];
     if (race.hunt) {
@@ -611,7 +616,7 @@ export class Screens {
     }
     if (race.endless) return [['Laps', String(you.lapSteps.length)], ['Best lap', formatMark(fastest(you.lapSteps))], ...kills];
     if (you.finishSteps === 0) return [['Lap', `${Math.min(you.lap, laps)} of ${laps}`], lap, ...kills];
-    if (alone) return [...you.lapSteps.map((steps, i): Fact => [`Lap ${i + 1}`, formatTime(steps)]), lap, ['Course record', formatMark(best) + (record ? ', new' : '')], ...(gap === null ? [] : [['Against the ghost', formatGap(gap)] as const])];
+    if (alone) return [...you.lapSteps.map((steps, i): Fact => [`Lap ${i + 1}`, formatTime(steps)]), lap, ['Course record', formatMark(best) + (record ? ', new' : '')], ...(gap === null ? [] : [['Against the ghost', formatGap(gap)] as const]), ...(staffGap === null ? [] : [['Against the staff ghost', formatGap(staffGap) + (staffGap < 0 ? ', beaten' : '')] as const])];
     return [['Time', formatTime(you.finishSteps) + (record ? ', record' : '')], ['Best lap', formatTime(Math.min(...you.lapSteps))], lap, ...kills];
   }
 

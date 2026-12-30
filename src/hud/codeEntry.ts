@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import { CODE_LENGTH, LONGEST_CODE, SYMBOLS, cleanCode, isCode } from '../generator/courseCode';
 import type { Buttons } from '../input/inputManager';
 import { byTouch } from './touchMode';
@@ -13,7 +14,7 @@ export interface CodeEntryActions {
   readonly cancel: () => void;
   /** Están todas las letras, pero no es ninguno. */
   readonly wrong?: () => void;
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 
 /**
@@ -155,7 +156,7 @@ export class CodeEntry {
 
   private leave(): void {
     this.at = -1;
-    this.actions.sound('move');
+    this.actions.sound('back');
     this.actions.cancel();
   }
 

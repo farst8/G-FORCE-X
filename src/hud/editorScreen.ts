@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import { TURN_STEP, turnTwist } from '../editor/edit';
 import type { Item, ItemKind, LeanSide, PieceKind, Range, Sketch, Twist } from '../editor/sketch';
 import { ITEM_KINDS, LIMITS, PIECE_KINDS, holdOf, isRound, isSharp, leastTwist, lengthRange, roundRange } from '../editor/sketch';
@@ -30,7 +31,7 @@ export interface EditorActions {
   readonly back: () => void;
   /** La nave con la que se prueba: cómo se llama, la siguiente o la anterior, y elegirla en la rejilla. */
   readonly ship: { readonly name: () => string; readonly step: (direction: number) => void; readonly pick: () => void };
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 
 const TOOLS: ReadonlyArray<{ readonly tool: Tool; readonly name: string; readonly one: string; readonly hint: string }> = [
@@ -195,7 +196,7 @@ export class EditorScreen {
       return;
     }
     if (input.wasPressed('cancel')) {
-      actions.sound('move');
+      actions.sound('back');
       if (this.carried?.moved) this.letGo();
       else this.leave();
       return;

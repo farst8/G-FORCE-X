@@ -1,6 +1,7 @@
 import type { CourseSpec } from '../game/courses';
 import { marksOf } from '../game/marks';
 import type { Mode } from '../game/modes';
+import { staffFact } from '../game/chase';
 import { formatMark } from '../game/records';
 import type { Settings } from '../game/settings';
 import { PHYSICS } from '../game/settings';
@@ -16,6 +17,8 @@ export type Fact = readonly [label: string, value: string];
 export function recordFacts(course: CourseSpec, { physics, difficulty }: Settings, mode: Mode | null): Fact[] {
   const marks = marksOf(course, RULES[physics]), facts: Fact[] = [['Lap record', formatMark(marks.lap.steps)]];
   if (mode && mode !== 'practice') facts.push(['Course record', formatMark(marks.race(mode, difficulty).steps)]);
+  const staff = mode === 'trial' ? staffFact(course, marks.race(mode, difficulty).steps) : null;
+  if (staff) facts.push(staff);
   if (physics > 0) facts.push(['Physics', PHYSICS[physics]]);
   return facts;
 }

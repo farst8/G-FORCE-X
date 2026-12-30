@@ -93,7 +93,7 @@ export class OwnScreen {
   step(input: Buttons): void {
     const { actions, menu, page } = this;
     if (input.wasPressed('cancel')) {
-      actions.sound('move');
+      actions.sound('back');
       if (page === 'list') actions.back();
       else this.turnTo(page === 'sure' ? 'course' : 'list');
       return;

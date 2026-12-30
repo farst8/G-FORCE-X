@@ -1,18 +1,17 @@
+import type { MenuSound } from '../audio/moments';
+import type { Chase } from '../game/chase';
+import { chaseOf } from '../game/chase';
 import type { CourseSpec } from '../game/courses';
 import { COURSES, findCourse } from '../game/courses';
 import { favourites, isFavourite, toggleFavourite } from '../game/favourites';
 import { codeOf, generatedCourse } from '../game/generatedCourses';
 import type { GeneratorLog } from '../game/generatorLog';
-import { marksOf } from '../game/marks';
 import { originalCourses, originalIndexOf } from '../game/originalCourses';
 import { inForce } from '../game/originalOptions';
 import { ownCourses, ownIdOf, ownSpec } from '../game/ownCourses';
 import type { Plan } from '../game/modes';
-import { formatTime } from '../game/records';
 import type { Settings } from '../game/settings';
-import { GHOSTS } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
-import { RULES } from '../physics/rules';
 import { DIFFICULTIES } from '../race/difficulty';
 import { drawModel, fitCanvas, modelOf } from './courseArt';
 import { recordFacts } from './courseFacts';
@@ -30,7 +29,7 @@ export interface CourseActions {
   readonly help: () => void;
   /** Se ha cambiado algún ajuste. */
   readonly changed: () => void;
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 /** Al final de la lista, detrás de las pistas, están las originales, si hay pistas del cartucho cargadas, el generador y las propias. */
 export interface SelectActions extends CourseActions {
@@ -178,7 +177,7 @@ export class CourseSelect {
 
   step(input: Buttons): void {
     if (input.wasPressed('cancel')) {
-      this.actions.sound('move');
+      this.actions.sound('back');
       this.actions.back();
       return;
     }
@@ -303,18 +302,18 @@ export class CourseSelect {
   }
 
   /** Lo que se elige con izquierda y derecha: los rivales o, a solas, si se corre contra el fantasma. A distancia, los rivales se eligen en la sala. */
-  private get choice(): { readonly label: string; readonly key: 'difficulty' | 'ghost'; readonly values: readonly string[] } | null {
+  private get choice(): Chase | null {
     const { door, course } = this;
     if (door || !course || this.plan.online) return null;
-    if (this.plan.mode !== 'trial') return { label: 'Rivals', key: 'difficulty', values: DIFFICULTIES.map(({ name }) => name) };
-    const { best } = marksOf(course, RULES[inForce(this.settings).physics]).ghosts;
-    return best ? { label: 'Ghost', key: 'ghost', values: [formatTime(best.steps), GHOSTS[1]] } : null;
+    if (this.plan.mode === 'trial') return chaseOf(course, this.settings);
+    const { settings } = this, many = DIFFICULTIES.length;
+    return { label: 'Rivals', labels: DIFFICULTIES.map(({ name }) => name), at: settings.difficulty, turn: (d) => { settings.difficulty = (settings.difficulty + d + many) % many; } };
   }
 
   private adjust(direction: number): void {
-    const { choice, settings } = this;
+    const { choice } = this;
     if (!choice) return;
-    settings[choice.key] = (settings[choice.key] + direction + choice.values.length) % choice.values.length;
+    choice.turn(direction);
     this.actions.sound('move');
     this.actions.changed();
     this.refresh(false);
@@ -341,7 +340,7 @@ export class CourseSelect {
     if (choice) {
       const [label, , value] = this.option.children;
       label.textContent = choice.label;
-      value.textContent = choice.values[settings[choice.key]];
+      value.textContent = choice.labels[choice.at];
     }
     if (fresh) this.since = performance.now() / 1000;
   }

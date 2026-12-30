@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import { isFavourite, toggleFavourite } from '../game/favourites';
 import type { CourseSpec } from '../game/courses';
 
@@ -27,7 +28,7 @@ export class FavouriteStar {
   private course: CourseSpec | null = null;
 
   /** @param title donde va el nombre; @param changed se ha marcado o se ha quitado */
-  constructor(private readonly title: HTMLElement, private readonly sound: (sound: 'move' | 'accept') => void, private readonly changed: () => void = () => undefined) {}
+  constructor(private readonly title: HTMLElement, private readonly sound: (sound: MenuSound) => void, private readonly changed: () => void = () => undefined) {}
 
   /** Pone el nombre de lo que se mira. @param course la pista, o nulo si no es una */
   show(name: string, course: CourseSpec | null): void {

@@ -40,7 +40,7 @@ import type { ZonesView } from './zonesView';
 import { createZonesView } from './zonesView';
 import { Stage } from './stage';
 import { StartScreen } from './startScreen';
-import { GhostView } from './ghostView';
+import { GhostView, STAFF_COLOR } from './ghostView';
 
 /** Puntos de la vuelta que se dibujan al cargar, cuántos seguidos y tiempo máximo que se les dedica. */
 const PREVIEW_VIEWS = 48;
@@ -86,6 +86,8 @@ export class GameRenderer {
   readonly effects: Effects;
   readonly startScreen = new StartScreen();
   readonly ghost = new GhostView();
+  /** El del desarrollador, en las pistas del cartucho. */
+  readonly staff = new GhostView(STAFF_COLOR);
   private readonly tags = new NameTags();
   private readonly course: Track;
   private readonly looks: ShipLook[];
@@ -155,7 +157,7 @@ export class GameRenderer {
     this.scene.add(this.scenery.group, this.track.group, this.zones.group, this.effects.group);
     for (const ship of this.ships) this.scene.add(ship.group);
     this.cockpit = new Cockpit(this.looks[0]);
-    this.scene.add(this.shadows, this.wrecks.group, this.cockpit.group, this.startScreen.group, this.ghost.mesh, this.tags.mesh);
+    this.scene.add(this.shadows, this.wrecks.group, this.cockpit.group, this.startScreen.group, this.ghost.mesh, this.staff.mesh, this.tags.mesh);
     this.sortLayers();
     window.addEventListener('resize', this.resize);
     this.resize();
@@ -221,7 +223,7 @@ export class GameRenderer {
   /** Tamaño de todas las naves respecto al de siempre. */
   set shipSize(size: number) {
     if (size === this.ghost.size) return;
-    this.ghost.size = size;
+    this.ghost.size = this.staff.size = size;
     this.looks.forEach((look, i) => this.setLook(i, look));
   }
 
@@ -366,6 +368,7 @@ export class GameRenderer {
     const seen = eyes.slice(0, poses.length);
     vehicles.forEach((v, i) => ships[i].draw(v, t, nearest(v.pos, seen)));
     this.ghost.draw(race, t, ships[0].pos, eyes[0], seconds);
+    this.staff.draw(race, t, ships[0].pos, eyes[0], seconds);
     this.tags.draw(ships, vehicles, eyes[0]);
     this.track.animate(seconds);
     this.zones.animate(seconds);

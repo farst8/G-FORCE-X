@@ -10,6 +10,7 @@ import { ABYSS_NIGHT, CANYON_DUSK, CITY_NIGHT, CLOUD_NIGHT, DISTRICT_NIGHT, EMBE
 import type { CourseSpec } from './courses';
 import { listOf, thingsOf } from './generatedCourses';
 import { print } from './print';
+import { forgetStaff, hasStaff, keepStaff } from './staffGhosts';
 
 /**
  * Las pistas originales, leídas del cartucho de quien juega. El juego no las trae: hasta que se elige el archivo, este apartado está
@@ -144,6 +145,7 @@ function keep(reading: Reading, lasting = true): Import {
   const text = pack(reading.bytes);
   courses = layouts.map(specOf);
   mark = print(text);
+  keepStaff(reading.ghosts, lasting);
   if (!lasting) return { kept: false };
   try {
     localStorage.setItem(KEY, text);
@@ -166,7 +168,8 @@ const loadScript = (address: string): Promise<void> => new Promise((done) => {
  * se guardan: si la carpeta se va, se van con ella. No hace nada si no hay ninguno o si se quitaron a propósito.
  */
 export async function findOriginals(load = loadScript): Promise<void> {
-  if (originalCourses().length > 0) return;
+  // En el disco, unas pistas guardadas antes de que se leyeran los fantasmas los cogen también de ahí.
+  if (originalCourses().length > 0 && (hasStaff() || ownPack.served)) return;
   try { if (localStorage.getItem(KEY) === FORGOTTEN) return; } catch { /* Sin almacenamiento se cogen cada vez. */ }
   await load(EXTRACT);
   const box = globalThis as unknown as Record<string, unknown>, extract = box[EXTRACT_NAME];
@@ -202,11 +205,13 @@ export async function importFrom(files: readonly PackFile[]): Promise<boolean> {
 /** Como si nunca se hubiera leído ningún cartucho, ni quitado: el pack que haya la próxima vez vuelve a traer las suyas. */
 export function resetOriginals(): void {
   courses = NONE;
+  forgetStaff();
   try { for (const key of [KEY, CHOSEN]) localStorage.removeItem(key); } catch { /* Tampoco se había guardado. */ }
 }
 
 /** Quita del navegador lo leído. Las marcas se quedan, por si se vuelve a elegir el cartucho. */
 export function forgetOriginals(): void {
   courses = NONE;
+  forgetStaff();
   try { localStorage.setItem(KEY, FORGOTTEN); } catch { /* Tampoco se había guardado. */ }
 }

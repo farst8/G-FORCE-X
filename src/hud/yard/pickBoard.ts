@@ -1,3 +1,4 @@
+import type { MenuSound } from '../../audio/moments';
 import type { Buttons } from '../../input/inputManager';
 import type { Blueprint } from '../../shipyard/blueprint';
 import type { ShipLook } from '../../rendering/shipModel';
@@ -77,7 +78,7 @@ export class PickBoard {
   private cursor = 0;
   private calm = 0;
 
-  constructor(private readonly sound: (sound: 'move' | 'accept') => void) { this.element.addEventListener('scroll', () => this.shade(), { passive: true }); }
+  constructor(private readonly sound: (sound: MenuSound) => void) { this.element.addEventListener('scroll', () => this.shade(), { passive: true }); }
 
   /** Pone otras líneas. @param at la que queda elegida */
   show(lines: readonly BoardLine[], at = 0): void {

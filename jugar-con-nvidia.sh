@@ -8,11 +8,11 @@
 #   ./jugar-con-nvidia.sh             Brave, Chrome o Chromium; después, Firefox
 #   ./jugar-con-nvidia.sh firefox     solo Firefox
 #   ./jugar-con-nvidia.sh probar      olvida lo aprendido y vuelve a probar
-#   ./jugar-con-nvidia.sh pistas      solo prepara las pistas originales, sin abrir el juego
+#   ./jugar-con-nvidia.sh pistas      solo prepara las pistas y el sonido originales, sin abrir el juego
 #
-# Si en la carpeta pack, junto a este archivo, está tu copia del cartucho de F-Zero X (.z64, .n64 o .v64), deja junto a ella sus trazados en
-# pistas-originales.js, para que el juego los encuentre solo: el navegador no puede leer el cartucho por su cuenta. No sale nada de tu
-# equipo.
+# Si en la carpeta pack, junto a este archivo, está tu copia del cartucho de F-Zero X (.z64, .n64 o .v64), deja junto a ella sus trazados
+# y los fantasmas de los desarrolladores en pistas-originales.js, sus voces y efectos en sonido-original.js y su música en musica-original.js, para que el juego los encuentre solo: el
+# navegador no puede leer el cartucho por su cuenta. No sale nada de tu equipo.
 #
 # El resultado de las pruebas queda en nvidia-diagnostico.txt, junto a este archivo. No se envía a ningún sitio.
 
@@ -32,25 +32,44 @@ primero() { for orden in "$@"; do command -v "$orden" 2>/dev/null && return; don
 # octetos ARCHIVO DESDE CUANTOS: esos bytes, en hexadecimal y seguidos.
 octetos() { od -An -v -tx1 -j "$2" -N "$3" "$1" 2>/dev/null | tr -d ' \n'; }
 
-# Saca del cartucho su cabecera, que dice en qué orden van los bytes, y los 48384 en que están las 24 pistas (fzerox, course_data).
+# guion ARCHIVO VARIABLE [DESDE CUANTOS]...: deja en ese guion la cabecera del cartucho, que dice en qué orden van los bytes, y esos trozos, tal como están.
+# No lo repite si ya está hecho, entero y después que el cartucho: con versiones anteriores del juego podía llevar menos cosas.
+guion() {
+  salida="$carpeta/$1" variable=$2
+  shift 2
+  total=64 par=0
+  for numero in "$@"; do [ $par = 1 ] && total=$((total + numero)); par=$((1 - par)); done
+  # Lo que ocupa en base64, con el «window.…="» de delante y el cierre.
+  total=$(((total + 2) / 3 * 4 + ${#variable} + 12))
+  [ "$salida" -nt "$cartucho" ] && [ "$(wc -c < "$salida")" -eq $total ] && return 1
+  {
+    printf 'window.%s="' "$variable"
+    {
+      head -c 64 "$cartucho"
+      while [ $# -gt 0 ]; do tail -c +$(($1 + 1)) "$cartucho" | head -c "$2"; shift 2; done
+    } | base64 | tr -d '\n'
+    printf '";\n'
+  } 2>/dev/null > "$salida.nuevo" && mv -f "$salida.nuevo" "$salida"
+}
+
+# Saca del cartucho los 236768 bytes en que están, seguidos, los 24 fantasmas de los desarrolladores y las 24 pistas (fzerox, staff_ghost_records y
+# course_data), y su sonido: los efectos y las voces por un lado y la música, que
+# ocupa mucho más, por otro (audio_bank, audio_seq y audio_table; los mismos trozos que src/original/sound/soundRom.ts).
 prepara_pistas() {
   carpeta="$aqui/pack"
-  salida="$carpeta/pistas-originales.js"
   for cartucho in "$carpeta"/*.[zZnNvV]64; do
     [ -r "$cartucho" ] || continue
     # Los cuatro primeros bytes dan el orden, y los otros, el código CFZ del juego y la letra de su edición: E, P o J.
     case "$(octetos "$cartucho" 0 4)$(octetos "$cartucho" 56 8)" in
-      80371240??????43465a45??|37804012????43??5a46??45|4012378043????????455a46) desde=2806240 ;;
-      80371240??????43465a50??|37804012????43??5a46??50|4012378043????????505a46) desde=2883120 ;;
-      80371240??????43465a4a??|37804012????43??5a46??4a|4012378043????????4a5a46) desde=2807392 ;;
+      80371240??????43465a45??|37804012????43??5a46??45|4012378043????????455a46) desde=2617856 sonido=5393760 ;;
+      80371240??????43465a50??|37804012????43??5a46??50|4012378043????????505a46) desde=2694736 sonido=5470608 ;;
+      80371240??????43465a4a??|37804012????43??5a46??4a|4012378043????????4a5a46) desde=2619008 sonido=5372048 ;;
       *) continue ;;
     esac
-    [ "$salida" -nt "$cartucho" ] && return
-    {
-      printf 'window.pistasOriginales="'
-      { head -c 64 "$cartucho"; tail -c +$((desde + 1)) "$cartucho" | head -c 48384; } | base64 | tr -d '\n'
-      printf '";\n'
-    } 2>/dev/null > "$salida.nuevo" && mv -f "$salida.nuevo" "$salida" && echo "Pistas originales preparadas con $(basename "$cartucho")."
+    musica=$((sonido + 189536))
+    guion pistas-originales.js pistasOriginales $desde 236768 && echo "Pistas y fantasmas originales preparados con $(basename "$cartucho")."
+    guion sonido-original.js sonidoOriginal $sonido 189536 $((musica + 9485408)) 1018992 && echo "Voces y efectos originales preparados con $(basename "$cartucho")."
+    guion musica-original.js musicaOriginal $musica 9485408 && echo "Música original preparada con $(basename "$cartucho")."
     return
   done
 }

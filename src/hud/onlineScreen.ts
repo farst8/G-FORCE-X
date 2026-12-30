@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import { canShare, copyText, shareText } from '../game/copyText';
 import type { CourseSpec } from '../game/courses';
 import { findCourse } from '../game/courses';
@@ -45,7 +46,7 @@ export interface OnlineActions {
   readonly help: () => void;
   /** Un aviso breve. */
   readonly tell: (text: string) => void;
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 
 const TURN_RATE = 0.22;
@@ -259,7 +260,7 @@ export class OnlineScreen {
     if (entry.editing) entry.step(input);
     else if (line) line.step(input);
     else if (input.wasPressed('cancel')) {
-      actions.sound('move');
+      actions.sound('back');
       this.leave();
     } else if (input.wasPressed('pause')) actions.help();
     else this.menus[online.step].handle(input);

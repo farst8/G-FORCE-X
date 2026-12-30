@@ -163,7 +163,7 @@ export class GeneratorScreen {
     const { actions, entry } = this;
     if (entry.editing) entry.step(input);
     else if (input.wasPressed('cancel')) {
-      actions.sound('move');
+      actions.sound('back');
       if (this.choosing) this.turnTo(false);
       else actions.back();
     } else if (input.wasPressed('pause')) actions.help();

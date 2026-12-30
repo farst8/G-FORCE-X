@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import type { Championship, Row } from '../game/championship';
 import { kindOf } from '../game/cups';
 import type { Settings } from '../game/settings';
@@ -29,7 +30,7 @@ export class Standing {
   private lines: readonly Line[] = [];
   private steps = 0;
 
-  constructor(container: HTMLElement, private readonly settings: Settings, private readonly paints: Paints, private readonly done: () => void, private readonly sound: (sound: 'move' | 'accept') => void) {
+  constructor(container: HTMLElement, private readonly settings: Settings, private readonly paints: Paints, private readonly done: () => void, private readonly sound: (sound: MenuSound) => void) {
     this.root.className = 'standing';
     this.root.hidden = true;
     const head = document.createElement('header'), hint = Object.assign(document.createElement('p'), { className: 'hint', innerHTML: '<kbd>A</kbd> Continue' });

@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import { canShare, copyText, shareText } from '../game/copyText';
 import type { Settings } from '../game/settings';
 import { SHIP_MODELS } from '../game/settings';
@@ -36,7 +37,7 @@ export interface YardActions {
   /** Una nave propia ya no está. */
   readonly dropped: (ship: number) => void;
   readonly help: () => void;
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 
 /** fleet: las que hay · fresh: de qué modelo sale una nueva · code: escribiendo el de otra · ship: qué hacer con una · sure: antes de borrarla · bench: montándola · gallery: todas las del juego, para verlas · view: una de ellas a toda pantalla. */

@@ -15,6 +15,8 @@ export const playerColor = (id: number): string => (id === 0 ? OWN_COLOR : OTHER
 
 /** El del fantasma: violeta, como en la pista. */
 export const GHOST_COLOR = '#a98bff';
+/** Y el del desarrollador, ámbar. */
+export const STAFF_COLOR = '#ffb547';
 
 /** El de la segunda ruta, donde la pista se parte en dos. */
 const SIDE_COLOR = '#ffb45c';
@@ -66,8 +68,8 @@ export class Minimap {
     this.drawRoad(points, fork);
   }
 
-  /** @param players cuántos de los primeros participantes son personas; @param ghost por dónde va el fantasma, si lo hay */
-  draw(order: readonly Racer[], players: number, ghost: Vec3 | null): void {
+  /** @param players cuántos de los primeros participantes son personas; @param ghost por dónde va el fantasma, si lo hay; @param staff y el del desarrollador */
+  draw(order: readonly Racer[], players: number, ghost: Vec3 | null, staff: Vec3 | null = null): void {
     const { context: c } = this;
     if (!c) return;
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -88,6 +90,7 @@ export class Minimap {
       const marked = r.id === this.nemesis;
       this.dot(c, r.vehicle.pos, marked || i === 0 ? 3.6 : 2.4, marked ? NEMESIS_COLOR : i === 0 ? LEADER_COLOR : '#c6cde0');
     }
+    if (staff) this.dot(c, staff, 3.8, STAFF_COLOR);
     if (ghost) this.dot(c, ghost, 3.8, GHOST_COLOR);
     // El propio, encima de todo.
     for (const { id, vehicle } of order.filter((r) => r.id < players).sort((a, b) => Number(a.id === this.own) - Number(b.id === this.own))) {

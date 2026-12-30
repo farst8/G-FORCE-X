@@ -33,6 +33,7 @@ import { shipAt } from '../shipyard/fleet';
 import type { Landmark } from '../track/landmarks';
 import { placeLandmarks } from '../track/landmarks';
 import type { Track } from '../track/track';
+import { chaseIn, staffOn } from './chase';
 import type { Championship, TimedArrival } from './championship';
 import { KOS_FOR_SPARE } from './championship';
 import type { Course, CourseSpec } from './courses';
@@ -123,6 +124,9 @@ export class RaceSession {
   private readonly recorder = new GhostRecorder();
   /** Fantasma contra el que se corre esta vez: aunque se le gane, sigue siendo el mismo hasta empezar otra. */
   private chased: Ghost | null = null;
+  /** El del desarrollador, que solo lo hay en las pistas del cartucho. */
+  private staff: Ghost | null = null;
+  private developer: Ghost | null = null;
   private phase: Phase = 'race';
   private phaseSteps = 0;
   /** Mandos que estaban enchufados en el paso anterior. */
@@ -331,11 +335,14 @@ export class RaceSession {
     // Se comprueba aunque no se quiera ver: uno de otro trazado no debe impedir que se guarde el de esta carrera.
     const best = mode === 'trial' ? this.marks.ghosts.on(this.course.track.length) : null;
     // Una pista que se está haciendo se prueba a solas de verdad: el fantasma se guarda, pero no sale.
-    this.chased = settings.ghost === 0 && !making ? best : null;
+    const { own, staff } = chaseIn(this.course, settings);
+    this.chased = own && !making ? best : null;
+    this.staff = staff && mode === 'trial' ? this.developer ??= staffOn(this.course) : null;
     renderer.ghost.shown = this.chased;
+    renderer.staff.shown = this.staff;
     this.seats.forEach((seat, i) => {
       seat.reset();
-      seat.hud.setGhost(i === 0 ? this.chased : null);
+      seat.hud.setGhosts(i === 0 ? this.chased : null, i === 0 ? this.staff : null);
       seat.hud.setCup(cup);
     });
     this.share();
@@ -512,8 +519,8 @@ export class RaceSession {
 
   /** Cómo va quedando la carrera, para la clasificación. */
   get outcome(): Outcome {
-    const { race, marks, chased, active: [first] } = this;
-    return { race, seats: this.plan.players, arrivals: this.arrivals, code: this.course.code, lap: marks.lap.steps, best: this.record.steps, record: first.record, gap: chased?.gapAfter(race.racers[0].lapSteps) ?? null };
+    const { race, marks, chased, staff, active: [first] } = this;
+    return { race, seats: this.plan.players, arrivals: this.arrivals, code: this.course.code, lap: marks.lap.steps, best: this.record.steps, record: first.record, gap: chased?.gapAfter(race.racers[0].lapSteps) ?? null, staffGap: staff?.gapAfter(race.racers[0].lapSteps) ?? null };
   }
 
   /** Lo que un suceso cambia en la pista, en los récords y en la marcha de la partida. */
@@ -566,7 +573,8 @@ export class RaceSession {
     const best = !auto && this.marks.lap.offer(steps);
     if (lap >= laps) return;
     const final = lap === laps - 1;
-    const time = formatTime(steps) + (this.chased ? `, ghost ${formatGap(this.chased.gapAfter(this.race.racers[player].lapSteps))}` : '');
+    const rivals = [['ghost', this.chased], ['staff', this.staff]] as const, { lapSteps } = this.race.racers[player];
+    const time = [formatTime(steps), ...rivals.flatMap(([name, ghost]) => (ghost ? [`${name} ${formatGap(ghost.gapAfter(lapSteps))}`] : []))].join(', ');
     if (final) hud.proclaim({ text: 'Final lap!', tone: 'fire', sign: 'final-lap', detail: time });
     else if (lap === 1) hud.proclaim({ text: 'Boost power!', tone: 'steel', sign: 'boost-power', detail: `Lap 2. ${time}` });
     else hud.proclaim({ text: `Lap ${lap + 1}`, tone: 'steel', tall: LAP_TALL, detail: time });

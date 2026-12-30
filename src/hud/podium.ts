@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import type { Championship, CupMark, Row } from '../game/championship';
 import type { Settings } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
@@ -37,7 +38,7 @@ export class Podium {
   private cheering = false;
   private steps = 0;
 
-  constructor(container: HTMLElement, private readonly showroom: Showroom, private readonly settings: Settings, private readonly paints: Paints, private readonly done: () => void, private readonly sound: (sound: 'move' | 'accept') => void) {
+  constructor(container: HTMLElement, private readonly showroom: Showroom, private readonly settings: Settings, private readonly paints: Paints, private readonly done: () => void, private readonly sound: (sound: MenuSound) => void) {
     const make = (tag: string, className: string): HTMLElement => Object.assign(document.createElement(tag), { className });
     this.root.className = 'podium';
     this.root.hidden = true;

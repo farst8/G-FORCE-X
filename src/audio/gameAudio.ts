@@ -8,6 +8,12 @@ import { LocalAudio } from './localAudio';
 import type { GripSound } from './pilotAudio';
 import { PilotAudio } from './pilotAudio';
 import { SampleBank } from './sampleBank';
+import type { MenuSound } from './moments';
+import { ROM_SHOTS } from './moments';
+import type { OriginalSet } from './originalShip';
+import { HELD } from './originalShip';
+import type { RomClip } from './romSound';
+import { romSound } from './romSound';
 import type { SoundSet } from './shipSound';
 import { soundSet } from './shipSound';
 import type { Channel, Volumes } from './volumes';
@@ -33,6 +39,11 @@ export class GameAudio {
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private sounds: SoundSet | null = null;
+  /** Se han elegido los efectos del cartucho, y los suyos cuando ya están sacados. */
+  private original = false;
+  private originals: OriginalSet | null = null;
+  /** Se acaba de elegir en el menú: en cuanto se pueda, un acelerón para oírlos. */
+  private sampling = false;
   /** Jugadores que hay, y lo que suena en la nave de cada uno. */
   private players = 1;
   private readonly pilots: readonly PilotAudio[];
@@ -91,10 +102,28 @@ export class GameAudio {
     this.mix();
   }
 
+  /** Los efectos: los nuestros, o los del cartucho. Hasta que estén sacados siguen los nuestros. */
+  setEffects(original: boolean, sample: boolean): void {
+    if (original === this.original) return;
+    this.original = original;
+    this.sampling = sample;
+  }
+
+  private dressPilots(): void {
+    // El cartucho se puede olvidar en marcha.
+    if (!romSound.ready) this.originals = null;
+    else if (this.original) this.originals ??= gather();
+    const set = this.original ? this.originals : null;
+    for (const pilot of this.pilots) pilot.useOriginal(set);
+    if (!this.sampling || (this.original && !set)) return;
+    this.sampling = false;
+    this.pilots[0].rev();
+  }
+
   /** Suena algo del mando que se está moviendo, para ajustarlo de oído. La música y el general ya se oyen solos. */
   preview(channel: Channel): void {
     const [first] = this.pilots;
-    if (channel === 'effects') first.play('golpe', 0.5, 0, 1, true);
+    if (channel === 'effects') first.play('wall', 0.5, 0, 1, true);
     else if (channel === 'voices' && !this.local.talking) this.local.say('boost');
     else if (channel === 'engine') first.rev();
   }
@@ -120,6 +149,7 @@ export class GameAudio {
     this.lastFrame = now;
     this.bank.update();
     this.build();
+    this.dressPilots();
     for (let i = this.pending.length - 1; i >= 0; i--) {
       if (now >= this.pending[i].at) this.pending.splice(i, 1)[0].run();
     }
@@ -149,7 +179,7 @@ export class GameAudio {
   playEvents({ events, ships }: RaceView): void {
     const { players } = this;
     for (const e of events) {
-      if (e.type === 'ko' && e.player < players) this.pilots[e.player].play('energia', 0.5, 0, 0.94, true);
+      if (e.type === 'ko' && e.player < players) this.pilots[e.player].play('ko', 0.5, 0, 0.94, true);
       else if (e.type === 'count') this.playCount(e.value);
       else if (e.type === 'lead' && e.player < players) this.local.say('lead');
       else if (e.type === 'wake') this.playWake(e.ship, e.pos, ships.slice(0, players));
@@ -162,13 +192,13 @@ export class GameAudio {
         // El aire se come los agudos: de cerca restalla y de lejos es un trueno.
         const cutoff = own ? Infinity : 22_000 / (1 + (distance / 650) ** 1.4);
         if (e.type === 'explosion') {
-          pilot.play(own || distance < DISTANT ? 'explosion' : 'explosionLejos', (own ? 0.84 : 0.8) * far, pan * 0.7, e.fallen ? 0.82 : 1, false, cutoff);
+          pilot.play(own || distance < DISTANT ? 'explosion' : 'explosionFar', (own ? 0.84 : 0.8) * far, pan * 0.7, e.fallen ? 0.82 : 1, false, cutoff);
           pilot.sound?.yield(0.6 * far);
         } else if (e.type === 'blast') {
           const volume = (own ? 0.42 + 0.3 * e.stage : 0.4) * far;
-          pilot.play(Math.random() < 0.5 ? 'reventon' : 'reventonMetal', volume, pan || (Math.random() - 0.5) * 0.7, 1.18 - 0.32 * e.stage, false, cutoff);
+          pilot.play(ships[e.ship]?.mineHit ? 'mine' : 'blast', volume, pan || (Math.random() - 0.5) * 0.7, 1.18 - 0.32 * e.stage, false, cutoff);
         }
-        else pilot.play('golpe', (e.attack ? 0.6 : 0.28) * (0.5 + 0.5 * e.strength) * near, pan, e.attack ? 0.85 : 1.35);
+        else pilot.play(e.attack ? 'ram' : 'contact', (e.attack ? 0.6 : 0.28) * (0.5 + 0.5 * e.strength) * near, pan, e.attack ? 0.85 : 1.35);
       }
     }
   }
@@ -180,13 +210,16 @@ export class GameAudio {
       return;
     }
     const [pilot] = this.pilots, { distance, pan } = pilot.hear(at, players[0]);
-    if (distance < WAKE_DISTANCE) pilot.play('rafaga', 0.3 * (1 - distance / WAKE_DISTANCE), pan, 0.5, false, 5200);
+    if (distance < WAKE_DISTANCE) pilot.play('rivalWakes', 0.3 * (1 - distance / WAKE_DISTANCE), pan, 0.5, false, 5200);
   }
 
-  /** Siempre el mismo tono y volumen: la urgencia la marca el ritmo con que se llama. */
-  playAlarm(player: number): void { this.pilots[player].play('alarm', ALARM_VOLUME, 0, 1, true); }
+  /** Energía baja: suena siempre igual, y la urgencia la marca el ritmo con que se llama. El original lleva su propio ritmo (PilotAudio.step). */
+  playAlarm(player: number): void { this.pilots[player].alarm(ALARM_VOLUME); }
 
-  playMenu(sound: 'move' | 'accept'): void { this.pilots[0].play(sound, sound === 'move' ? 0.22 : 0.35); }
+  /** Se ha parado la carrera, o sigue. */
+  playPause(paused: boolean): void { this.pilots[0].play(paused ? 'pause' : 'resume', 1); }
+
+  playMenu(sound: MenuSound): void { this.pilots[0].play(sound, sound === 'move' || sound === 'back' ? 0.22 : 0.35); }
 
   /** Pantalla de inicio, menú principal o elección de nave. */
   playScene(scene: Exclude<SceneTheme, 'results'>): void {
@@ -210,7 +243,7 @@ export class GameAudio {
     const spoken = !busy && (final ? this.local.say('finalLap') : unlocked ? this.local.say('boost') : best && this.local.say('record'));
     if (final && best && !busy) this.later(2600, () => this.local.say('record'));
     if (spoken) this.pilots[player].play('lap', 0.32);
-    else this.pilots[player].play(unlocked ? 'unlock' : best ? 'record' : 'lap', unlocked ? 0.4 : 0.32);
+    else this.pilots[player].play(unlocked ? 'lapUnlock' : best ? 'lapRecord' : 'lap', unlocked ? 0.4 : 0.32);
   }
 
   /** @param position puesto, o nulo si se corría a solas; @param last ya no queda ningún jugador en la pista: la música cambia */
@@ -243,7 +276,7 @@ export class GameAudio {
 
   /** La pantalla voladora de la salida: pasa por encima al llegar y acelera al marcharse. */
   playStartScreen(arriving: boolean): void {
-    this.pilots[0].play('rafaga', arriving ? 0.5 : 0.36, arriving ? 0.25 : -0.3, arriving ? 0.42 : 0.62);
+    this.pilots[0].play('screen', arriving ? 0.5 : 0.36, arriving ? 0.25 : -0.3, arriving ? 0.42 : 0.62);
   }
 
   private playCount(value: number): void {
@@ -297,4 +330,14 @@ export class GameAudio {
       console.error('The sound effects could not be prepared:', error);
     }
   }
+}
+
+/** Saca del cartucho todo lo que lleva una nave. @returns nada mientras falte algo; lo que no esté en él se queda sin sonar */
+function gather(): OriginalSet | null {
+  const take = (shelf: 'held' | 'shot', numbers: readonly number[]): Map<number, RomClip> | null => {
+    const clips = numbers.map((number) => [number, romSound.get(shelf, number)] as const);
+    return clips.some(([number, clip]) => !clip && !romSound.lacks(shelf, number)) ? null : new Map(clips.flatMap(([number, clip]) => (clip ? [[number, clip]] : [])));
+  };
+  const held = take('held', Object.values(HELD)), shots = take('shot', ROM_SHOTS);
+  return held && shots && { held, shots };
 }

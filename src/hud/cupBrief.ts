@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import type { Championship } from '../game/championship';
 import type { CourseSpec } from '../game/courses';
 import { findCourse } from '../game/courses';
@@ -23,7 +24,7 @@ export interface CupActions {
   /** Al menú principal: la copa queda guardada. */
   readonly back: () => void;
   readonly help: () => void;
-  readonly sound: (sound: 'move' | 'accept') => void;
+  readonly sound: (sound: MenuSound) => void;
 }
 
 const TURN_RATE = 0.22;
@@ -100,7 +101,7 @@ export class CupBrief {
   step(input: Buttons): void {
     const { actions } = this;
     if (input.wasPressed('cancel')) {
-      actions.sound('move');
+      actions.sound('back');
       actions.back();
     } else if (input.wasPressed('pause')) actions.help();
     else this.menu.handle(input);

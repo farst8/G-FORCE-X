@@ -2,13 +2,20 @@ import { Vec3, clamp } from '../math/vec3';
 import { flightOf } from '../physics/flight';
 import type { AttackKind, Vehicle } from '../physics/vehicle';
 import type { RaceView } from '../race/race';
+import { FLEET } from '../race/roster';
 import type { Landmark } from '../track/landmarks';
 import { createFrame } from '../track/track';
 import { voiceOf } from './engineVoices';
 import type { LocalAudio } from './localAudio';
-import type { SoundName, SoundSet, SoundState } from './shipSound';
+import type { MomentName } from './moments';
+import { MOMENTS } from './moments';
+import type { OriginalSet, OriginalState } from './originalShip';
+import { OriginalShip, QUIET } from './originalShip';
+import type { SoundSet, SoundState } from './shipSound';
 import { ShipSound } from './shipSound';
 
+/** Las pilotos, por su puesto en FLEET: su grito al caer es otro (racer.c, sCharacterVoices). */
+const WOMEN: ReadonlySet<number> = new Set([4, 7, 10, 19]);
 const HIT_INTERVAL_MS = 90;
 /** Pasos seguidos en sentido contrario antes de avisar, y pausa entre avisos. */
 const WRONG_WAY_STEPS = 40;
@@ -83,6 +90,10 @@ export interface GripSound { readonly tension: number; readonly slip: number }
 export class PilotAudio {
   /** Su parte de la mezcla, cuando ya se puede sonar. */
   sound: ShipSound | null = null;
+  /** Los efectos del cartucho, si se han elegido. */
+  private original: OriginalShip | null = null;
+  /** El rival más cercano, para oír su motor. */
+  private rival: OriginalState['rival'] = null;
   /** Lo cerca que está su nave de perder el agarre, si tiene que oírse. */
   tension = 0;
   /** La prueba del aviso, mientras se hace. */
@@ -107,6 +118,15 @@ export class PilotAudio {
   private wasOnPit = false;
   private wasFull = true;
   private wasDoomed = false;
+  private wasGas = false;
+  private spins = 0;
+  /** Lo deprisa que cae hacia el asfalto, mientras vuela. */
+  private sinking = 0;
+  private wasAirborne = false;
+  private wasOnPad = false;
+  /** Ha llegado a meta: el original ya no deja nada por encima del motor (racer.c, Racer_StopRacerSfx). */
+  private done = false;
+  private lowSteps = 0;
   private wrongWaySteps = 0;
   private nextWrongWay = 0;
   private nextWatchBack = 0;
@@ -123,6 +143,14 @@ export class PilotAudio {
     this.place.connect(output);
     this.sound = new ShipSound(context, this.place, sounds);
     this.sound.setEngine(this.ship);
+  }
+
+  /** Cambia de juego de efectos. @param set los del cartucho, o nada para los nuestros */
+  useOriginal(set: OriginalSet | null): void {
+    if (!this.sound || !this.context || (set === null) === (this.original === null)) return;
+    this.original?.close();
+    this.original = set && new OriginalShip(this.context, this.sound, set);
+    this.sound.replaced = this.original !== null;
   }
 
   /** @param pan de qué lado se oye, de -1 a 1 */
@@ -146,6 +174,9 @@ export class PilotAudio {
 
   reset(): void {
     this.tension = 0;
+    this.rival = null;
+    this.wasAirborne = this.wasGas = this.wasOnPad = this.done = false;
+    this.lowSteps = 0;
     this.wasFull = true;
     this.wasOnPit = this.wasDoomed = this.wasBoosting = this.wasFlying = false;
     this.wrongWaySteps = this.gaps.length = 0;
@@ -156,7 +187,20 @@ export class PilotAudio {
   update(v: Vehicle | null, idle: boolean, dt: number): void {
     if (!this.sound || !this.context) return;
     const revved = (performance.now() - this.revStart) / REV_MS, silent = idle || !v || !v.present || v.status === 'falling';
-    this.sound.update(this.trial ? trialState(this.trial) : (idle || !v) && revved < 1 ? revState(revved) : v ? soundState(v, silent, this.tension, silent ? NO_FALLS : this.nearFalls(v)) : revState(1), this.context.currentTime, dt);
+    const state = this.trial ? trialState(this.trial) : (idle || !v) && revved < 1 ? revState(revved) : v ? soundState(v, silent, this.tension, silent ? NO_FALLS : this.nearFalls(v)) : revState(1), at = this.context.currentTime;
+    this.sound.update(state, at, dt);
+    if (this.original) this.original.update(this.done ? { ...state, onPit: false, ground: null } : state, this.around(v, idle), at, dt);
+  }
+
+  private around(v: Vehicle | null, idle: boolean): OriginalState {
+    // La prueba de los menús derrapa sin nave.
+    if (this.trial) return { ...QUIET, lateral: this.trial.slip > 0 ? 8 + 8 * this.trial.slip : 0 };
+    if (idle || !v) return QUIET;
+    if (this.done) return { ...QUIET, rival: this.rival };
+    return {
+      braking: v.braking, wrongWay: this.wrongWaySteps > WRONG_WAY_STEPS, airborne: v.airborne, holding: v.strafeDir !== 0 && v.attack === 'none',
+      lateral: v.status === 'racing' ? v.localLateral : 0, rival: this.rival,
+    };
   }
 
   /** Cuánto se oye la cascada más cercana y de qué lado. Cuenta la distancia por el aire, no por la pista: también suena al pasarle por delante. */
@@ -172,12 +216,12 @@ export class PilotAudio {
 
   /** Sonidos puntuales de su nave y de quien le pasa cerca; una llamada por paso de simulación. */
   step(race: RaceView, previousS: number): void {
-    const { vehicle: v, position } = race.racers[this.id], now = performance.now();
+    const { vehicle: v, position, finishSteps } = race.racers[this.id], now = performance.now();
     const falling = v.status === 'falling', doomed = falling || v.status === 'spinningOut';
     if (doomed && !this.wasDoomed) {
       // Quien corre solo se queda sin música; a dos, el otro sigue con la suya.
       if (race.players === 1) this.local.silence();
-      if (falling && !this.local.say('fall')) this.play('scream', SCREAM_VOLUME);
+      if (falling && !this.local.say('fall')) this.play(WOMEN.has(FLEET.indexOf(this.ship)) ? 'screamHer' : 'screamHim', SCREAM_VOLUME);
     }
     this.wasDoomed = doomed;
     this.wrongWaySteps = v.wrongWay && v.status === 'racing' && v.kmh > 60 ? this.wrongWaySteps + 1 : 0;
@@ -185,51 +229,80 @@ export class PilotAudio {
       this.nextWrongWay = now + WRONG_WAY_REPEAT_MS;
     }
 
-    if (v.padTimer > this.lastPad) {
+    this.done = finishSteps > 0;
+    if (this.original) {
+      // Cada panel suena al pisarlo, aunque dure el empuje del anterior (racer.c, RACER_SE_FLAGS_BOOST).
+      if (v.onPad ? !this.wasOnPad : v.boosting && !this.wasBoosting) this.ignite();
+    } else if (v.padTimer > this.lastPad) {
       if (this.lastPad < 85) this.ignite();
     } else if (v.boosting && !this.wasBoosting) {
       this.ignite();
     }
+    this.wasOnPad = v.onPad;
     this.lastPad = v.padTimer;
     this.wasBoosting = v.boosting;
 
     // Banda de salto: el chasquido del muelle y el aire que se abre.
     if (v.launching && !this.wasLaunching) {
-      this.play('latigazo', 0.7, 0, 0.55);
-      this.play('panel', 0.32, 0, 1.4);
-      this.play('rafaga', 0.4, 0, 0.6);
+      this.play('spring', 0.7, 0, 0.55);
+      this.play('springClick', 0.32, 0, 1.4);
+      this.play('springAir', 0.4, 0, 0.6);
     }
     // Despegue: la pista se queda abajo y entra el aire. Los saltos de banda ya llevan su propio golpe.
     const flying = flightOf(v) > 0.3;
-    if (flying && !this.wasFlying && !v.launching && v.kmh > TAKE_OFF_KMH) this.play('rafaga', 0.34, 0, 0.55);
+    if (flying && !this.wasFlying && !v.launching && v.kmh > TAKE_OFF_KMH) this.play('takeOff', 0.34, 0, 0.55);
     this.wasFlying = flying;
     this.wasLaunching = v.launching;
 
-    if (v.attack !== 'none' && this.lastAttack === 'none') this.play('latigazo', 0.75, -v.attackDir * 0.4, v.attack === 'spin' ? 0.8 : 1.1);
+    if (v.attack !== 'none' && this.lastAttack === 'none') this.play(v.attack === 'spin' ? 'spinAttack' : 'sideAttack', 0.75, -v.attackDir * 0.4, v.attack === 'spin' ? 0.8 : 1.1);
+    const spins = v.attack === 'spin' ? Math.floor(Math.abs(v.spinAngle) / (2 * Math.PI)) : 0;
+    if (spins > this.spins) this.play('spinAgain', 1);
+    this.spins = spins;
     this.lastAttack = v.attack;
+    // Al posarse suena según lo fuerte que caiga, y al pisar el gas, un soplido (external.c, Audio_Chakuchi; racer.c, NA_SE_41).
+    if (this.wasAirborne && !v.airborne && this.sinking > 2.5 && v.status === 'racing') this.play('land', Math.min(0.75, 0.2 + this.sinking / 58) / 0.83);
+    this.sinking = v.airborne ? Math.max(0, -v.vel.dot(v.gravityUp)) : 0;
+    this.wasAirborne = v.airborne;
+    const gas = v.accelerating && v.status === 'racing';
+    if (gas && !this.wasGas && v.ground !== 'ice') this.play('gas', 1);
+    this.wasGas = gas;
 
-    if (v.wallHit > 0.8 && now - this.lastHit > HIT_INTERVAL_MS) {
+    if (v.wallHit > (this.original ? 0.01 : 0.8) && now - this.lastHit > HIT_INTERVAL_MS) {
       this.lastHit = now;
       const strength = clamp(v.wallHit / 12, 0.15, 1);
-      this.play('golpe', 0.2 + 0.55 * strength, -v.wallSide * 0.5, 1.25 - 0.35 * strength);
+      this.play('wall', 0.2 + 0.55 * strength, -v.wallSide * 0.5, 1.25 - 0.35 * strength);
     }
     // Aire que corta cada pórtico: suena más cuanto más rápido se pasa.
     if (v.kmh > 200 && this.landmarks.some(({ s }) => previousS < s && v.s >= s && v.s - s < 300)) {
       const pace = clamp(v.kmh / 900, 0, 1.4);
-      this.play('rafaga', 0.2 * pace, (Math.random() - 0.5) * 0.5, 0.75 + 0.45 * pace);
+      this.play('arch', 0.2 * pace, (Math.random() - 0.5) * 0.5, 0.75 + 0.45 * pace);
     }
     // La cortina de agua cae encima: un golpe corto que tapa el motor un instante.
     if (this.veils.some((s) => previousS < s && v.s >= s && v.s - s < 300)) {
       this.sound?.yield(DOUSED);
-      this.play('cascada', 0.55 + 0.25 * clamp(v.kmh / 900, 0, 1), 0, 0.95 + 0.1 * Math.random(), true);
+      this.play('waterfall', 0.55 + 0.25 * clamp(v.kmh / 900, 0, 1), 0, 0.95 + 0.1 * Math.random(), true);
     }
+    if (this.original) this.stepAlarm(v);
     // Zona de energía: aviso al entrar y otro, más agudo, al llenarse la barra.
     const full = v.energy >= v.stats.maxEnergy;
-    if (v.onPit && full && !this.wasFull) this.play('energia', 0.5, 0, 1.12, true);
-    else if (v.onPit && !this.wasOnPit && !full) this.play('energia', 0.32, 0, 0.75, true);
+    if (v.onPit && full && !this.wasFull) this.play('pitFull', 0.5, 0, 1.12, true);
+    else if (v.onPit && !this.wasOnPit && !full) this.play('pitIn', 0.32, 0, 0.75, true);
     this.wasOnPit = v.onPit;
     this.wasFull = full;
     this.listenToRivals(race, v, position === 1, now);
+  }
+
+  /** Aviso de energía baja con nuestros efectos. */
+  alarm(volume: number): void { if (!this.original) this.play('low', volume, 0, 1, true); }
+
+  /** El del original: tres avisos, cada uno a su ritmo (racer.c, NA_SE_LOW_ENERGY_*). */
+  private stepAlarm(v: Vehicle): void {
+    const left = v.energy / v.stats.maxEnergy;
+    if (v.status !== 'racing' || this.done || left >= 0.3) {
+      this.lowSteps = 0;
+      return;
+    }
+    if (this.lowSteps++ % (left >= 0.2 ? 32 : left >= 0.1 ? 16 : 8) === 0) this.play(left >= 0.2 ? 'low' : left >= 0.1 ? 'lower' : 'lowest', 1);
   }
 
   /** Distancia hasta un punto, y lado por el que queda, de -1 a 1. */
@@ -239,24 +312,41 @@ export class PilotAudio {
     return { distance, pan: distance > 1 ? clamp((-this.offset.dot(v.basis.left) / distance) * 0.8, -1, 1) : 0 };
   }
 
-  play(name: SoundName, volume: number, pan = 0, rate = 1, steady = false, cutoff = Infinity): void {
-    if (this.context?.state === 'running') this.sound?.play(name, this.context.currentTime, volume, pan, rate, steady, cutoff);
+  /** Lo que se oye cuando pasa algo, con los efectos elegidos. El tono, los agudos que llegan y lo que varía son cosa de los nuestros: los del cartucho ya van como deben. */
+  play(name: MomentName, volume: number, pan = 0, rate = 1, steady = false, cutoff = Infinity): void {
+    if (this.context?.state !== 'running') return;
+    const { own, rom, full } = MOMENTS[name], at = this.context.currentTime;
+    if (this.original && rom !== 'own') {
+      if (rom !== null) this.original.play(rom, at, volume / full, pan);
+    } else if (own.length > 0) this.sound?.play(own[Math.floor(Math.random() * own.length)], at, volume, pan, rate, steady, cutoff);
   }
 
   /** Enciende el motor en la parrilla. */
-  wake(): void { if (this.context?.state === 'running') this.sound?.wake(this.context.currentTime, WAKE_VOLUME); }
+  wake(): void {
+    if (this.original) this.play('wake', 1);
+    else if (this.context?.state === 'running') this.sound?.wake(this.context.currentTime, WAKE_VOLUME);
+  }
 
-  private ignite(): void { if (this.context?.state === 'running') this.sound?.ignite(this.context.currentTime, IGNITE_VOLUME); }
+  private ignite(): void {
+    if (this.original) this.play('boost', 1);
+    else if (this.context?.state === 'running') this.sound?.ignite(this.context.currentTime, IGNITE_VOLUME);
+  }
 
   /** Rivales que adelantan o son adelantados, y aviso si alguien aprieta por detrás yendo en cabeza. */
   private listenToRivals(race: RaceView, v: Vehicle, leading: boolean, now: number): void {
     const { ships } = race;
-    let pressing = false;
+    let pressing = false, near = Infinity;
+    this.rival = null;
     for (let i = 0; i < ships.length; i++) {
       if (i === this.id) continue;
       const rival = ships[i], gap = rival.present ? race.gap(v, rival) : NaN, before = this.gaps[i];
       this.gaps[i] = gap;
       if (gap < 0 && gap > -260 && rival.speed > v.speed) pressing = true;
+      if (this.original && Math.abs(gap) < near) {
+        const { distance, pan } = this.hear(rival.pos, v);
+        near = Math.abs(gap);
+        this.rival = { distance, kmh: rival.kmh, pan };
+      }
       const rush = Math.abs(rival.speed - v.speed);
       if (!(before * gap < 0) || Math.abs(gap) > 150 || rush < FLYBY_SPEED || now - this.lastFlyby < FLYBY_INTERVAL_MS) continue;
       this.offset.subVectors(rival.pos, v.pos);
@@ -264,7 +354,7 @@ export class PilotAudio {
       if (distance > FLYBY_DISTANCE) continue;
       this.lastFlyby = now;
       const side = clamp(-this.offset.dot(v.basis.left) / 90, -1, 1);
-      this.play('pasada', clamp(0.15 + rush * 0.045, 0, 0.7) * (1 - distance / (FLYBY_DISTANCE * 1.4)), side * 0.85, clamp(0.85 + rush * 0.02, 0.85, 1.4));
+      this.play('flyby', clamp(0.15 + rush * 0.045, 0, 0.7) * (1 - distance / (FLYBY_DISTANCE * 1.4)), side * 0.85, clamp(0.85 + rush * 0.02, 0.85, 1.4));
     }
     if (pressing && leading && v.status === 'racing' && now > this.nextWatchBack && this.local.say('watchBack')) this.nextWatchBack = now + WATCH_BACK_REPEAT_MS;
   }

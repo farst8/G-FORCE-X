@@ -2,12 +2,15 @@ import { clamp } from '../math/vec3';
 import { pack, runScript } from '../pack/pack';
 import type { LoopTheme } from './loopPlayer';
 import { LoopPlayer, Persistence, begin, load, seek, setLoudness } from './loopPlayer';
+import type { RomSound } from './romSound';
+import { romSound } from './romSound';
+import { RomTune } from './romTune';
 import type { Seam } from './seamlessLoop';
 import { SeamlessLoop } from './seamlessLoop';
 
 /**
  * Música y voces que el jugador tiene en su equipo, en la carpeta `Audio` de su pack (pack/pack).
- * Se leen como archivos sueltos: no se incluyen en el juego. Si faltan, se juega sin ellas.
+ * Se leen como archivos sueltos: no se incluyen en el juego. Lo que falte se toma del cartucho, si está cargado (romSound); y si tampoco, se juega sin ello.
  * Van fuera del grafo de WebAudio porque el navegador silencia ahí los archivos abiertos desde el disco.
  */
 const fileUrl = (folder: string, name: string): string | null => pack.url(`Audio/${folder}/${name}.mp3`);
@@ -36,6 +39,12 @@ export type VoiceName = keyof typeof VOICES;
 /** Los nombres de sus archivos, sin el final. */
 export const VOICE_FILES: readonly string[] = Object.values(VOICES);
 
+/** Las mismas en el cartucho: su número en la lista de sonidos (fzerox, sfx.h, NA_SE_*) y lo que se suben o bajan para oírse como las grabaciones. */
+const ROM_VOICES: Readonly<Partial<Record<VoiceName, readonly [number: number, level: number]>>> = {
+  three: [47, 1.46], two: [9, 1.46], one: [10, 1.46], go: [11, 0.9], finalLap: [18, 0.73], newRecord: [42, 0.73], boost: [17, 0.73], again: [43, 0.8], lost: [44, 0.7],
+  record: [56, 0.73], watchBack: [58, 0.7], lead: [59, 0.73], wrongWay: [60, 0.73], finish: [61, 0.75], first: [51, 0.73], firstAgain: [67, 0.75],
+};
+
 /** Temas de carrera. */
 const RACES = {
   muteCity: { file: '08. Mute City', from: 0.3, loopEnd: 140, period: 92.5015 },
@@ -52,6 +61,13 @@ const RACES = {
 export type RaceTheme = keyof typeof RACES;
 export const RACE_THEMES = Object.keys(RACES) as readonly RaceTheme[];
 
+/** Los temas en el cartucho: su número en la lista de música y lo que se suben para oírse como las grabaciones, medido tema por tema. */
+type RomTheme = readonly [number: number, level: number];
+const ROM_RACES: Readonly<Record<RaceTheme, RomTheme>> = {
+  muteCity: [0, 1.17], silence: [1, 1.25], sandOcean: [2, 1.54], portTown: [3, 1.47], bigBlue: [4, 1.67], devilsForest: [5, 1.58], redCanyon: [6, 1.54], sector: [7, 1.43],
+  whiteLand: [8, 1.61], deathRace: [24, 1.3],
+};
+
 /** Temas de los menús. */
 const SCENES = {
   title: { file: '01. Title', from: 0.3, loopEnd: 150, period: 74.6558 },
@@ -60,6 +76,8 @@ const SCENES = {
   results: { file: '16. Finish', from: 0.35, loopEnd: 58, period: 43.6694 },
 } as const satisfies Record<string, LoopTheme>;
 export type SceneTheme = keyof typeof SCENES;
+
+const ROM_SCENES: Readonly<Record<SceneTheme, RomTheme>> = { title: [13, 1.31], menu: [15, 2.1], select: [14, 2.2], results: [16, 1.9] };
 
 /** El del menú es el que más vueltas da. Su costura está medida sobre la grabación: ahí las dos vueltas son casi la misma onda. */
 const MENU_SEAM: Seam = { end: 34.6713, blend: 0.05 };
@@ -87,8 +105,74 @@ const CUES = {
 } as const satisfies Record<string, Cue>;
 export type CueName = keyof typeof CUES;
 const cue = (name: CueName): Cue => CUES[name];
-type Tune = LoopPlayer | SeamlessLoop;
-const loop = (spec: LoopTheme): LoopPlayer => new LoopPlayer(spec, fileUrl('Music', spec.file));
+const ROM_CUES: Readonly<Record<CueName, RomTheme>> = { start: [23, 1.75], fanfare: [17, 1.48], retire: [18, 1.74], gameOver: [20, 1.22], ending: [21, 1.23] };
+
+/** Algo que suena de seguido, venga de donde venga. */
+interface Tune {
+  /** Se sabe que no se va a poder oír. */
+  readonly missing: boolean;
+  /** Segundos que lleva sonando. */
+  readonly heard: number;
+  /** Ha llegado a su final. Los que se repiten, nunca. */
+  readonly done?: boolean;
+  rewind(): void;
+  pause(): void;
+  /** Una llamada por fotograma. */
+  update(volume: number): void;
+}
+
+/** Un tema corto de una grabación. */
+class Clip implements Tune {
+  private readonly element: HTMLAudioElement;
+  private readonly persistence = new Persistence();
+
+  constructor(private readonly cue: Cue) { this.element = load(fileUrl('Music', cue.file)); }
+
+  get missing(): boolean { return this.element.error !== null; }
+  get heard(): number { return this.element.paused ? 0 : Math.max(0, this.element.currentTime - this.cue.from); }
+  get done(): boolean { return !this.missing && (this.element.currentTime >= this.cue.to || this.element.ended); }
+
+  rewind(): void {
+    this.element.pause();
+    seek(this.element, this.cue.from);
+    this.persistence.reset();
+  }
+
+  pause(): void { this.element.pause(); }
+
+  update(volume: number): void {
+    setLoudness(this.element, volume);
+    if (this.element.paused) this.persistence.try(this.element);
+  }
+}
+
+/** Un tema con su grabación y, para cuando no la haya, el mismo del cartucho. */
+class Either implements Tune {
+  constructor(private readonly own: Tune, private readonly rom: RomTune) {}
+
+  private get one(): Tune { return this.own.missing && !this.rom.missing ? this.rom : this.own; }
+  get missing(): boolean { return this.own.missing && this.rom.missing; }
+  get heard(): number { return this.one.heard; }
+  get done(): boolean { return this.one.done ?? false; }
+
+  /** Si va a sonar el del cartucho, lo va sacando. */
+  prepare(): void { if (this.own.missing) this.rom.prepare(); }
+
+  rewind(): void {
+    this.own.rewind();
+    this.rom.rewind();
+  }
+
+  pause(): void {
+    this.own.pause();
+    this.rom.pause();
+  }
+
+  update(volume: number): void { this.one.update(volume); }
+}
+
+/** Una voz mientras se oye. */
+interface Speech { readonly over: boolean; stop(): void; setVolume(volume: number): void }
 
 const MUSIC_VOLUME = 0.5;
 const VOICE_VOLUME = 0.9;
@@ -104,15 +188,17 @@ const readPreference = (): boolean => {
 
 export class LocalAudio {
   /** Los temas de carrera se cargan según se va a cada pista. */
-  private readonly races = new Map<RaceTheme, LoopPlayer>();
-  private race: LoopPlayer | null = null;
-  private readonly scenes = new Map<SceneTheme, Tune>();
+  private readonly races = new Map<RaceTheme, Either>();
+  private race: Either | null = null;
+  private readonly scenes = new Map<SceneTheme, Either>();
   private readonly menu = new SeamlessLoop(SCENES.menu, MENU_SEAM, fileUrl('Music', SCENES.menu.file), readMenu);
-  private readonly cues = new Map<CueName, HTMLAudioElement>();
+  private readonly cues = new Map<CueName, Either>();
   private readonly voices = new Map<VoiceName, HTMLAudioElement>();
-  private readonly persistence = new Persistence();
+  /** Lo del cartucho sale por aquí. */
+  private context: AudioContext | null = null;
+  private readonly tunes: RomTune[] = [];
   /** Lo que suena ahora: un tema que se repite, uno corto o nada. */
-  private loop: Tune | null = null;
+  private loop: Either | null = null;
   private cue: CueName | null = null;
   private enabled = readPreference();
   private muted = false;
@@ -121,25 +207,38 @@ export class LocalAudio {
   private voiceGain = 1;
   private duck = 1;
   private background = false;
-  private speaking: HTMLAudioElement | null = null;
+  private speaking: Speech | null = null;
 
-  constructor() {
-    for (const name of Object.keys(SCENES) as SceneTheme[]) this.scenes.set(name, name === 'menu' ? this.menu : loop(SCENES[name]));
-    for (const name of Object.keys(CUES) as CueName[]) this.cues.set(name, load(fileUrl('Music', CUES[name].file)));
+  constructor(private readonly rom: RomSound = romSound) {
+    for (const name of Object.keys(SCENES) as SceneTheme[]) this.scenes.set(name, new Either(name === 'menu' ? this.menu : this.loopOf(SCENES[name]), this.fromRom(ROM_SCENES[name])));
+    for (const name of Object.keys(CUES) as CueName[]) this.cues.set(name, new Either(new Clip(cue(name)), this.fromRom(ROM_CUES[name], CUES[name].to - CUES[name].from)));
     for (const name of Object.keys(VOICES) as VoiceName[]) this.voices.set(name, load(fileUrl('Voice', VOICES[name])));
   }
 
   /** Ya hay permiso para sonar: por aquí sale lo que no va en un reproductor del navegador. */
-  connect(context: AudioContext): void { this.menu.connect(context); }
+  connect(context: AudioContext): void {
+    this.context = context;
+    this.menu.connect(context);
+    for (const tune of this.tunes) tune.connect(context);
+  }
+
+  private loopOf(spec: LoopTheme): LoopPlayer { return new LoopPlayer(spec, fileUrl('Music', spec.file)); }
+
+  private fromRom([number, level]: RomTheme, limit?: number): RomTune {
+    const tune = new RomTune(this.rom, number, level, limit);
+    if (this.context) tune.connect(this.context);
+    this.tunes.push(tune);
+    return tune;
+  }
 
   /** El tema de la pista a la que se va. */
   setRace(theme: RaceTheme): void {
-    const player = this.races.get(theme) ?? loop(RACES[theme]);
+    const player = this.races.get(theme) ?? new Either(this.loopOf(RACES[theme]), this.fromRom(ROM_RACES[theme]));
     this.races.set(theme, player);
     this.race = player;
   }
 
-  /** Falso si no se ha encontrado la carpeta con la música. */
+  /** Falso si no se ha encontrado la carpeta con la música ni hay cartucho. */
   get available(): boolean { return !this.scenes.get('menu')?.missing; }
   get musicOn(): boolean { return this.enabled; }
 
@@ -165,22 +264,22 @@ export class LocalAudio {
   /** Corta la música y las voces. */
   silence(): void {
     this.stopMusic();
-    this.speaking?.pause();
+    this.speaking?.stop();
     this.speaking = null;
   }
 
   /** Calla lo que suene hasta la próxima llamada a `update`, sin perder por dónde iba. */
   hush(): void {
     this.loop?.pause();
-    if (this.cue) this.element(this.cue).pause();
-    this.speaking?.pause();
+    if (this.cue) this.cues.get(this.cue)?.pause();
+    this.speaking?.stop();
   }
 
   /** Tema de carrera desde el principio. */
   playRace(): void { if (this.race) this.repeat(this.race); }
 
   /** Tema de una pantalla, desde el principio. */
-  playScene(name: SceneTheme): void { this.repeat(this.scenes.get(name) as Tune); }
+  playScene(name: SceneTheme): void { this.repeat(this.scenes.get(name) as Either); }
 
   /** Es el que está puesto, suene o esté quitada la música. */
   isOn(name: SceneTheme): boolean { return this.loop !== null && this.loop === this.scenes.get(name); }
@@ -188,32 +287,52 @@ export class LocalAudio {
   play(name: CueName): void {
     this.stopMusic();
     this.cue = name;
-    seek(this.element(name), CUES[name].from);
-    this.persistence.reset();
+    this.cues.get(name)?.rewind();
   }
 
   /** @returns false si esa voz no está disponible y conviene usar el aviso propio */
   say(name: VoiceName): boolean {
-    const voice = this.voices.get(name);
-    if (!voice || voice.error || voice.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return false;
-    this.speaking?.pause();
-    this.speaking = voice;
-    seek(voice, 0);
-    begin(voice);
+    const speech = this.recorded(name) ?? this.fromCartridge(name);
+    if (!speech) return false;
+    this.speaking?.stop();
+    this.speaking = speech;
     return true;
   }
+
+  private recorded(name: VoiceName): Speech | null {
+    const voice = this.voices.get(name);
+    if (!voice || voice.error || voice.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return null;
+    seek(voice, 0);
+    begin(voice);
+    return { get over() { return voice.paused || voice.ended; }, stop: () => voice.pause(), setVolume: (volume) => setLoudness(voice, volume) };
+  }
+
+  private fromCartridge(name: VoiceName): Speech | null {
+    const [number, level] = ROM_VOICES[name] ?? [], { context } = this, clip = number === undefined ? null : this.rom.get('shot', number);
+    if (!clip || !level || context?.state !== 'running') return null;
+    const source = context.createBufferSource(), gain = context.createGain(), speech = { over: false, stop: () => source.stop(), setVolume: (volume: number) => { gain.gain.value = volume * level; } };
+    source.buffer = clip.buffer;
+    source.connect(gain).connect(context.destination);
+    source.onended = () => { speech.over = true; };
+    speech.setVolume(this.voiceVolume);
+    source.start();
+    return speech;
+  }
+
+  private get voiceVolume(): number { return this.muted ? 0 : clamp(VOICE_VOLUME * this.voiceGain, 0, 1); }
 
   /** La música cede un poco mientras se recarga energía. */
   setBackground(on: boolean): void { this.background = on; }
 
   /** Una llamada por fotograma. */
   update(paused: boolean, dt: number): void {
-    if (this.speaking && (this.speaking.paused || this.speaking.ended)) this.speaking = null;
-    if (this.speaking) setLoudness(this.speaking, this.muted ? 0 : clamp(VOICE_VOLUME * this.voiceGain, 0, 1));
+    if (this.speaking?.over) this.speaking = null;
+    this.speaking?.setVolume(this.voiceVolume);
+    this.prepare();
     this.duck += ((this.speaking ? DUCKED : this.background ? BACKGROUND : 1) - this.duck) * Math.min(1, dt * 8);
     if (paused || !this.enabled) {
       this.loop?.pause();
-      if (this.cue) this.element(this.cue).pause();
+      if (this.cue) this.cues.get(this.cue)?.pause();
       return;
     }
     const volume = this.muted ? 0 : clamp(MUSIC_VOLUME * this.musicGain * this.duck, 0, 1);
@@ -221,28 +340,33 @@ export class LocalAudio {
     else if (this.loop && !this.loop.missing) this.loop.update(volume);
   }
 
-  private updateCue(name: CueName, volume: number): void {
-    const element = this.element(name), { to, then } = cue(name);
-    if (element.currentTime >= to || element.ended) {
-      this.stopMusic();
-      if (then) this.playScene(then);
-      return;
+  /** Lo del cartucho se saca antes de que haga falta: las voces que no estén grabadas, en cuanto se puede, y el tema de la pista, al ir a ella. */
+  private prepare(): void {
+    if (!this.rom.ready) return;
+    if (this.enabled) this.race?.prepare();
+    for (const [name, voice] of this.voices) {
+      const [number] = ROM_VOICES[name] ?? [];
+      if (number !== undefined && voice.error) this.rom.get('shot', number);
     }
-    setLoudness(element, volume);
-    if (element.paused && !element.error) this.persistence.try(element);
   }
 
-  private repeat(loop: Tune): void {
+  private updateCue(name: CueName, volume: number): void {
+    const tune = this.cues.get(name) as Either, { then } = cue(name);
+    if (tune.done) {
+      this.stopMusic();
+      if (then) this.playScene(then);
+    } else if (!tune.missing) tune.update(volume);
+  }
+
+  private repeat(loop: Either): void {
     this.stopMusic();
     this.loop = loop;
     loop.rewind();
   }
 
-  private element(name: CueName): HTMLAudioElement { return this.cues.get(name) as HTMLAudioElement; }
-
   private stopMusic(): void {
     this.loop?.pause();
-    if (this.cue) this.element(this.cue).pause();
+    if (this.cue) this.cues.get(this.cue)?.pause();
     this.loop = this.cue = null;
   }
 }

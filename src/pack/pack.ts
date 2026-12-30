@@ -17,6 +17,12 @@ export const packFile = (path: string, file: File): PackFile => ({ path, size: f
 
 /** Lo que vale de cada carpeta. */
 const SOUND = /\.mp3$/, PICTURE = /\.(png|jpe?g|webp)$/, CARTRIDGE = /\.(z64|n64|v64)$/, EXTRACT = 'pistas-originales.js';
+/** El sonido del cartucho, en dos trozos (original/sound/soundRom.ts): dónde se guarda en el navegador, y el guion en que lo deja `jugar-con-nvidia.sh`. */
+export const SOUND_FILES = {
+  sounds: { place: 'cartucho/sonido', file: 'sonido-original.js', box: 'sonidoOriginal' },
+  music: { place: 'cartucho/musica', file: 'musica-original.js', box: 'musicaOriginal' },
+} as const;
+const FROM_CARTRIDGE = 'cartucho/';
 /** Carpetas que puede haber por encima de las que se buscan. Más adentro ya son copias u otras cosas. */
 const DEEPEST = 2;
 /** Lo mayor que se guarda de un archivo: el tema más largo ronda los doce megas. */
@@ -88,6 +94,10 @@ export const isExtract = (path: string): boolean => plain(path).split('/').pop()
 /** El cartucho, o lo que se haya sacado de él, si está suelto en la carpeta. */
 export const isCartridge = (path: string): boolean => path.split('/').length <= DEEPEST + 1 && (CARTRIDGE.test(plain(path)) || isExtract(path));
 
+/** ¿Es ese guion con el sonido del cartucho? */
+export const isSoundFile = (path: string, file: string): boolean => path.split('/').length <= DEEPEST + 1 && plain(path).split('/').pop() === file;
+const isAnySound = (path: string): boolean => Object.values(SOUND_FILES).some(({ file }) => isSoundFile(path, file));
+
 /** Carpetas en las que se entra al soltar una encima, además de las dos primeras: así no se recorre un disco entero. */
 const WANTED: ReadonlySet<string> = new Set(['audio', 'music', 'voice', 'rotulos', 'cifras', 'pilotos']);
 
@@ -101,6 +111,11 @@ const OFF = 'pack-apagado';
 const done = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error ?? new Error('The browser storage failed'));
+});
+/** Espera a que lo pedido esté escrito de verdad: que se acepte no basta, y si la página se vuelve a abrir antes, se pierde. */
+const settled = (work: IDBTransaction): Promise<void> => new Promise((resolve, reject) => {
+  work.oncomplete = () => resolve();
+  work.onerror = work.onabort = () => reject(work.error ?? new Error('The browser storage failed'));
 });
 function openBase(): Promise<IDBDatabase> {
   const request = indexedDB.open(BASE, 1);
@@ -157,11 +172,11 @@ export class Pack {
     } catch { /* Sin almacenamiento no hay pack que guardar. */ }
   }
 
-  /** Qué hay, en una frase; vacía si no hay nada. @param courses pistas sacadas del cartucho, que se guardan aparte */
-  describe(courses: number): string {
+  /** Qué hay, en una frase; vacía si no hay nada. @param courses pistas sacadas del cartucho, que se guardan aparte; @param sound también se ha cargado su sonido */
+  describe(courses: number, sound = false): string {
     const many = (folder: string): number => [...this.held.keys()].filter((path) => path.startsWith(folder) && !path.endsWith('.js')).length;
     const parts = [[many('audio/music/'), 'song'], [many('audio/voice/'), 'voice'], [many('rotulos/'), 'picture'], [courses, 'original course']] as const;
-    return [...(this.folder ? ['The pack folder'] : []), ...parts.filter(([n]) => n > 0).map(([n, one]) => count(n, one))].join(', ');
+    return [...(this.folder ? ['The pack folder'] : []), ...parts.filter(([n]) => n > 0).map(([n, one]) => count(n, one)), ...(sound ? ['cartridge sound'] : [])].join(', ');
   }
 
   /**
@@ -190,12 +205,14 @@ export class Pack {
           for (const { place, open } of chosen) {
             tell(`Copying ${kept + 1} of ${chosen.length}…`);
             const file = await open();
-            await done(base.transaction(STORE, 'readwrite').objectStore(STORE).put(file, place));
+            const work = base.transaction(STORE, 'readwrite');
+            work.objectStore(STORE).put(file, place);
+            await settled(work);
             kept++;
           }
           if (whole) {
             const wanted = new Set(chosen.map(({ place }) => place)), store = base.transaction(STORE, 'readwrite').objectStore(STORE);
-            for (const key of await done(store.getAllKeys())) if (!wanted.has(String(key))) await done(store.delete(key));
+            for (const key of await done(store.getAllKeys())) if (!wanted.has(String(key)) && !String(key).startsWith(FROM_CARTRIDGE)) await done(store.delete(key));
           }
         } finally { base.close(); }
       }
@@ -220,6 +237,21 @@ export class Pack {
       return false;
     }
     return this.take(files, readCourses, changed, true);
+  }
+
+  /** Guarda algo sacado del cartucho, o lo borra. No espera a que se vuelva a abrir el juego. */
+  async keep(place: string, blob: Blob | null): Promise<void> {
+    const old = this.held.get(place);
+    if (old) URL.revokeObjectURL(old.url);
+    this.held.delete(place);
+    if (blob) this.held.set(place, { blob, url: URL.createObjectURL(blob) });
+    const base = await openBase();
+    try {
+      const work = base.transaction(STORE, 'readwrite'), store = work.objectStore(STORE);
+      if (blob) store.put(blob, place);
+      else store.delete(place);
+      await settled(work);
+    } finally { base.close(); }
   }
 
   /** Vuelve a leer la carpeta de al lado, desde la próxima vez que se abra el juego. */
@@ -288,7 +320,7 @@ export async function readDropped(items: DataTransferItemList): Promise<PackFile
   const walk = async (entry: FileSystemEntry, depth: number): Promise<void> => {
     if (entry.isFile) {
       const path = entry.fullPath.slice(1), read = entry as FileSystemFileEntry;
-      if (placeOf(path) || isCartridge(path)) found.push(packFile(path, await new Promise<File>((resolve, reject) => { read.file(resolve, reject); })));
+      if (placeOf(path) || isCartridge(path) || isAnySound(path)) found.push(packFile(path, await new Promise<File>((resolve, reject) => { read.file(resolve, reject); })));
       return;
     }
     if (depth > 1 && !WANTED.has(plain(entry.name))) return;

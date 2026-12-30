@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import { GameAudio } from '../audio/gameAudio';
 import { VOICE_FILES } from '../audio/localAudio';
 import { Cover } from '../hud/cover';
@@ -64,11 +65,18 @@ import { PhoneScreen } from './phoneScreen';
 import type { Desk } from './session';
 import { RaceSession } from './session';
 import { hasOriginals, inForce } from './originalOptions';
+import { hasSound, importSound } from './originalSound';
 import type { Settings } from './settings';
 import { applyMerge, dataFileName, leaveNote, mergeData, myData, openData, takeNote, tellNews, writeData } from './myData';
 import { chooseFiles as chooseFile, saveFile } from './files';
 import { KNOCK_OFF, PACES, PHYSICS, REFLECTIONS, RUMBLE_GAINS, SCENERIES, loadSettings, saveSettings } from './settings';
 import { keepEngines, recallEngines } from './tunes';
+
+/** Lo que haya del cartucho entre lo elegido: sus pistas y su sonido. */
+async function importCartridges(files: readonly PackFile[]): Promise<boolean> {
+  const courses = await importFrom(files), sound = await importSound(files);
+  return courses || sound;
+}
 
 /**
  * title: portada · menu: menú principal · ships: elección de nave · courses: elección de pista · originals: las del cartucho · generator: pistas generadas · own: las propias ·
@@ -206,7 +214,7 @@ export class Game {
   constructor(container: HTMLElement, private readonly options: GameOptions) {
     const settings = this.settings = loadSettings(LIVERY_NAMES.length), { input, hands, audio } = this;
     dressClassics(() => inForce(settings).models === 1);
-    const paints = { names: LIVERY_NAMES, of: liveryOf }, sound = (name: 'move' | 'accept'): void => audio.playMenu(name), help = (): void => this.screens.open('help');
+    const paints = { names: LIVERY_NAMES, of: liveryOf }, sound = (name: MenuSound): void => audio.playMenu(name), help = (): void => this.screens.open('help');
     this.world = document.createElement('div');
     container.append(this.world);
     this.cover = new Cover(container);
@@ -297,7 +305,7 @@ export class Game {
       leave: () => this.openMenu(),
       room: () => this.leaveMatch(),
       lent: { offered: () => this.lentHere !== null, keep: () => { if (this.lentHere) this.keepLent(this.lentHere); } },
-      changed: () => this.applySettings(),
+      changed: () => this.applySettings(true),
       tuned: (channel) => {
         // Tocar los volúmenes con el sonido o la música quitados los devuelve: si no, el mando parecería roto.
         if (this.muted) this.muted = audio.toggleMute();
@@ -313,7 +321,7 @@ export class Game {
       grip: { trial: () => this.trial, play: () => this.trial.play() },
       copyLog: () => this.copyLog(),
       pack: {
-        contents: () => pack.describe(originalCourses().length),
+        contents: () => pack.describe(originalCourses().length, hasSound()),
         news: () => pack.news,
         choose: (what) => {
           const take = (files: readonly PackFile[]): void => void this.takePack(files);
@@ -751,11 +759,11 @@ export class Game {
 
   /** Guarda lo elegido y vuelve a abrir el juego, que es cuando se cargan la música y los dibujos. */
   private async takePack(files: readonly PackFile[]): Promise<void> {
-    if (await pack.take(files, importFrom, () => this.screens.refreshPack())) location.reload();
+    if (await pack.take(files, importCartridges, () => this.screens.refreshPack())) location.reload();
   }
 
   private async takeZip(zip: File): Promise<void> {
-    if (await pack.takeZip(zip, importFrom, () => this.screens.refreshPack())) location.reload();
+    if (await pack.takeZip(zip, importCartridges, () => this.screens.refreshPack())) location.reload();
   }
 
   /** Vuelve al juego tal como viene. Las marcas, las naves y las pistas propias no se tocan. */
@@ -1095,7 +1103,8 @@ export class Game {
   /** La palanca responde según las físicas con que se corre, y las originales pueden acabar de llegar con sus pistas. */
   private adaptStick(): void { this.input.directSteering = RULES[this.match?.physics ?? inForce(this.settings).physics].directSteering; }
 
-  private applySettings(): void {
+  /** @param chosen se acaba de tocar algo en un menú */
+  private applySettings(chosen = false): void {
     const { settings, audio, input } = this, gain = RUMBLE_GAINS[settings.rumble];
     // Al cambiarla se nota en la mano lo elegido.
     if (gain !== input.rumbleGain && gain > 0) input.all.rumble.hit(0.7, 0.7, 260);
@@ -1103,6 +1112,7 @@ export class Game {
     input.knocking = isHandheld() && settings.knock !== KNOCK_OFF ? settings.knock : null;
     this.adaptStick();
     audio.setVolumes(settings.volumes);
+    audio.setEffects(inForce(settings).effects === 1, chosen);
     if (settings.fullscreen === 1) this.phone.leave();
     this.session?.applySettings();
     this.save();
@@ -1111,6 +1121,7 @@ export class Game {
   private setPaused(paused: boolean): void {
     this.paused = paused;
     if (paused) this.input.still();
+    this.audio.playPause(paused);
     this.screens.show(paused ? 'pause' : null);
   }
 
@@ -1197,7 +1208,10 @@ export class Game {
   /** Volumen, opciones y ayuda: se abren encima de cualquier otra pantalla. */
   private stepNested(): void {
     const { input: { all }, screens } = this;
-    if (all.wasPressed('pause') || all.wasPressed('cancel')) screens.back();
+    if (all.wasPressed('pause') || all.wasPressed('cancel')) {
+      this.audio.playMenu('back');
+      screens.back();
+    }
     else screens.handle(all);
     if (this.stage === 'menu') this.modes.visible = screens.shown === null;
   }
@@ -1219,7 +1233,7 @@ export class Game {
     switch (this.stage) {
       case 'title':
         if (!this.title.step(all, audio.local.heard)) return;
-        audio.playMenu('accept');
+        audio.playMenu('start');
         this.openMenu();
         break;
       case 'menu':

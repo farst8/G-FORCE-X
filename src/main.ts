@@ -1,6 +1,7 @@
 import { findCourse } from './game/courses';
 import { Game } from './game/game';
 import { findOriginals } from './game/originalCourses';
+import { openSound } from './game/originalSound';
 import { BRIDGE } from './net/bridge';
 import { pack } from './pack/pack';
 import { RIVALS } from './race/roster';
@@ -17,6 +18,7 @@ const rivals = Number.isInteger(wanted) && wanted >= 0 ? Math.min(wanted, RIVALS
 
 await pack.open();
 if (pack.folder) await findOriginals();
+openSound();
 const game = new Game(container, {
   course: findCourse(params.get('pista')), direct: params.has('pista'), auto: params.get('auto') === '1', rivals,
   places: { relays: params.getAll('repetidor'), bridge: params.get('puente') ?? BRIDGE },

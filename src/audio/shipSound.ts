@@ -112,6 +112,8 @@ const TENSION_FAINT = 0.35;
 const FALLS_LEVEL = 0.9;
 const FALLS_CUTOFF = [350, 13_000] as const;
 
+const IRREPLACEABLE: ReadonlySet<LayerName> = new Set(['tension', 'falls']);
+
 const isRecording = (name: SoundName): name is RecordingName => (RECORDING_NAMES as readonly string[]).includes(name);
 
 /** Todos los sonidos, listos para sonar. Los comparten las naves de los dos jugadores. */
@@ -143,8 +145,10 @@ export class ShipSound {
   private readonly dry: GainNode;
   private readonly send: GainNode;
   /** Motor y turbo por un lado y todo lo demás por otro: cada uno tiene su mando de volumen. */
-  private readonly engineBus: GainNode;
-  private readonly effectsBus: GainNode;
+  readonly engineBus: GainNode;
+  readonly effectsBus: GainNode;
+  /** Suenan los efectos del cartucho en vez de estos (originalShip.ts): de lo continuo solo queda lo que allí no existe. */
+  replaced = false;
   private readonly layers: Record<LayerName, Layer>;
   private engine: EngineVoice = ENGINE_VOICES[0];
   /** Régimen del motor: sigue a la velocidad con inercia propia. */
@@ -389,7 +393,7 @@ export class ShipSound {
 
   private set(name: LayerName, at: number, volume: number, rate: number, cutoff: number, pan = 0): void {
     const l = this.layers[name];
-    l.gain.gain.setTargetAtTime(volume, at, GLIDE);
+    l.gain.gain.setTargetAtTime(this.replaced && !IRREPLACEABLE.has(name) ? 0 : volume, at, GLIDE);
     l.source.playbackRate.setTargetAtTime(rate, at, GLIDE);
     l.filter.frequency.setTargetAtTime(cutoff, at, GLIDE);
     l.pan.pan.setTargetAtTime(pan, at, GLIDE);

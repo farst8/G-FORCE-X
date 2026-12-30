@@ -33,6 +33,10 @@ export class Vehicle {
   localForward = 0;
   localLateral = 0;
   thrust = 0;
+  /** Con el freno puesto en este paso. */
+  braking = false;
+  /** Está pisando el gas, empuje o no: por encima de su punta, el motor deja de empujar. */
+  accelerating = false;
   boostTimer = 0;
   /** Impulso de panel: igual que un boost C, pero sin gastar energía. */
   padTimer = 0;
@@ -92,7 +96,7 @@ export class Vehicle {
   /** Le ha dado otra nave o una mina, y aún no ha pasado un paso (racer.c, RACER_STATE_RECEIVED_DAMAGE). */
   private jolted = false;
   /** Con las ruedas en un panel de la pista. */
-  private onPad = false;
+  onPad = false;
   /** Por el aire tras una mina: hasta volver al asfalto no pisa otra. */
   private kicked = false;
   private gripTimer = 0;
@@ -234,6 +238,8 @@ export class Vehicle {
     const accelerate = input.accelerate || (rules.padTakesOver && this.onPad && this.status === 'racing');
 
     const directionChange = this.steer(input, strafing);
+    this.braking = input.brake;
+    this.accelerating = input.accelerate;
     this.applyDrag(input.brake);
     if (input.boostPressed && this.boostUnlocked && !this.boosting && this.energy > rules.reserve) this.boostTimer = C.BOOST_STEPS;
     this.applySuspension();

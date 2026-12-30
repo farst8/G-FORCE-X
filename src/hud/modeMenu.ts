@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import type { Buttons } from '../input/inputManager';
 import type { BoardArt, BoardName, MenuArt } from './boardArt';
 import { BOARD, GLOW_ROOM, loadMenuArt } from './boardArt';
@@ -63,7 +64,7 @@ export class ModeMenu {
   private column = 0;
   private loading = false;
 
-  constructor(container: HTMLElement, private readonly choose: (choice: Choice) => void, private readonly onSound: (sound: 'move' | 'accept') => void) {
+  constructor(container: HTMLElement, private readonly choose: (choice: Choice) => void, private readonly onSound: (sound: MenuSound) => void) {
     this.root.className = 'modes waiting';
     this.root.hidden = true;
     this.root.style.setProperty('--shape', String(SHAPE.wide / SHAPE.tall));

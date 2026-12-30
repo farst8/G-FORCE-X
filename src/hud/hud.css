@@ -32,6 +32,7 @@ canvas { display: block; }
 .ghost[data-state="ahead"] b { color: #7dffb2; }
 .ghost[data-state="behind"] b { color: #ff9a8a; }
 .times .ghost span { color: #c3adff; }
+.times .staff span { color: #ffc266; }
 .times b { display: inline-block; min-width: 92px; font-size: 19px; }
 .map { position: absolute; left: 20px; bottom: 18px; opacity: 0.94; }
 /* En su propia capa, y pequeña: si no, al salir un rótulo el navegador hace una del tamaño de la pantalla solo para esto. */

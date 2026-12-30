@@ -115,7 +115,19 @@ To play online, everybody needs the same version: it is the six-character number
 
 ## Your own music and pictures
 
-The game comes with its sound effects, but without music, voices or menu pictures. If you have a pack of your own with them, there are two ways to use it: with the game on your disk, unzip it into a folder called `pack` next to `G-FORCE X.html`, and it loads by itself; anywhere, go to *Options*, *Load pack*, and choose the zip, or the folder. *Remove pack* takes you back to the basic game, and keeps your records, ships and courses. They stay in your browser and are never uploaded. The game can also read the course layouts from a copy of your own Nintendo 64 cartridge of F-Zero X (*Load pack*, *Choose the cartridge*), and only then do its courses and cups show up; nothing from it is included here.
+The game comes with its sound effects, but without music, voices or menu pictures. If you have a pack of your own with them, there are two ways to use it: with the game on your disk, unzip it into a folder called `pack` next to `G-FORCE X.html`, and it loads by itself; anywhere, go to *Options*, *Load pack*, and choose the zip, or the folder. *Remove pack* takes you back to the basic game, and keeps your records, ships and courses. They stay in your browser and are never uploaded.
+
+### With your own cartridge
+
+If you have a copy of your own Nintendo 64 cartridge of F-Zero X (a `.z64`, `.n64` or `.v64` file), that file alone is enough. Go to *Options*, *Load pack*, *Choose the cartridge* (*Choose the files* on a phone), and pick it once. The game then adds:
+
+- the original **music** and the announcer's **voices**
+- the 24 original **courses** and their four cups: Jack, Queen, King and Joker
+- the **staff ghosts**, to race against in Time Attack on those courses
+- the original **sound effects**, if you want them: *Options*, *Sound effects*, *Original*
+- the original **physics**, also in *Options*
+
+None of it comes with the game: until you choose the file, there is no music and none of this shows up. The file is read in your browser and never uploaded. It has been tested with the American version. If you chose it with an earlier version of the game, choose it again once to get the sound and the ghosts.
 
 ## Taking your data with you
 

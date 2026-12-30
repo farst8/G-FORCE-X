@@ -1,6 +1,6 @@
 import type { Vehicle } from '../physics/vehicle';
 import type { Hitch } from '../game/frameLog';
-import type { Ghost } from '../game/ghost';
+import type { Ghost, GhostPose } from '../game/ghost';
 import { createGhostPose } from '../game/ghost';
 import type { Mode } from '../game/modes';
 import { formatGap, formatMark, formatTime } from '../game/records';
@@ -30,6 +30,7 @@ const TEMPLATE = `
       <div class="lapTime"><span>Lap</span><b data-id="lapTime"></b></div>
       <div><span>Best</span><b data-id="best"></b></div>
       <div class="ghost" data-id="ghostRow" hidden><span>Ghost</span><b data-id="ghost"></b></div>
+      <div class="ghost staff" data-id="staffRow" hidden><span>Staff</span><b data-id="staff"></b></div>
     </div>
     <div class="kills"><span>KOs</span><div class="stars" data-id="stars"></div><div class="spares" data-id="spares" hidden></div></div>
     <div class="map" data-id="map"></div>
@@ -47,7 +48,7 @@ const TEMPLATE = `
   <div class="ending" data-id="ending"></div>
   <div class="watching" data-id="watching"></div>`;
 
-const TEXTS = ['position', 'total', 'lap', 'time', 'lapTime', 'best', 'ghost', 'grip', 'speed', 'boost', 'watching'] as const;
+const TEXTS = ['position', 'total', 'lap', 'time', 'lapTime', 'best', 'ghost', 'staff', 'grip', 'speed', 'boost', 'watching'] as const;
 type Field = (typeof TEXTS)[number];
 
 const NEAR_ROWS = 4;
@@ -123,10 +124,8 @@ export class Hud {
   private readonly near: ReadonlyArray<{ readonly row: HTMLElement; readonly cells: readonly HTMLElement[] }>;
   private readonly threats: readonly HTMLElement[];
   private readonly map: Minimap;
-  private readonly ghostRow: HTMLElement;
-  /** Fantasma contra el que se corre, y por dónde va. */
-  private ghost: Ghost | null = null;
-  private readonly ghostPose = createGhostPose();
+  /** Los fantasmas contra los que se corre, el propio y el del desarrollador: su fila y por dónde van. */
+  private readonly ghosts: ReadonlyArray<{ readonly field: 'ghost' | 'staff'; readonly row: HTMLElement; readonly pose: GhostPose; ghost: Ghost | null }>;
   private kills = -1;
   private readonly spareRow: HTMLElement;
   /** En el campeonato, naves de repuesto que se enseñan y rival más cercano en puntos; -1, ninguno. */
@@ -156,7 +155,7 @@ export class Hud {
     this.counter = find('count');
     this.ending = find('ending');
     this.warning = find('warning');
-    this.ghostRow = find('ghostRow');
+    this.ghosts = (['ghost', 'staff'] as const).map((field) => ({ field, row: find(`${field}Row`), pose: createGhostPose(), ghost: null }));
     this.near = Array.from({ length: NEAR_ROWS }, () => {
       const row = document.createElement('li'), cells = [0, 1, 2].map(() => document.createElement('span'));
       row.append(...cells);
@@ -213,10 +212,12 @@ export class Hud {
     this.spareRow.setAttribute('aria-label', `${spares} spare ships`);
   }
 
-  /** Corre contra un fantasma, o contra nadie. */
-  setGhost(ghost: Ghost | null): void {
-    this.ghost = ghost;
-    this.ghostRow.hidden = ghost === null;
+  /** Corre contra el fantasma propio, contra el del desarrollador, contra los dos o contra nadie. */
+  setGhosts(...ghosts: readonly [own: Ghost | null, staff: Ghost | null]): void {
+    this.ghosts.forEach((one, i) => {
+      one.ghost = ghosts[i];
+      one.row.hidden = one.ghost === null;
+    });
   }
 
   /** Rótulo grande de los momentos importantes. @param queued espera su turno en vez de quitar el que haya */
@@ -263,20 +264,21 @@ export class Hud {
       if (race.hunt) this.updateTargets(race, you);
       else this.updateNear(race, you);
     }
-    if (this.tick % GHOST_REFRESH === 0) this.updateGhost(race, you);
+    if (this.tick % GHOST_REFRESH === 0) this.updateGhosts(race, you);
     if (this.tick % MAP_REFRESH === 0) {
-      const { ghost } = this, visible = ghost !== null && race.started && race.clock <= ghost.steps;
-      this.map.draw(standings.order, race.players, visible ? ghost.at(race.clock, this.ghostPose).pos : null);
+      const [own, staff] = this.ghosts.map(({ ghost, pose }) => (ghost && race.started && race.clock <= ghost.steps ? ghost.at(race.clock, pose).pos : null));
+      this.map.draw(standings.order, race.players, own, staff);
     }
   }
 
-  /** Cuánto se le saca al fantasma en el punto de la pista en el que está el jugador. */
-  private updateGhost(race: RaceView, you: Racer): void {
-    const { ghost } = this;
-    if (!ghost) return;
-    const gap = race.clock - ghost.timeAt(you.distance);
-    this.text('ghost', formatGap(gap));
-    this.ghostRow.dataset.state = Math.abs(gap) < 1 ? 'level' : gap < 0 ? 'ahead' : 'behind';
+  /** Cuánto se le saca a cada fantasma en el punto de la pista en el que está el jugador; antes de salir, el tiempo que hay que batir. */
+  private updateGhosts(race: RaceView, you: Racer): void {
+    for (const { ghost, field, row } of this.ghosts) {
+      if (!ghost) continue;
+      const gap = race.started ? race.clock - ghost.timeAt(you.distance) : 0;
+      this.text(field, race.started ? formatGap(gap) : formatTime(ghost.steps));
+      row.dataset.state = Math.abs(gap) < 1 ? 'level' : gap < 0 ? 'ahead' : 'behind';
+    }
   }
 
   /** Rótulo del final, que se queda. Sin él, se quita el que haya. */

@@ -1,3 +1,4 @@
+import type { MenuSound } from '../audio/moments';
 import type { Buttons } from '../input/inputManager';
 import { clamp } from '../math/vec3';
 
@@ -44,7 +45,7 @@ export class Menu {
   private readonly rows: ReadonlyArray<{ readonly row: MenuRow; readonly element: HTMLElement; readonly value: HTMLElement | null; readonly amount: HTMLElement | null; readonly chip: HTMLElement | null; readonly note: HTMLElement | null; readonly heading: HTMLElement | null; readonly tiles: readonly HTMLElement[] }>;
 
   /** @param primary qué hace aceptar en una fila sin acción propia; @param onSound aviso para el sonido de menú */
-  constructor(rows: readonly MenuRow[], private readonly onSound: (sound: 'move' | 'accept') => void, private readonly primary?: () => void) {
+  constructor(rows: readonly MenuRow[], private readonly onSound: (sound: MenuSound) => void, private readonly primary?: () => void) {
     this.element.className = 'menu';
     this.rows = rows.map((row, i) => {
       const element: HTMLElement = document.createElement(row.change ? 'div' : 'button');
@@ -168,7 +169,7 @@ export class Menu {
   private activate(): void {
     const action = this.rows[this.index].row.accept ?? this.primary;
     if (!action) return;
-    this.onSound('accept');
+    this.onSound(this.rows[this.index].row.label === 'Back' ? 'back' : 'accept');
     action();
   }
 

@@ -82,6 +82,12 @@ pista que toca y el ajuste de la nave; al final, el podio.
 holograma violeta de la nave con la que la hiciste. No choca con nadie y se desvanece cuando lo tienes encima. Arriba a la derecha va la diferencia en el
 punto en el que estás (en verde y con menos, vas por delante) y sale también en cada vuelta. Se quita al elegir la pista, con izquierda y derecha.
 
+**Fantasmas de los desarrolladores:** en las 24 pistas originales, Time Attack trae además el fantasma que los desarrolladores de F-Zero X dejaron en el cartucho para cada una
+(*staff ghost*), en ámbar; el tuyo sigue en violeta. Salen solo si se han leído de tu cartucho, junto con las pistas, y están todos desde el principio: en el original, el
+de una pista salía cuando tu récord bajaba de su tiempo más un 15 %. La fila *Ghost* elige con quién se corre: los dos (de fábrica), el tuyo, el suyo o ninguno. Su tiempo está en
+la ficha de la pista, con *beaten* cuando lo has batido, y en la parrilla; en carrera, *Staff* dice cuánto le sacas o te saca. Corren con la nave y por el sitio exactos que
+trae la grabación, con las físicas originales; con las nuestras el tiempo a batir es el mismo. Si tus pistas se cargaron antes de esta versión, la fila *Staff ghosts* pide el cartucho otra vez.
+
 **Dos jugadores (VS Battle):** quien elige el cartel con su mando es el jugador 1, a la izquierda; el otro se sienta pulsando A en el suyo (o Intro, si
 juega con el teclado). Cada uno busca su nave en la misma rejilla, a la vez, y la prepara; cuando los dos están listos se elige la pista. Salen a la
 par, los últimos. Quien se queda fuera sigue la carrera de un rival hasta que acaba el otro. La pantalla se divide a los lados o arriba y abajo (Options o
@@ -394,16 +400,16 @@ está también la **Maker Cup**: una copa con las seis últimas que hayas tocado
 **Pistas originales:** *Original Courses*, al final de la elección de pista (modo carrera, contrarreloj, práctica o a dos), tiene las 24 pistas del F-Zero X de
 Nintendo 64 del archivo que cada uno haya copiado de su propio cartucho (`.z64`, `.n64` o `.v64`; probado con la versión de Estados Unidos). Solo sale con esas
 pistas cargadas: el archivo se elige una vez con el ratón o el teclado en *Options*, *Load pack*, *Choose the cartridge*, o viene en el pack. Salen por copas: Jack, Queen, King y Joker. Solo se leen los trazados (puntos, anchos, peraltes, alturas y lo que hay sobre el
-asfalto), que se guardan en este navegador: ni el archivo ni las pistas van dentro del juego, y en otro ordenador hay que volver a elegirlo.
+asfalto) y los fantasmas de los desarrolladores, que se guardan en este navegador: ni el archivo ni las pistas van dentro del juego, y en otro ordenador hay que volver a elegirlo.
 **Aspecto:** la fila *Look* de esa pantalla, u *Original courses look* en Options, elige entre **Faithful** (de fábrica) y **Our own**. El primero lleva los colores del
 original: el cielo de cada pista, el suelo y el horizonte de sus diez sitios, cada clase de asfalto con su bordillo, los túneles, y las puertas, edificios y carteles donde
 los pone el cartucho. Los dibujos y las formas son nuestros: del cartucho solo se lee qué va en cada sitio, nunca sus imágenes. El segundo pone nuestro decorado de noche.
 **Naves:** las treinta naves del original corren en su versión **Mk II**. Con las pistas del cartucho cargadas, la fila *Ship models* de esa pantalla y de Options deja
 elegir **Original**, que es como eran allí, remodeladas por nosotros. Solo cambia el aspecto: corren y chocan igual, y a distancia cada uno las ve como las tenga puestas. Sin
 el cartucho, o si se olvidan sus pistas, vuelven a ser las Mk II.
-**Sin elegir nada:** si tu copia está en la carpeta `pack`, `jugar-con-nvidia.sh` saca de ella los trazados, los deja a su lado en
-`pistas-originales.js` y el juego los coge solo al abrirse, también con doble clic en `G-FORCE X.html`. Hace falta ese paso porque un navegador no deja que una página
-lea un cartucho por su cuenta; `./jugar-con-nvidia.sh pistas` lo hace sin abrir el juego. Ese archivo sale de tu cartucho, así que no lo compartas.
+**Sin elegir nada:** si tu copia está en la carpeta `pack`, `jugar-con-nvidia.sh` saca de ella los trazados y los fantasmas, y su sonido, los deja a su lado en
+`pistas-originales.js`, `sonido-original.js` y `musica-original.js`, y el juego los coge solo al abrirse, también con doble clic en `G-FORCE X.html`. Hace falta ese paso porque un navegador no deja que una página
+lea un cartucho por su cuenta; `./jugar-con-nvidia.sh pistas` lo hace sin abrir el juego. Esos archivos salen de tu cartucho, así que no los compartas.
 Tienen dos cosas poco vistas en las demás: **huecos**, tramos sin asfalto que se cruzan volando (de las nuestras, solo en Broken Causeway), y **minas**, que revientan al tocarlas, quitan energía y lanzan la
 nave por el aire. *Forget these courses* las borra del navegador; las marcas se quedan.
 
@@ -483,6 +489,13 @@ incluidas en el juego; sin ellas se usan los avisos propios. La tecla N activa o
 El tema del menú sigue sonando en Course Editor y Ship Builder, y se repite muestra a muestra (`src/audio/seamlessLoop.ts`). Con la carpeta `pack` hace falta para eso
 `pack/Audio/Music/02. Menu.js`, que es el mismo tema en un guion, porque abierto desde el disco el juego no puede leer el mp3; si falta, se repite como los demás temas. Si
 cambias el mp3, borra ese archivo.
+**Lo mismo, del cartucho:** si están cargadas las pistas del cartucho, el tema o la voz que falte en `Audio` se toma de él (`src/audio/romSound.ts`). La música son grabaciones largas, en mono y a 22 kHz,
+con su punto de repetición exacto; las voces son las mismas grabaciones. Si el pack trae el mp3, manda el mp3.
+**Efectos de sonido:** con el cartucho cargado, la fila *Sound effects* de Options elige entre **Our own** (de fábrica) y **Original**. Con los originales todas las naves llevan el mismo motor, como en el
+cartucho, y se oye al rival más cercano; las cascadas y el aviso de adherencia, que allí no existen, siguen siendo los nuestros. Qué suena en cada momento está en `src/audio/moments.ts`, y las fórmulas de
+tono y volumen, en `src/audio/originalShip.ts`.
+Con la carpeta `pack` lo saca `jugar-con-nvidia.sh`: `sonido-original.js` (voces y efectos) y `musica-original.js` (la música, que solo se lee si falta algún mp3). Eligiendo el cartucho a mano, el
+navegador guarda esos mismos trozos y nada más de él. Quien lo eligiera antes de que se leyera el sonido tiene que volver a elegirlo una vez.
 El grito de la caída es sintetizado; para usar uno propio, guárdalo como `pack/Audio/Voice/Caida.mp3`.
 
 **Dibujos del juego:** los rótulos de carrera, las cifras, los carteles del menú, los escudos de las copas y el nombre de la portada van dentro del juego (`src/hud/rotulos`, `src/hud/baseArt.ts`)
@@ -547,7 +560,7 @@ se conserva hasta que empieza otra carrera.
 | `src/math` | Vectores, azar con semilla, ruido y las funciones exactas que hacen que una pista sea igual en todos los navegadores (`exact`): `generator`, `track` y `physics` solo pueden usar esas |
 | `src/physics` | Nave: agarre, derrape, motor, boost, suspensión, muros, energía, ataques y caída, y lo que cambia con las físicas originales (`rules`) |
 | `src/track` | Curva cerrada con sección variable (carretera, medio tubo, tubo, cilindro), circuitos, zonas, piloto automático y pilotaje de los atajos por el aire (`leapPilot`) y dónde se cae con ellos (`leapAim`) |
-| `src/original` | Lector del cartucho del jugador: el archivo (`cartridge`), los datos de cada pista (`courseData`) y su paso a circuito de este juego (`layout`) |
+| `src/original` | Lector del cartucho del jugador: el archivo (`cartridge`), los datos de cada pista (`courseData`), los fantasmas de los desarrolladores (`ghosts`), su música, voces y efectos (`sound`) y su paso a circuito de este juego (`layout`) |
 | `src/generator` | Generador de pistas: parámetros (`traits`), códigos (`courseCode`), dibujo en planta (`layout`, `lap`), alturas, anchos, cruces y lo que lleva encima (`blueprint`; las bandas de salto, en `bands`, y los turbos y la energía a la carta, en `supplies`), y la inspección que comprueba que se puede correr (`inspector`) |
 | `src/editor` | Editor de pistas, sin nada de pantalla: lo que se guarda de una pista (`sketch`, `sketchFile`), cómo se convierte en circuito (`compile`) y al revés (`convert`), los cambios (`edit`), los avisos (`checker`) y la mesa que lo une todo, con lo que se puede deshacer (`workbench`). `relay` reparte turbos y energía por toda la vuelta |
 | `src/game` | De la portada a la carrera (`game`), una pista cargada y lo que se corre en ella (`session`), pistas (`courses`, `generatedCourses`, `ownCourses`, `lentCourses`, las que manda el otro a distancia, `originalCourses`), copas (`cups`), motor de cada nave en cada pista (`tunes`), quedar con alguien a distancia (`online`), modos, puesto de cada jugador (`seat`), alarma de energía, lo que se nota en el mando (`haptics`), el aviso de adherencia (`gripSense`; sus ajustes, en `gripFeel`, y la prueba, en `gripTrial`), marcas y ajustes |

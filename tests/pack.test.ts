@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deflateRawSync } from 'node:zlib';
-import { Pack, isCartridge, isExtract, packFile, placeOf } from '../src/pack/pack';
+import { Pack, SOUND_FILES, isCartridge, isExtract, isSoundFile, packFile, placeOf } from '../src/pack/pack';
 import { readZip } from '../src/pack/zip';
 
 describe('el pack del jugador', () => {
@@ -22,6 +22,13 @@ describe('el pack del jugador', () => {
     expect(['F/baserom.us.rev0.z64', 'F/juego.N64', 'F/pistas-originales.js', 'pistas-originales.js'].map(isCartridge)).toEqual([true, true, true, true]);
     expect(['F/a/b/c.z64', 'F/index.js', 'F/otras-pistas-originales.js.txt'].map(isCartridge)).toEqual([false, false, false]);
     expect([isExtract('F/pistas-originales.js'), isExtract('F/baserom.z64')]).toEqual([true, false]);
+  });
+
+  it('reconoce el sonido sacado del cartucho, que ni es música suelta ni es un cartucho', () => {
+    const { sounds, music } = SOUND_FILES;
+    expect([isSoundFile(`F/${sounds.file}`, sounds.file), isSoundFile(`F/${music.file}`, sounds.file), isSoundFile(`F/a/b/${music.file}`, music.file)]).toEqual([true, false, false]);
+    for (const { file } of [sounds, music]) expect([placeOf(`F/${file}`), isCartridge(`F/${file}`)]).toEqual([null, false]);
+    expect(new Pack(true).describe(24, true)).toBe('24 original courses, cartridge sound');
   });
 
   it('desde el disco pide los archivos a la carpeta pack, si está; desde una web, solo lo guardado', async () => {

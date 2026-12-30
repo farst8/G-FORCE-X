@@ -11,11 +11,11 @@ import { keyUnder } from './records';
  * guarda la posición de la nave cada dos pasos (racer.c, sGhostReplayRecordingBuffer); aquí va cada tres, con la postura y
  * la distancia recorrida, que sirve para saber en todo momento cuánto se le saca.
  */
-const STRIDE = 3;
+export const STRIDE = 3;
 /** Seis minutos: una carrera más larga se queda sin fantasma (racer.c, gUnableToRecordGhost). */
 const MAX_SAMPLES = (6 * 60 * 60) / STRIDE;
 /** Bytes por muestra: posición y distancia en coma flotante, morro y techo en enteros cortos y el turbo en uno. */
-const SAMPLE_BYTES = 4 * 4 + 6 * 2 + 1;
+export const SAMPLE_BYTES = 4 * 4 + 6 * 2 + 1;
 const UNIT = 32767;
 /** Por debajo de esta altura la nave se ve paralela al asfalto, y así se graba (rendering/shipView.ts). */
 const FLYING_HEIGHT = 18;
@@ -141,6 +141,22 @@ export class Ghost {
   }
 }
 
+/** Escribe una muestra. */
+export function writeSample(view: DataView, i: number, { x, y, z }: Vec3, distance: number, { forward, up }: Basis, boosting: boolean): void {
+  let o = i * SAMPLE_BYTES;
+  for (const value of [x, y, z, distance]) {
+    view.setFloat32(o, value, true);
+    o += 4;
+  }
+  for (const axis of [forward, up]) {
+    for (const value of [axis.x, axis.y, axis.z]) {
+      view.setInt16(o, Math.round(clamp(value, -1, 1) * UNIT), true);
+      o += 2;
+    }
+  }
+  view.setUint8(o, boosting ? 1 : 0);
+}
+
 /** Va grabando la carrera en curso. */
 export class GhostRecorder {
   private readonly bytes = new Uint8Array(MAX_SAMPLES * SAMPLE_BYTES);
@@ -162,24 +178,13 @@ export class GhostRecorder {
       this.broken = true;
       return;
     }
-    const { view, basis } = this, { pos: { x, y, z } } = v;
-    let o = this.count++ * SAMPLE_BYTES;
-    for (const value of [x, y, z, distance]) {
-      view.setFloat32(o, value, true);
-      o += 4;
-    }
+    const { view, basis } = this;
     basis.copy(v.basis);
     if (v.height < FLYING_HEIGHT) {
       basis.up.copy(v.surface.basis.up);
       basis.orthonormalizeAroundUp();
     }
-    for (const axis of [basis.forward, basis.up]) {
-      for (const value of [axis.x, axis.y, axis.z]) {
-        view.setInt16(o, Math.round(clamp(value, -1, 1) * UNIT), true);
-        o += 2;
-      }
-    }
-    view.setUint8(o, v.boosting ? 1 : 0);
+    writeSample(view, this.count++, v.pos, distance, basis, v.boosting);
   }
 
   /** La carrera ha terminado: su fantasma, si se ha podido grabar entera. */
