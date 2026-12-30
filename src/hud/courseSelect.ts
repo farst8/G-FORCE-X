@@ -32,7 +32,7 @@ export interface CourseActions {
   readonly changed: () => void;
   readonly sound: (sound: 'move' | 'accept') => void;
 }
-/** Al final de la lista, detrás de las pistas, están las originales, el generador y las propias. */
+/** Al final de la lista, detrás de las pistas, están las originales, si hay pistas del cartucho cargadas, el generador y las propias. */
 export interface SelectActions extends CourseActions {
   readonly originals: () => void;
   readonly generate: () => void;
@@ -120,7 +120,7 @@ export class CourseSelect {
         facts: (last) => [['Courses', String(ownCourses().length)], ...(last ? [['Last one', last.name] as const] : [])],
       },
     ];
-    const behind = this.doors.findIndex((door) => door.holds(chosen));
+    const behind = this.offered.findIndex((door) => door.holds(chosen));
     this.courses = COURSES.some(({ id }) => id === chosen.id) || behind >= 0 ? COURSES : [...COURSES, chosen];
     this.index = behind >= 0 ? this.courses.length + behind : this.courses.findIndex(({ id }) => id === chosen.id);
     this.original = originalIndexOf(chosen.id) ?? 0;
@@ -165,10 +165,10 @@ export class CourseSelect {
     this.plan = plan;
     this.original = originalIndexOf(last ?? '') ?? this.original;
     // Desde la última vez se han podido marcar en otra pantalla, o borrar.
-    const { id } = this.entries[this.index] ?? {};
+    const { id, door } = this.entries[this.index] ?? {};
     this.held = null;
     this.fill();
-    this.index = Math.max(0, id ? this.entries.findIndex((entry) => entry.id === id) : Math.min(this.index, this.entries.length - 1));
+    this.index = Math.max(0, id || door ? this.entries.findIndex((entry) => entry.id === id && entry.door === door) : Math.min(this.index, this.entries.length - 1));
     this.root.hidden = false;
     this.refresh();
     this.expose();
@@ -204,6 +204,8 @@ export class CourseSelect {
   /** Lo que se hace con lo señalado. */
   get verbNow(): string { return this.door ? 'Open' : this.entries.length > 0 ? 'Race' : ''; }
 
+  /** Las entradas que se ofrecen: la de las originales, solo con sus pistas cargadas. */
+  private get offered(): readonly Door[] { return this.doors.filter(({ name }) => name !== ORIGINALS.name || originalCourses().length > 0); }
   private get door(): Door | null { return this.entries[this.index]?.door ?? null; }
   /** La señalada; con la entrada a otra pantalla, una de las de allí, si hay alguna. */
   private get course(): CourseSpec | null { return this.entries[this.index]?.course() ?? null; }
@@ -221,7 +223,7 @@ export class CourseSelect {
       ? favourites().map(({ id, name, neon }, i) => this.entry(i, { name, neon, id, door: null, course: () => this.recall(id), sign: originalIndexOf(id) !== null ? SIGNS.original : codeOf(id) ? SIGNS.generated : ownIdOf(id) !== null ? SIGNS.own : '' }))
       : [
         ...this.courses.map((course, i) => this.entry(i, { name: course.name, neon: course.neon, id: course.id, door: null, course: () => course, sign: String(i + 1) })),
-        ...this.doors.map((door, i) => this.entry(this.courses.length + i, { name: door.name, neon: door.neon, id: null, door, course: door.course, sign: door.sign })),
+        ...this.offered.map((door, i) => this.entry(this.courses.length + i, { name: door.name, neon: door.neon, id: null, door, course: door.course, sign: door.sign })),
       ];
     const rows = (doors: boolean): HTMLElement[] => this.entries.filter(({ door }) => (door !== null) === doors).map(({ element }) => element);
     tracks.replaceChildren(...rows(false));

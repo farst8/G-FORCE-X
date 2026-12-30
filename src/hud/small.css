@@ -101,7 +101,7 @@
 
   /* Copas. */
   .cups .heading { top: 0.5em; } .cups .heading canvas { height: 3.6em; } .cups .heading:not(.drawn) canvas { height: 4.4em; margin-top: -0.3em; }
-  .cups .crests { top: 4.9em; } .cups .crests button { height: min(11.4em, 13vw); }
+  .cups .crests { top: 4.9em; } .cups .crests button { height: min(11.4em, 12.4vw); }
   .cups .six { left: var(--left); right: var(--right); top: 17.4em; bottom: max(11em, 106px); gap: 0.6em; }
   .cups .course { padding: 0.3em 0.5em 0.35em; } .cups .course b { font-size: 1.12em; } .cups .course span { font-size: 0.95em; line-height: 1.1; } .cups .unknown::after { font-size: 3.4em; }
   .cups .sheet { left: var(--left); grid-template-columns: minmax(0, 1fr) 31em; padding-bottom: 0.7em; } .cups .sheet h1 { font-size: 2.2em; } .cups .sheet .about p { margin-top: 0.1em; font-size: 1.15em; } .cups .sheet dl { min-height: 0; margin-top: 0.2em !important; font-size: 1em; }

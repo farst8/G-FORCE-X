@@ -173,7 +173,7 @@ const PACK_HELP = `<h1>Load pack</h1>
   <p>The game comes without music, voices, pilots or original courses. A pack brings them: a zip, or a folder, that holds</p>
   <ul>
     <li><b>Audio</b>, with <b>Music</b> and <b>Voice</b> inside</li>
-    <li><b>Rotulos</b>, with the pictures of the title, the signs and the pilots</li>
+    <li><b>Rotulos</b>, with the pictures of the title, the signs, the original cups and the pilots</li>
     <li>the file of your cartridge, for its 24 courses</li>
   </ul>
   <p>Any of them will do. It is copied into this browser once and stays on this device, even if the browser calls it an upload.</p>`;
@@ -405,6 +405,7 @@ export class Screens {
       pack: new Menu([
         { label: 'Choose the zip', accept: () => actions.pack.choose('zip'), note: () => (byTouch() ? '' : 'Or drop it on this page') },
         { label: 'Choose a folder', accept: () => actions.pack.choose('folder'), note: () => 'The same, already unzipped' },
+        { label: 'Choose the cartridge', accept: () => actions.pack.choose('files'), hidden: byTouch, note: () => 'Just a .z64, .n64 or .v64 file, for its 24 courses' },
         { label: 'Choose the files', accept: () => actions.pack.choose('files'), hidden: () => !byTouch(), note: () => 'All at once, if this browser cannot open folders' },
         { label: 'Use the pack folder', accept: actions.pack.useFolder, hidden: () => !actions.pack.folderOff(), note: () => 'The one next to the game, which you removed' },
         removePack,

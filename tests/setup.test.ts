@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SPARES } from '../src/game/championship';
 import { findCourse, trackOf } from '../src/game/courses';
 import type { Cup, CupKind } from '../src/game/cups';
-import { CUPS, cupKinds, kindOf, labelOf, newCup, previewCup } from '../src/game/cups';
+import { CUPS, cupKinds, isOriginal, kindOf, labelOf, newCup, previewCup } from '../src/game/cups';
 import { idOf } from '../src/game/generatedCourses';
 import type { Pilot, Settings } from '../src/game/settings';
 import { loadSettings } from '../src/game/settings';
@@ -100,7 +100,7 @@ describe('elección de copa', () => {
     expect(previewCup('titan')).toEqual(CUPS[0].courses);
     expect([labelOf('spade').name, labelOf('jade').name, labelOf('own').name]).toEqual(['Spade Cup', 'Jade Cup', 'Maker Cup']);
     expect(previewCup('wild')).toEqual(Array(6).fill(null));
-    for (const kind of ['titan', 'spade', 'jade', 'wild', 'own'] as const) expect(kindOf(newCup(kind, random))).toBe(kind);
+    for (const kind of ['titan', 'spade', 'jade', 'fourth', 'wild', 'own'] as const) expect(kindOf(newCup(kind, random))).toBe(kind);
   });
 
   it('los códigos que se han usado en una copa siguen dando las mismas pistas', () => {
@@ -108,13 +108,13 @@ describe('elección de copa', () => {
     const courses = ['IXEEC4WF', 'QYIJSLZV', '7CNWYHLM', 'NB3W8NXV'].map((code) => findCourse(idOf(code)));
     expect(courses.map(({ name }) => name)).toEqual(['Cherry Gate', 'Sundown Switchback', 'Winter Tundra', 'Nimbus Arc']);
     expect(courses.map((course) => Math.round(trackOf(course).length / 1000))).toEqual([77, 105, 97, 107]);
-    expect(CUPS.map(({ courses: ids }) => new Set(ids.map((id) => findCourse(id).theme)).size)).toEqual([6, 6, 6]);
+    expect(CUPS.map(({ courses: ids }) => new Set(ids.map((id) => findCourse(id).theme)).size)).toEqual([6, 6, 6, 6]);
   });
 
   it('se recorre con el mando: copa, rivales, empezar y volver', () => {
     const started: Cup[] = [];
-    let left = 0, cartridge = 0, saved = 0;
-    const screen = new CupSelect(document.body, settings, { start: (cup) => started.push(cup), cartridge: () => { cartridge++; }, back: () => { left++; }, help: quiet, changed: () => { saved++; }, sound: quiet });
+    let left = 0, saved = 0;
+    const screen = new CupSelect(document.body, settings, { start: (cup) => started.push(cup), back: () => { left++; }, help: quiet, changed: () => { saved++; }, sound: quiet });
     let seconds = 0;
     const press = (...actions: string[]): void => { for (const action of actions) { hand.pressed = action; screen.step(pad); screen.draw(seconds += 1); } };
     const lit = (): CupKind => cupKinds()[[...document.querySelectorAll('.crests button')].findIndex((crest) => crest.classList.contains('lit'))];
@@ -122,13 +122,12 @@ describe('elección de copa', () => {
     expect(lit()).toBe('titan');
     expect([...document.querySelectorAll('.course b')].map((name) => name.textContent)).toEqual(CUPS[0].courses.map((id) => findCourse(id).name));
 
-    // Una copa del original sin el cartucho no empieza: antes hay que elegir el archivo.
-    press('menuRight', 'menuRight', 'menuRight');
-    expect(lit()).toBe('jack');
-    press('accept');
-    expect([cartridge, started.length]).toEqual([1, 0]);
+    // Sin las pistas del cartucho no hay copas del original: detrás de las nuestras va la de pistas al azar.
+    expect(cupKinds().filter(isOriginal)).toEqual([]);
+    press('menuRight', 'menuRight', 'menuRight', 'menuRight');
+    expect(lit()).toBe('wild');
 
-    press('menuLeft', 'menuLeft', 'menuLeft', 'menuLeft');
+    press('menuLeft', 'menuLeft', 'menuLeft', 'menuLeft', 'menuLeft');
     expect(lit()).toBe(cupKinds().at(-1));
     expect(document.querySelectorAll('.course.unknown')).toHaveLength(6);
     press('accept');

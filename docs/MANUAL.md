@@ -47,7 +47,7 @@ paréntesis el que tenían antes). Las marcas y los ajustes guardados son los de
 
 | Cartel | Qué es |
 | --- | --- |
-| GP Race | Campeonatos de seis carreras (Titan Cup, Spade Cup, Jade Cup, las cuatro copas del original, pistas al azar o tuyas), para uno o para dos, o una carrera suelta en la pista que elijas: tres vueltas contra 29 rivales, saliendo el último |
+| GP Race | Campeonatos de seis carreras (Titan Cup, Spade Cup, Jade Cup, Ace Cup, las cuatro del original si están sus pistas, pistas al azar o tuyas), para uno o para dos, o una carrera suelta en la pista que elijas: tres vueltas contra 29 rivales, saliendo el último |
 | Time Attack | La pista para uno solo, a tres vueltas, con su propio récord y contra el fantasma de tu mejor carrera |
 | Death Race | Tú contra 29 rivales en Kill Box, sin vueltas ni puestos: gana quien los destruye a todos, y cuenta el tiempo |
 | VS Battle | Dos jugadores a pantalla partida, cada uno en su mitad, y 28 rivales |
@@ -71,12 +71,11 @@ pista que toca y el ajuste de la nave; al final, el podio.
 - **En la pista:** el mapa y la lista de la izquierda marcan en rojo al rival más cercano a ti en puntos.
 - **A dos:** cada uno suma lo suyo y las naves de repuesto son de los dos. Si solo se queda fuera uno, la carrera cuenta y él no puntúa; si caen los dos, se repite.
 - **Se guarda sola:** al salir a mitad de copa, GP Race ofrece seguirla (Continue the cup).
-- **Copas del original:** Jack, Queen, King y Joker, cada una con sus seis pistas y en su orden, si el juego tiene las pistas de tu cartucho (más abajo). Están las
-  cuatro abiertas desde el principio.
-- **Copas nuestras:** dieciocho pistas hechas a mano, seis en cada una. *Titan Cup* (Blue Tide, Neon Eight, Silent Ribbon, Scarlet Canyon, Abyss Leap y Dark Mainframe), *Spade Cup*
-  (Midnight Metro, Hourglass Dunes, Broken Causeway, Twin Helix, Ember Caldera y Catapult Bay) y *Jade Cup*, la de la selva (Canopy Run, Thunder Falls, Serpent Temple, Firefly Hollow,
-  Monsoon Flume y Worldroot). Leviathan Bones, Starwheel,
-  Vortex Spire, Skyfall Abyss, Dragon Gate y Circus Maximus no están en ninguna: se corren sueltas.
+- **Copas del original:** Jack, Queen, King y Joker, cada una con sus seis pistas y en su orden, si el juego tiene las pistas de tu cartucho (más abajo); sin ellas no salen.
+  Están las cuatro abiertas desde el principio. Si dejas una a medias y quitas el pack, espera guardada hasta que vuelva, siempre que no empieces otra copa.
+- **Copas nuestras:** veinticuatro pistas hechas a mano, seis en cada una. *Titan Cup* (Blue Tide, Neon Eight, Silent Ribbon, Scarlet Canyon, Abyss Leap y Dark Mainframe), *Spade Cup*
+  (Midnight Metro, Hourglass Dunes, Broken Causeway, Twin Helix, Ember Caldera y Catapult Bay), *Jade Cup*, la de la selva (Canopy Run, Thunder Falls, Serpent Temple, Firefly Hollow,
+  Monsoon Flume y Worldroot) y *Ace Cup*, de más fácil a más difícil (Starwheel, Leviathan Bones, Vortex Spire, Dragon Gate, Skyfall Abyss y Circus Maximus).
 - **Cambiar sus pistas:** están en una lista en `src/game/cups.ts`; hay que volver a generar el juego con `npm run build`. Al cambiarla, la copa a medias se pierde.
 
 **Fantasma (Time Attack):** al acabar una carrera se guarda entera si es la más rápida de esa pista, y en las siguientes corre a tu lado un
@@ -392,9 +391,9 @@ Todo se guarda solo, en el navegador. Desde *My Courses* cada pista se corre, se
 comparte o se pasa a otro navegador: se abre con *Open a file*, o soltándolo encima. Las marcas son de cada trazado: al cambiar la pista empiezan de cero. En GP Race
 está también la **Maker Cup**: una copa con las seis últimas que hayas tocado y que los pilotos de pruebas terminen; si hay menos, el resto son generadas.
 
-**Pistas originales:** *Original Courses*, al final de la elección de pista (modo carrera, contrarreloj, práctica o a dos), lee las 24 pistas del F-Zero X de
-Nintendo 64 del archivo que cada uno haya copiado de su propio cartucho (`.z64`, `.n64` o `.v64`; probado con la versión de Estados Unidos). Se elige una vez con el
-ratón o el teclado, o se suelta encima, y salen por copas: Jack, Queen, King y Joker. Solo se leen los trazados (puntos, anchos, peraltes, alturas y lo que hay sobre el
+**Pistas originales:** *Original Courses*, al final de la elección de pista (modo carrera, contrarreloj, práctica o a dos), tiene las 24 pistas del F-Zero X de
+Nintendo 64 del archivo que cada uno haya copiado de su propio cartucho (`.z64`, `.n64` o `.v64`; probado con la versión de Estados Unidos). Solo sale con esas
+pistas cargadas: el archivo se elige una vez con el ratón o el teclado en *Options*, *Load pack*, *Choose the cartridge*, o viene en el pack. Salen por copas: Jack, Queen, King y Joker. Solo se leen los trazados (puntos, anchos, peraltes, alturas y lo que hay sobre el
 asfalto), que se guardan en este navegador: ni el archivo ni las pistas van dentro del juego, y en otro ordenador hay que volver a elegirlo.
 **Aspecto:** la fila *Look* de esa pantalla, u *Original courses look* en Options, elige entre **Faithful** (de fábrica) y **Our own**. El primero lleva los colores del
 original: el cielo de cada pista, el suelo y el horizonte de sus diez sitios, cada clase de asfalto con su bordillo, los túneles, y las puertas, edificios y carteles donde
@@ -487,13 +486,14 @@ cambias el mp3, borra ese archivo.
 El grito de la caída es sintetizado; para usar uno propio, guárdalo como `pack/Audio/Voice/Caida.mp3`.
 
 **Dibujos del juego:** los rótulos de carrera, las cifras, los carteles del menú, los escudos de las copas y el nombre de la portada van dentro del juego (`src/hud/rotulos`, `src/hud/baseArt.ts`)
-y son los que se ven sin pack. Salen de las imágenes grandes del autor, reducidas al tamaño al que se usan; los escudos llevan «G-Force» donde los del pack dicen «F-Zero».
+y son los que se ven sin pack. Salen de las imágenes grandes del autor, reducidas al tamaño al que se usan; los escudos de nuestras copas llevan «G-Force».
 Con pack manda lo que haya en `pack/Rotulos`, pieza a pieza, y lo que falte se toma de estos.
 
 **Carteles del menú:** son los de G-Force con pack y sin él: los `GP Race.png`, `Time Attack.png` y demás que haya sueltos en `pack/Rotulos` ya no se leen. El juego separa las letras y las enciende
 como tubos de neón (`src/hud/boardArt.ts`, donde están las medidas de cada imagen: si se cambia un dibujo por otro con el letrero en distinto sitio, hay que ajustarlas ahí).
 
-**Escudos de las copas:** también son los de G-Force con pack y sin él (`src/hud/crests.ts`); los `Titan Cup.png` y demás de `pack/Rotulos` ya no se leen. Comparten plantilla: fondo transparente y el marco
+**Escudos de las copas** (`src/hud/crests.ts`): los de las nuestras son siempre los de G-Force; un `Titan Cup.png` en `pack/Rotulos` no se lee. Los de las cuatro del original son los de F-Zero del pack:
+`Jack Cup.png`, `Queen Cup.png`, `King Cup.png` y `Joker Cup.png`; si se tiene el cartucho pero no esos dibujos, sale un escudo con solo el nombre de la copa. Comparten plantilla: fondo transparente y el marco
 siempre en el mismo sitio. Los títulos `Select course.png` y `Select mode.png` sí se toman de `pack/Rotulos` si están.
 
 **Rótulos propios:** el juego usa las imágenes de `pack/Rotulos` si existen: `Go.png`, `Boost power.png`, `Final Lap.png`, `Lap record.png`, `Wrong way.png`,

@@ -1,14 +1,16 @@
 import type { CupKind } from '../game/cups';
+import { isOriginal } from '../game/cups';
 import { baseArt } from './baseArt';
 import { lettering } from './lettering';
 import { find } from './signs';
 
 /**
- * Escudos de las copas, que son los de G-Force con pack y sin él (baseArt.ts), y rótulo de la elección de pista, que es el del jugador si lo tiene (signs.ts).
+ * Escudos de las copas y rótulo de la elección de pista. Los de nuestras copas son siempre los de G-Force (baseArt.ts). Los de las del original, que
+ * solo salen con sus pistas cargadas, son los de F-Zero de la carpeta del jugador (signs.ts); quien tiene cartucho y no los dibujos ve uno con solo el nombre.
  * Los escudos comparten plantilla: mismas proporciones de imagen y el marco en el mismo sitio.
  */
 const CRESTS: Readonly<Record<CupKind, string>> = {
-  titan: 'titan-cup', spade: 'spade-cup', jade: 'jade-cup', jack: 'jack-cup', queen: 'queen-cup', king: 'king-cup', joker: 'joker-cup', wild: 'x-cup', own: 'maker-cup',
+  titan: 'titan-cup', spade: 'spade-cup', jade: 'jade-cup', fourth: 'fourth-cup', jack: 'jack-cup', queen: 'queen-cup', king: 'king-cup', joker: 'joker-cup', wild: 'x-cup', own: 'maker-cup',
 };
 
 /** Anchura de la imagen de la que salen las medidas, y su marco en ella, en píxeles: izquierda, arriba, derecha y abajo. */
@@ -42,7 +44,7 @@ export async function loadCrests(): Promise<void> {
   if (started) return;
   started = true;
   for (const kind of Object.keys(CRESTS) as CupKind[]) {
-    const image = await baseArt(CRESTS[kind]), c = image && sheet(WIDTH, HEIGHT);
+    const image = await (isOriginal(kind) ? find : baseArt)(CRESTS[kind]), c = image && sheet(WIDTH, HEIGHT);
     if (!image || !c) continue;
     const [x0, y0, x1, y1] = FRAME, k = image.naturalWidth / FULL;
     c.drawImage(image, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, 0, 0, WIDTH, HEIGHT);

@@ -48,13 +48,13 @@ function launch(road: Track, gap: { readonly start: number }, kmh: number, befor
 }
 
 describe('las tres pistas del cuaderno', () => {
-  it('son circuitos propios, cada uno con su decorado y sus récords, y fuera de las copas', () => {
+  it('son circuitos propios, cada uno con su decorado y sus récords, y en la cuarta copa las que siguen en el juego', () => {
     for (const id of IDS) {
       const course = courseOf(id);
       expect(COURSES.includes(course)).toBe(id !== 'gemela');
       expect(MONUMENTS[course.monument!]).toBeDefined();
       expect([...COURSES, ...SHELVED].filter((c) => c.lapKey === course.lapKey || c.raceKey === course.raceKey)).toHaveLength(1);
-      expect(CUPS.some(({ courses }) => (courses as readonly string[]).includes(id))).toBe(false);
+      expect(CUPS.filter(({ courses }) => courses.includes(id)).map((cup) => cup.id)).toEqual(id === 'gemela' ? [] : ['fourth']);
     }
   });
 

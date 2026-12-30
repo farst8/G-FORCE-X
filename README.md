@@ -31,10 +31,10 @@ To play without a connection, [download the latest release](https://github.com/f
 
 | | |
 | --- | --- |
-| ![The menu: nine neon signs, one for each mode, with GP Race lit up](docs/img/menu.jpg) | ![The Titan Cup, with its shield, its six courses and the level of the rivals](docs/img/cup.jpg) |
+| ![The menu: nine neon signs, one for each mode, with GP Race lit up](docs/img/menu.jpg) | ![The Ace Cup, with its blue shield, its six courses and the level of the rivals](docs/img/cup.jpg) |
 | **Nine signs, one for each way to play** | **The cups, with their six courses in sight** |
 
-- **GP Race:** three championships of six courses each, and another one drawn at random every time, with points, spare ships and a podium, for one or two players.
+- **GP Race:** four championships of six courses each, the Titan, Spade, Jade and Ace cups, and another one drawn at random every time, with points, spare ships and a podium, for one or two players.
 - **Single races:** any of the 24 courses, against 29 rivals at four levels, from Novice to Master. They cut corners through the air too, and they keep up with the pace of each course.
 - **Time Attack:** the course all to yourself, against the ghost of your best race.
 - **Death Race:** you against 29 rivals inside the Kill Box. It ends when nobody else is left.
@@ -55,7 +55,10 @@ To play without a connection, [download the latest release](https://github.com/f
 
 There are 30 ships to choose from, and the ones you build line up after them. Each has its own body, boost, grip and weight, and you set the engine before every race.
 
-![The ship picker: the Marlin, a blue wedge with two tall fins, and the other 29](docs/img/ships.jpg)
+| | |
+| --- | --- |
+| ![The ship picker: the Marlin, a blue wedge with two tall fins, and the other 29](docs/img/ships.jpg) | ![The Hammerhead up close, blue with white ribs and an arrow-shaped plate on each corner](docs/img/look.jpg) |
+| **Choose your ship** | **Or look at it up close** |
 
 You can also build your own in the Ship Builder: eleven fronts, eleven rears, and cockpits, wings, tails, engines and extras that fit any of them, with patterns, emblems and colours to make it yours. Start from one of ten racers or from a random one. The weight comes from the parts, and there are only so many points for body, boost and grip, so nothing gets an A in everything. A short code is all it takes to share one. From there you can also look at every ship in the game up close, turn it around and light its engines.
 
@@ -112,7 +115,7 @@ To play online, everybody needs the same version: it is the six-character number
 
 ## Your own music and pictures
 
-The game comes with its sound effects, but without music, voices or menu pictures. If you have a pack of your own with them, there are two ways to use it: with the game on your disk, unzip it into a folder called `pack` next to `G-FORCE X.html`, and it loads by itself; anywhere, go to *Options*, *Load pack*, and choose the zip, or the folder. *Remove pack* takes you back to the basic game, and keeps your records, ships and courses. They stay in your browser and are never uploaded. The game can also read the course layouts from a copy of your own Nintendo 64 cartridge of F-Zero X; nothing from it is included here.
+The game comes with its sound effects, but without music, voices or menu pictures. If you have a pack of your own with them, there are two ways to use it: with the game on your disk, unzip it into a folder called `pack` next to `G-FORCE X.html`, and it loads by itself; anywhere, go to *Options*, *Load pack*, and choose the zip, or the folder. *Remove pack* takes you back to the basic game, and keeps your records, ships and courses. They stay in your browser and are never uploaded. The game can also read the course layouts from a copy of your own Nintendo 64 cartridge of F-Zero X (*Load pack*, *Choose the cartridge*), and only then do its courses and cups show up; nothing from it is included here.
 
 ## Taking your data with you
 

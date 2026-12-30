@@ -42,11 +42,11 @@ function leap(band: number, kmh: number, pitch: number | 'aim', see: (v: Vehicle
 }
 
 describe('Dragon Gate', () => {
-  it('es un circuito propio, con su decorado y sus récords, y fuera de las copas', () => {
+  it('es un circuito propio, con su decorado y sus récords, y en la cuarta copa', () => {
     expect(COURSES).toContain(course);
     expect(MONUMENTS[course.monument!]).toBeDefined();
     expect(COURSES.filter((c) => c.lapKey === course.lapKey || c.raceKey === course.raceKey)).toHaveLength(1);
-    expect(CUPS.some(({ courses }) => (courses as readonly string[]).includes('dragon'))).toBe(false);
+    expect(CUPS.filter(({ courses }) => courses.includes('dragon')).map(({ id }) => id)).toEqual(['fourth']);
   });
 
   it('todo llano y a escuadra', () => {

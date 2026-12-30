@@ -93,7 +93,7 @@ describe('elegir entre las favoritas', () => {
     press('menuDown');
     expect(title()).toBe(`${COURSES[2].name}★`);
     press('previous');
-    expect([rows().length, title()]).toEqual([COURSES.length + 3, `${COURSES[3].name}★`]);
+    expect([rows().length, title()]).toEqual([COURSES.length + 2, `${COURSES[3].name}★`]);
   });
 
   it('una que se quita no salta de la lista hasta que se sale de ella', async () => {
@@ -127,7 +127,7 @@ describe('elegir entre las favoritas', () => {
 
   it('las entradas a otras pantallas no se marcan', async () => {
     const booted = await boot(), { press } = open(booted);
-    press('menuUp', 'favourite', 'menuUp', 'favourite', 'menuUp', 'favourite');
+    press('menuUp', 'favourite', 'menuUp', 'favourite');
     expect(booted.favourites()).toEqual([]);
   });
 

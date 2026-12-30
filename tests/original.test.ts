@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { findCourse, trackOf } from '../src/game/courses';
+import { COURSES, findCourse, trackOf } from '../src/game/courses';
 import { Championship } from '../src/game/championship';
 import type { CupKind } from '../src/game/cups';
-import { cupKinds, describeCup, findCup, needsCartridge, newCup, previewCup } from '../src/game/cups';
-import { CUP_NAMES, PER_CUP, findOriginals, forgetOriginals, importCartridge, originalCourses, originalIndexOf, originalsMark } from '../src/game/originalCourses';
+import { cupKinds, describeCup, findCup, newCup, previewCup } from '../src/game/cups';
+import { CUP_NAMES, PER_CUP, findOriginals, forgetOriginals, importCartridge, importFrom, originalCourses, originalIndexOf, originalsMark } from '../src/game/originalCourses';
 import { inForce } from '../src/game/originalOptions';
 import { SCENERIES, loadSettings, saveSettings } from '../src/game/settings';
 import { neutralInput } from '../src/input/driveInput';
 import type { Action, Controller } from '../src/input/inputManager';
 import { GripTrial } from '../src/game/gripTrial';
+import { GeneratorLog } from '../src/game/generatorLog';
+import { CourseSelect } from '../src/hud/courseSelect';
 import { OnlineScreen } from '../src/hud/onlineScreen';
 import { OriginalScreen } from '../src/hud/originalScreen';
 import type { ScreenActions } from '../src/hud/screens';
@@ -19,6 +21,7 @@ import { COURSE_BYTES, COURSE_COUNT, readCartridge } from '../src/original/cartr
 import { SKIES, VENUES, checksum, readLayout, readLayouts } from '../src/original/courseData';
 import { buildOriginal, dressingOf } from '../src/original/layout';
 import { CLASSIC_SKIES, CLASSIC_VENUES, classicTheme, pavementOf } from '../src/rendering/classic/look';
+import { Pack, homeOf, packFile } from '../src/pack/pack';
 import * as C from '../src/physics/constants';
 import { seededRandom } from '../src/math/random';
 import { BALANCED, computeStats } from '../src/physics/machine';
@@ -353,13 +356,11 @@ describe('apartado de pistas originales', () => {
 
   it('hay una copa por cada seis, para uno o para dos, y se puede dejar a medias', async () => {
     const kinds: readonly CupKind[] = ['jack', 'queen', 'king', 'joker'], random = seededRandom(1), mount = { ship: 5, livery: 0 };
-    expect(cupKinds().slice(3, 7)).toEqual(kinds);
-    expect(kinds.every(needsCartridge)).toBe(true);
-    expect(needsCartridge('titan') || needsCartridge('wild')).toBe(false);
-    expect(previewCup('jack')).toEqual(Array(6).fill(null));
+    const offered = (): CupKind[] => cupKinds().filter((kind) => kinds.includes(kind));
+    expect(offered()).toEqual([]);
     expect(findCup('jack', newCup('jack', random).courses)).toBeNull();
     await importCartridge(new Blob([cartridge()]));
-    expect(kinds.some(needsCartridge)).toBe(false);
+    expect(offered()).toEqual(kinds);
     const cups = kinds.map((kind) => newCup(kind, random));
     expect(cups.map(({ name }) => name)).toEqual([...CUP_NAMES]);
     expect(cups.flatMap(({ courses }) => courses)).toEqual(originalCourses().map(({ id }) => id));
@@ -374,7 +375,11 @@ describe('apartado de pistas originales', () => {
     }
     expect(newCup('king', random)).toBe(cups[2]);
     forgetOriginals();
+    expect(offered()).toEqual([]);
+    // La que queda a medias espera guardada a que vuelvan sus pistas.
     expect(Championship.resume(30, () => true)).toBeNull();
+    await importCartridge(new Blob([cartridge()]));
+    expect(Championship.resume(30, () => true)?.cup).toEqual(cups[2]);
   });
 
   it('su huella es la misma con el mismo cartucho y otra con uno distinto, y no deja ver nada de él', async () => {
@@ -410,6 +415,32 @@ describe('apartado de pistas originales', () => {
     expect(rows()).toEqual(['Rivals', 'Look', 'Ship models', 'Forget these courses', 'Back']);
     screen.open({ mode: 'race', players: 1, online: true });
     expect(rows()).toEqual(['Back']);
+  });
+
+  it('al elegir pista, su entrada solo sale con ellas cargadas, y no mueve de sitio lo señalado', async () => {
+    const brush: object = new Proxy({}, { get: () => () => brush, set: () => true }), quiet = (): void => undefined, place = document.createElement('div');
+    Object.assign(HTMLCanvasElement.prototype, { getContext: () => brush });
+    const pressed = { now: '', wasPressed(action: string) { return this.now === action; } };
+    const screen = new CourseSelect(place, COURSES[0], new GeneratorLog(), loadSettings(8), { race: quiet, back: quiet, help: quiet, changed: quiet, sound: quiet, originals: quiet, generate: quiet, own: quiet });
+    const doors = (): string[] => [...place.querySelectorAll('.doors .entry > span')].map((one) => one.textContent!), title = (): string => place.querySelector('.sheet h1')!.textContent!;
+    screen.open({ mode: 'race', players: 1 });
+    expect(doors()).toEqual(['Course Generator', 'My Courses']);
+    pressed.now = 'menuUp';
+    screen.step(pressed as never);
+    expect(title()).toContain('My Courses');
+    await importCartridge(new Blob([cartridge()]));
+    screen.open({ mode: 'race', players: 1 });
+    expect(doors()).toEqual(['Original Courses', 'Course Generator', 'My Courses']);
+    expect(title()).toContain('My Courses');
+    forgetOriginals();
+    screen.open({ mode: 'race', players: 1 });
+    expect(doors()).toHaveLength(2);
+  });
+
+  it('el cartucho suelto se carga desde Load pack', async () => {
+    const name = homeOf('mi copia.z64', []), files = [packFile(name, new File([cartridge()], 'mi copia.z64'))];
+    expect(await new Pack(false).take(files, importFrom, () => undefined)).toBe(true);
+    expect(originalCourses()).toHaveLength(COURSE_COUNT);
   });
 
   it('en Options, lo del original solo sale con sus pistas cargadas, y se acuerda de lo elegido', async () => {

@@ -150,7 +150,7 @@ export class Game {
   private yardFrom: 'menu' | 'ships' = 'menu';
   private ownFrom: 'menu' | 'courses' = 'courses';
   private generatorFrom: 'courses' | 'own' = 'courses';
-  private originalsFrom: 'cups' | 'courses' | 'online' = 'courses';
+  private originalsFrom: 'courses' | 'online' = 'courses';
   /** La pista que se ha elegido para correr, y a dónde se vuelve desde el ajuste de la nave. */
   private chosen: CourseSpec | null = null;
   /** Se eligió en la lista de siempre, que también tiene las favoritas de las demás pantallas: es a donde se vuelve. */
@@ -248,7 +248,7 @@ export class Game {
       ...choosing, back: () => (this.online.room ? this.openOnline() : this.openShips()), race: (course) => this.choose(course, true),
       originals: () => { if (this.shareOriginals()) this.openOriginals(); }, generate: () => this.openGenerator('courses'), own: () => this.openOwn(null, 'courses'),
     });
-    this.originals = new OriginalScreen(container, settings, { ...choosing, back: () => (this.originalsFrom === 'cups' ? this.openCups() : this.originalsFrom === 'online' ? this.openOnline() : this.openCourses()) });
+    this.originals = new OriginalScreen(container, settings, { ...choosing, back: () => (this.originalsFrom === 'online' ? this.openOnline() : this.openCourses()) });
     this.generator = new GeneratorScreen(container, this.drawn, settings, { ...choosing, back: () => (this.generatorFrom === 'own' ? this.openOwn() : this.openCourses()), edit: (course) => this.adopt(course) });
     this.own = new OwnScreen(container, settings, {
       ...choosing, back: () => (this.ownFrom === 'menu' ? this.openMenu() : this.openCourses()), generate: () => this.openGenerator('own'), edit: (id) => this.openEditor(id),
@@ -257,7 +257,7 @@ export class Game {
     this.yard = new YardScreen(container, showroom, settings, paints, {
       leave: (ship) => this.leaveYard(ship), tryOut: (ship) => this.tryShip(ship), engine: (ship) => audio.setShip(0, ship, true), dropped: (ship) => this.forgetShip(ship), classics: hasOriginals, help, sound,
     });
-    this.cups = new CupSelect(container, settings, { start: (cup) => this.startCup(cup), cartridge: () => this.openOriginals('cups'), back: () => this.openShips(), help, changed: () => this.save(), sound });
+    this.cups = new CupSelect(container, settings, { start: (cup) => this.startCup(cup), back: () => this.openShips(), help, changed: () => this.save(), sound });
     this.brief = new CupBrief(container, settings, { race: () => this.nextRound(), back: () => this.openMenu(), help, sound });
     this.standing = new Standing(container, settings, paints, () => (this.cup?.finished ? this.openPodium() : this.openCup()), sound);
     this.podium = new Podium(container, showroom, settings, paints, () => this.openMenu(), sound);
@@ -816,8 +816,8 @@ export class Game {
   private get lastCourse(): string | null { return this.chosen?.id ?? this.session?.course.id ?? null; }
 
   /** Las pistas del cartucho, abiertas por la última que se corrió. @param from de las copas, y de la sala, solo se viene a elegir el archivo */
-  private openOriginals(from: 'cups' | 'courses' | 'online' = 'courses'): void {
-    const music = this.racing, then = { cups: () => this.openCups(), online: () => this.openOnline(), courses: null }[from];
+  private openOriginals(from: 'courses' | 'online' = 'courses'): void {
+    const music = this.racing, then = from === 'online' ? () => this.openOnline() : null;
     this.originalsFrom = from;
     this.go('originals');
     this.online.room?.goTo('ship');

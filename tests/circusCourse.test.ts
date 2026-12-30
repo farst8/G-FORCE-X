@@ -38,11 +38,11 @@ function fly(kmh: number, pitch: number, see: (v: Vehicle) => void = () => {}): 
 }
 
 describe('Circus Maximus', () => {
-  it('es un circuito propio, con su decorado y sus récords, y fuera de las copas', () => {
+  it('es un circuito propio, con su decorado y sus récords, y en la cuarta copa', () => {
     expect(COURSES).toContain(course);
     expect(MONUMENTS[course.monument!]).toBeDefined();
     expect(COURSES.filter((c) => c.lapKey === course.lapKey || c.raceKey === course.raceKey)).toHaveLength(1);
-    expect(CUPS.some(({ courses }) => (courses as readonly string[]).includes('circo'))).toBe(false);
+    expect(CUPS.filter(({ courses }) => courses.includes('circo')).map(({ id }) => id)).toEqual(['fourth']);
   });
 
   it('solo tres turbos, y lejos unos de otros', () => {

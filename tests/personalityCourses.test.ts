@@ -26,12 +26,12 @@ const track = (id: Id): Track => trackOf(findCourse(id)), f = createFrame(), sta
 const along = <T>(road: Track, see: (at: TrackFrame, s: number) => T, step = 50): T[] => Array.from({ length: Math.floor(road.length / step) }, (_, i) => see(road.sample(i * step, f), i * step));
 
 describe('el esqueleto y la estación', () => {
-  it('son dos circuitos más, con su decorado y fuera de las copas', () => {
+  it('son dos circuitos más, con su decorado y en la cuarta copa', () => {
     for (const id of IDS) {
       const course = findCourse(id), own = COURSES.find((c) => c.id === id);
       expect(own).toBe(course);
       expect(MONUMENTS[course.monument!]).toBeDefined();
-      expect(CUPS.some(({ courses }) => (courses as readonly string[]).includes(id))).toBe(false);
+      expect(CUPS.filter(({ courses }) => courses.includes(id)).map((cup) => cup.id)).toEqual(['fourth']);
     }
   });
 

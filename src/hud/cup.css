@@ -85,10 +85,8 @@ img.portrait { object-fit: contain; object-position: 50% 100%; }
 .cups .heading { position: absolute; left: 0; right: 0; top: 1.2em; }
 .cups .heading canvas { height: 6.6em; margin: 0 auto; }
 .cups .heading:not(.drawn) canvas { height: 8em; margin-top: -0.6em; }
-.cups .crests { position: absolute; left: 0; right: 0; top: 10.4em; gap: min(1.5em, 1.3vw); }
-.cups .crests button { position: relative; height: min(16.6em, 15vw); }
-.cups .crests .locked:not(.lit) canvas { filter: brightness(0.3) saturate(0.25); }
-.cups .crests .locked.lit canvas { filter: saturate(0.35) brightness(0.8); }
+.cups .crests { position: absolute; left: 0; right: 0; top: 10.4em; gap: min(1.5em, 1.1vw); }
+.cups .crests button { position: relative; height: min(16.6em, 12.4vw); }
 .cups .six { position: absolute; left: 3em; right: 3em; top: 30.4em; bottom: 15.6em; margin: 0; padding: 0; display: grid; grid-template: minmax(0, 1fr) / repeat(6, 1fr); gap: 1.2em; list-style: none; }
 .cups .course { position: relative; min-width: 0; display: flex; flex-direction: column; padding: 0.6em 0.8em 0.7em; background: linear-gradient(color-mix(in srgb, var(--neon) 5%, #0a0e1ee0), color-mix(in srgb, var(--neon) 20%, #0a0e1ee0)); }
 .cups .course canvas { flex: 1; min-height: 0; width: 100%; }

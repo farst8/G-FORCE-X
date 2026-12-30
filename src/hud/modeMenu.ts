@@ -17,7 +17,7 @@ interface Board {
 const ROWS: ReadonlyArray<readonly Board[]> = [
   [
     {
-      name: 'race', choice: 'race', title: 'GP Race', about: 'Six-race cups for one or two players, the four original ones included, or just one race',
+      name: 'race', choice: 'race', title: 'GP Race', about: 'Six-race cups for one or two players, or just one race',
     },
     {
       name: 'trial', choice: 'trial', title: 'Time Attack', about: 'The course all to yourself, against your best times',

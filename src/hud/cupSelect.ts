@@ -2,7 +2,7 @@ import { SPARES, markOf } from '../game/championship';
 import type { CourseSpec } from '../game/courses';
 import { findCourse } from '../game/courses';
 import type { Cup, CupKind } from '../game/cups';
-import { cupKinds, describeCup, labelOf, needsCartridge, newCup, previewCup } from '../game/cups';
+import { cupKinds, describeCup, labelOf, newCup, previewCup } from '../game/cups';
 import type { Settings } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
 import { DIFFICULTIES } from '../race/difficulty';
@@ -20,8 +20,6 @@ import { pointAt } from './touchMode';
 export interface CupSelectActions {
   /** A por ella: la copa, con sus pistas ya sorteadas si van al azar. */
   readonly start: (cup: Cup) => void;
-  /** Es del original y falta el archivo del cartucho. */
-  readonly cartridge: () => void;
   readonly back: () => void;
   readonly help: () => void;
   /** Se ha cambiado el nivel de los rivales. */
@@ -94,7 +92,6 @@ export class CupSelect {
       button.ariaLabel = labelOf(kind).name;
       paintCrest(canvas, kind);
       button.append(canvas);
-      button.classList.toggle('locked', needsCartridge(kind));
       pointAt(button, { pointed: () => this.kind === kind, point: () => this.select(kind), choose: () => { this.actions.sound('accept'); this.start(); } });
       return button;
     });
@@ -117,10 +114,7 @@ export class CupSelect {
     else menu.handle(input);
   }
 
-  private start(): void {
-    if (needsCartridge(this.kind)) this.actions.cartridge();
-    else this.actions.start(newCup(this.kind, Math.random));
-  }
+  private start(): void { this.actions.start(newCup(this.kind, Math.random)); }
 
   private select(kind: CupKind): void {
     if (kind === this.kind) return;

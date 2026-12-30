@@ -175,7 +175,7 @@ export class OriginalScreen {
       ];
       case 'sure': return [
         { label: 'Keep them', accept: () => this.turnTo('list') },
-        { label: 'Forget them', accept: () => this.forget(), note: () => 'Your records stay. Choose the file again to get them back' },
+        { label: 'Forget them', accept: () => this.forget(), note: () => 'Your records stay. Options, Load pack brings them back' },
       ];
       default: return [
         ...originalCourses().slice(this.cup * PER_CUP, (this.cup + 1) * PER_CUP).map((course): MenuRow => ({ label: course.name, preview: true, accept: () => actions.race(course) })),
