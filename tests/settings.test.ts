@@ -22,7 +22,7 @@ describe('volúmenes', () => {
 
   it('aguantan una elección guardada antes de que existieran y datos que no se entienden', () => {
     localStorage.setItem('eleccion', JSON.stringify({ ship: 10 }));
-    expect(loadSettings(3)).toMatchObject({ pilots: [{ ship: 10 }, { ship: 1 }], volumes: DEFAULT_VOLUMES });
+    expect(loadSettings(3)).toMatchObject({ pilots: [{ ship: 10 }, { ship: 10 }], volumes: DEFAULT_VOLUMES });
     expect(readVolumes({ general: 'alto', music: 7, voices: null })).toEqual({ ...DEFAULT_VOLUMES, music: 1 });
   });
 
@@ -43,14 +43,14 @@ describe('jugadores', () => {
   it('cada uno recuerda su nave, su pintura y su cámara', () => {
     const settings = loadSettings(9);
     Object.assign(settings.pilots[0], { ship: 12, livery: 2 });
-    Object.assign(settings.pilots[1], { ship: 7, view: 2 });
-    settings.pilots[1].engines[7] = 0.1;
+    Object.assign(settings.pilots[1], { ship: 45, view: 2 });
+    settings.pilots[1].engines[45] = 0.1;
     saveSettings(settings);
     const [one, two] = loadSettings(9).pilots;
     expect(one).toMatchObject({ ship: 12, livery: 2, view: 0 });
-    expect(two).toMatchObject({ ship: 7, livery: 0, view: 2 });
-    expect(two.engines[7]).toBe(0.1);
-    expect(one.engines[7]).not.toBe(0.1);
+    expect(two).toMatchObject({ ship: 45, livery: 0, view: 2 });
+    expect(two.engines[45]).toBe(0.1);
+    expect(one.engines[45]).not.toBe(0.1);
   });
 
   it('la nave propia que llevaba, con su motor, también; y si ya no está, vuelve a una de serie', () => {

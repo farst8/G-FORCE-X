@@ -8,6 +8,7 @@ import type { Place } from './startFraming';
 import { AHEAD, SIZE, frameStart } from './startFraming';
 import { glowTexture } from './textures';
 import { LIGHT_BLENDING } from './wetRoad';
+import { TYPEFACE } from '../hud/typeface';
 
 /** Pasos que tarda en llegar desde lo alto; tras la salida, pasos en que arranca hacia arriba y en que ya se ha ido. */
 export const ARRIVAL_STEPS = 100;
@@ -55,7 +56,7 @@ function inkOf(text: string, size: number): HTMLCanvasElement {
   g.fillStyle = '#fff';
   g.textAlign = 'center';
   g.textBaseline = 'alphabetic';
-  g.font = `900 ${size}px "Arial Black", "Inter", system-ui, sans-serif`;
+  g.font = `900 ${size}px ${TYPEFACE}`;
   g.transform(1, 0, -0.16, 1, canvas.width / 2, size * 1.5);
   g.fillText(text, 0, 0);
   const { data } = g.getImageData(0, 0, canvas.width, canvas.height);

@@ -1,7 +1,8 @@
+import { baseArt } from './baseArt';
 import { find } from './signs';
 
 /**
- * Carteles del menú dibujados por el jugador, leídos de su carpeta `Rotulos`. Son figuras con un letrero pintado; aquí se
+ * Carteles del menú, los mismos con pack y sin él: el juego trae los de G-Force (baseArt.ts). Son figuras con un letrero pintado; aquí se
  * separan las letras para encenderlas como tubos de neón: el gas, su resplandor y la luz que cae sobre el marco y la figura.
  * El navegador no deja leer los píxeles de una imagen abierta desde el disco: todo se hace con filtros y máscaras.
  */
@@ -11,6 +12,8 @@ import { find } from './signs';
  * ya el interior de la letra y no su borde (suma de los tres colores, de 0 a 3).
  */
 interface Letters { readonly box: readonly [number, number, number, number]; readonly stroke: number; readonly gas: number }
+/** Anchura de la imagen de la que salen las medidas: el juego la trae reducida. */
+const SIDE = 2048;
 /** Dónde está cada cosa en la imagen, en sus píxeles. */
 interface Plan {
   readonly file: string;
@@ -20,21 +23,21 @@ interface Plan {
 }
 
 const PLANS = {
-  race: { file: 'gp-race', frame: [509, 168, 1029], letters: [{ box: [600, 245, 1440, 825], stroke: 62, gas: 1.5 }, { box: [600, 840, 1440, 1112], stroke: 46, gas: 1.25 }] },
-  trial: { file: 'time-attack', frame: [512, 181, 1042], letters: [{ box: [592, 262, 1500, 725], stroke: 56, gas: 2.3 }, { box: [592, 800, 1500, 1125], stroke: 30, gas: 1.7 }] },
-  death: { file: 'death-race', frame: [514, 173, 1036], letters: [{ box: [592, 340, 1470, 1040], stroke: 38, gas: 1.05 }] },
-  duel: { file: 'vs-battle', frame: [512, 194, 1064], letters: [{ box: [590, 262, 1500, 858], stroke: 56, gas: 2.1 }, { box: [574, 862, 1512, 1160], stroke: 46, gas: 0.7 }] },
-  online: { file: 'online-race', frame: [512, 181, 1042], letters: [{ box: [590, 500, 1490, 890], stroke: 44, gas: 2.2 }] },
-  practice: { file: 'practice', frame: [464, 103, 1143], letters: [{ box: [535, 378, 1525, 912], stroke: 48, gas: 1.4 }] },
-  editor: { file: 'course-editor', frame: [512, 181, 1042], letters: [{ box: [590, 262, 1490, 650], stroke: 40, gas: 2 }, { box: [590, 745, 1490, 1125], stroke: 40, gas: 1.75 }] },
-  yard: { file: 'ship-builder', frame: [512, 181, 1042], letters: [{ box: [590, 262, 1490, 762], stroke: 71, gas: 1.75 }, { box: [590, 764, 1490, 1125], stroke: 42, gas: 2.2 }] },
-  options: { file: 'options', frame: [492, 102, 1084], letters: [{ box: [555, 440, 1512, 832], stroke: 40, gas: 0.9 }] },
+  race: { file: 'gp-race', frame: [513, 181, 1042], letters: [{ box: [690, 236, 1385, 838], stroke: 62, gas: 1.5 }, { box: [650, 840, 1400, 1134], stroke: 46, gas: 1.6 }] },
+  trial: { file: 'time-attack', frame: [513, 181, 1042], letters: [{ box: [590, 262, 1494, 722], stroke: 56, gas: 2.1 }, { box: [606, 796, 1478, 1122], stroke: 34, gas: 1.8 }] },
+  death: { file: 'death-race', frame: [514, 173, 1037], letters: [{ box: [590, 338, 1456, 1018], stroke: 38, gas: 1.6 }] },
+  duel: { file: 'vs-battle', frame: [513, 181, 1042], letters: [{ box: [690, 252, 1380, 856], stroke: 56, gas: 1.7 }, { box: [574, 858, 1508, 1142], stroke: 38, gas: 1.45 }] },
+  online: { file: 'online-race', frame: [513, 181, 1042], letters: [{ box: [588, 506, 1488, 886], stroke: 44, gas: 2.1 }] },
+  practice: { file: 'practice', frame: [464, 103, 1144], letters: [{ box: [528, 352, 1540, 898], stroke: 48, gas: 1.75 }] },
+  editor: { file: 'course-editor', frame: [513, 181, 1042], letters: [{ box: [588, 266, 1494, 648], stroke: 40, gas: 2 }, { box: [592, 746, 1490, 1122], stroke: 40, gas: 1.95 }] },
+  yard: { file: 'ship-builder', frame: [513, 181, 1042], letters: [{ box: [588, 266, 1488, 760], stroke: 64, gas: 1.6 }, { box: [588, 768, 1492, 1122], stroke: 42, gas: 2.1 }] },
+  options: { file: 'options', frame: [493, 102, 1084], letters: [{ box: [552, 430, 1520, 828], stroke: 40, gas: 1.9 }] },
 } as const satisfies Record<string, Plan>;
 export type BoardName = keyof typeof PLANS;
 export const BOARD_NAMES = Object.keys(PLANS) as BoardName[];
 
 /** Letras del rótulo «Select mode» dentro de su imagen. */
-const HEADING = { file: 'select-mode', box: [69, 301, 3397, 862], width: 1100, margin: 34, glow: '#ff9a14' } as const;
+const HEADING = { file: 'select-mode', full: 3456, box: [69, 301, 3397, 862], width: 1100, margin: 34, glow: '#ff9a14' } as const;
 
 /** Anchura del marco en los lienzos, que es la unidad de las medidas siguientes. */
 const UNIT = 340;
@@ -99,7 +102,7 @@ function tubeFilters(plans: readonly Plan[]): SVGSVGElement {
 function compose(image: HTMLImageElement, plan: Plan): BoardArt {
   const [left, top, width] = plan.frame, k = UNIT / width;
   const drawing = sheet();
-  drawing.drawImage(image, ORIGIN.x - left * k, ORIGIN.y - top * k, image.naturalWidth * k, image.naturalHeight * k);
+  drawing.drawImage(image, ORIGIN.x - left * k, ORIGIN.y - top * k, SIDE * k, SIDE * k);
   const boxOf = ([x0, y0, x1, y1]: Letters['box']): readonly [number, number, number, number] =>
     [Math.round(ORIGIN.x + (x0 - left) * k), Math.round(ORIGIN.y + (y0 - top) * k), Math.round((x1 - x0) * k), Math.round((y1 - y0) * k)];
   const pane = { x: ORIGIN.x + PANE.side * UNIT, y: ORIGIN.y + PANE.top * UNIT, w: (1 - PANE.side * 2) * UNIT, bottom: ORIGIN.y + PANE.bottom * UNIT };
@@ -150,16 +153,16 @@ export async function loadMenuArt(): Promise<MenuArt> {
   document.body.append(filters);
   const boards = new Map<BoardName, BoardArt>();
   for (const [name, plan] of plans) {
-    const image = await find(plan.file);
+    const image = await baseArt(plan.file);
     if (image) boards.set(name, compose(image, plan));
   }
   filters.remove();
   const title = await find(HEADING.file);
   if (!title) return { boards, heading: null };
-  const [x0, y0, x1, y1] = HEADING.box, { width, margin } = HEADING, height = (width * (y1 - y0)) / (x1 - x0);
+  const [x0, y0, x1, y1] = HEADING.box, { width, margin } = HEADING, height = (width * (y1 - y0)) / (x1 - x0), k = title.naturalWidth / HEADING.full;
   const heading = sheet(width + margin * 2, Math.round(height) + margin * 2);
   heading.shadowColor = HEADING.glow;
   heading.shadowBlur = margin * 0.8;
-  heading.drawImage(title, x0, y0, x1 - x0, y1 - y0, margin, margin, width, height);
+  heading.drawImage(title, x0 * k, y0 * k, (x1 - x0) * k, (y1 - y0) * k, margin, margin, width, height);
   return { boards, heading: heading.canvas };
 }

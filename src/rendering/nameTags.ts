@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../math/vec3';
+import { TYPEFACE } from '../hud/typeface';
 
 /** Nombres que caben: una nave por participante de la carrera (racer.h, TOTAL_RACER_COUNT 30). */
 const CAPACITY = 30;
 /** Los nombres se escriben una vez en un lienzo, en casillas, y cada cartel enseña la suya. */
 const COLUMNS = 2, ROWS = 16, CELL_WIDTH = 512, CELL_HEIGHT = 64;
-const FONT = '700 40px Inter, system-ui, sans-serif';
+const FONT = `700 40px ${TYPEFACE}`;
 /** Altura sobre la nave, siguiendo su vertical. */
 const ABOVE = 34;
 /** Alto del cartel en la pista, y entre qué partes de la pantalla se queda: de cerca no tapa y de lejos se sigue leyendo. */

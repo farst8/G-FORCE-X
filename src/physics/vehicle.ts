@@ -86,7 +86,7 @@ export class Vehicle {
   /** Hacia dónde iba la calzada bajo la nave en el paso anterior. */
   private readonly lane = new Vec3();
   /** Lo que queda del empujón de la banda (racer.c, jumpBoost). */
-  private lift = 0;
+  lift = 0;
   /** Lo mismo, pero sin banda: vuela tan alto que la pista ya no la sujeta. Solo con reglas de vuelo libre. */
   private roaming = false;
   /** Le ha dado otra nave o una mina, y aún no ha pasado un paso (racer.c, RACER_STATE_RECEIVED_DAMAGE). */

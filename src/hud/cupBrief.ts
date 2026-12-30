@@ -2,10 +2,11 @@ import type { Championship } from '../game/championship';
 import type { CourseSpec } from '../game/courses';
 import { findCourse } from '../game/courses';
 import { kindOf } from '../game/cups';
+import { inForce } from '../game/originalOptions';
 import type { Settings } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
 import { clamp } from '../math/vec3';
-import { pilotName } from '../race/roster';
+import { playerName } from '../race/roster';
 import { drawModel, fitCanvas, lengthOf, modelOf } from './courseArt';
 import { recordFacts } from './courseFacts';
 import './courses.css';
@@ -84,8 +85,8 @@ export class CupBrief {
     }));
     this.name.textContent = course.name;
     this.about.textContent = course.about;
-    const facts: Array<readonly [string, string]> = [['Length', lengthOf(course)], ...recordFacts(course, settings, null)];
-    if (round > 0) for (const { id, rank, points } of cup.table().filter((row) => row.id < players)) facts.push([players > 1 ? pilotName(id, players) : 'Overall', `${ordinal(rank)}, ${points} points`]);
+    const facts: Array<readonly [string, string]> = [['Length', lengthOf(course)], ...recordFacts(course, inForce(settings), null)];
+    if (round > 0) for (const { id, rank, points } of cup.table().filter((row) => row.id < players)) facts.push([players > 1 ? playerName(id, players) : 'Overall', `${ordinal(rank)}, ${points} points`]);
     this.facts.replaceChildren(...facts.map(([label, value]) => {
       const pair = document.createElement('div');
       pair.append(Object.assign(document.createElement('dt'), { textContent: label }), Object.assign(document.createElement('dd'), { textContent: value }));

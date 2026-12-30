@@ -4,9 +4,10 @@ import { marksOf } from '../game/marks';
 import type { CupKind } from '../game/cups';
 import type { Plan } from '../game/modes';
 import { CUP_NAMES, PER_CUP, forgetOriginals, importCartridge, originalCourses, originalIndexOf } from '../game/originalCourses';
+import { inForce } from '../game/originalOptions';
 import { formatTime } from '../game/records';
 import type { Settings } from '../game/settings';
-import { GHOSTS, SCENERIES, SCENERY_NOTES } from '../game/settings';
+import { GHOSTS, SCENERIES, SCENERY_NOTES, SHIP_MODELS, SHIP_MODEL_NOTES } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
 import { RULES } from '../physics/rules';
 import { DIFFICULTIES } from '../race/difficulty';
@@ -136,7 +137,7 @@ export class OriginalScreen {
 
   private get spec(): CourseSpec | null { return this.page === 'empty' ? null : originalCourses()[this.index] ?? null; }
   private get cup(): number { return Math.floor(this.index / PER_CUP); }
-  private get ghostSteps(): number { return this.spec ? marksOf(this.spec, RULES[this.settings.physics]).ghosts.best?.steps ?? 0 : 0; }
+  private get ghostSteps(): number { return this.spec ? marksOf(this.spec, RULES[inForce(this.settings).physics]).ghosts.best?.steps ?? 0 : 0; }
 
   /** La pista de una fila de la lista, o nulo si esa fila es otra cosa: primero van las seis. */
   private pointed(row: number): number | null { return row < PER_CUP ? this.cup * PER_CUP + row : null; }
@@ -201,6 +202,14 @@ export class OriginalScreen {
             this.menu.refresh();
           },
         },
+        {
+          label: 'Ship models', value: () => SHIP_MODELS[settings.models], note: () => SHIP_MODEL_NOTES[settings.models], hidden: remote,
+          change: () => {
+            settings.models = (settings.models + 1) % SHIP_MODELS.length;
+            actions.changed();
+            this.menu.refresh();
+          },
+        },
         { label: 'Forget these courses', accept: () => this.turnTo('sure'), hidden: remote },
         { label: 'Back', accept: actions.back },
       ];
@@ -252,7 +261,7 @@ export class OriginalScreen {
     this.star.show(name, spec);
     this.about.textContent = about;
     const facts: Array<readonly [string, string]> = [];
-    if (spec) facts.push(['Length', lengthOf(spec)], ...recordFacts(spec, settings, plan.mode));
+    if (spec) facts.push(['Length', lengthOf(spec)], ...recordFacts(spec, inForce(settings), plan.mode));
     this.facts.replaceChildren(...facts.map(([label, value]) => {
       const pair = document.createElement('div');
       pair.append(Object.assign(document.createElement('dt'), { textContent: label }), Object.assign(document.createElement('dd'), { textContent: value }));

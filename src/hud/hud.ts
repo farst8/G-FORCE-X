@@ -78,18 +78,12 @@ export const LAP_TALL = 8.5;
 export const TIME_TALL = 13;
 /** Fotogramas seguidos en sentido contrario antes de avisar: un trompo no cuenta. */
 const WRONG_WAY_FRAMES = 24;
-/** Rótulos que conviene dibujar al cargar. */
-export const KNOWN_NOTICES: ReadonlyArray<readonly [string, Tone]> = [
-  ['Go!', 'fire'], ['Boost power!', 'steel'], ['Final lap!', 'fire'], ['Lap record!', 'gold'], ['Finish!', 'gold'], ['First place!', 'gold'],
-  ['New record!', 'gold'], ['Destroyed', 'fire'], ['Game over', 'fire'], [WRONG_WAY, 'fire'],
-];
-
-/** Un rótulo: su texto y acabado, y la imagen del jugador que lo sustituye si existe. */
+/** Un rótulo: su texto y acabado, y la imagen que lo sustituye (signs.ts). */
 export interface Notice {
   readonly text: string;
   readonly tone: Tone;
   readonly sign?: SignName;
-  /** Si se puede montar con las piezas del jugador (signs.ts, write), así de alto: en centésimas del ancho de la ventana. */
+  /** Si se puede montar con las piezas (signs.ts, write), así de alto: en centésimas del ancho de la ventana. */
   readonly tall?: number;
   /** Línea pequeña debajo. */
   readonly detail?: string;
@@ -314,7 +308,7 @@ export class Hud {
    * La caja solo se mueve; la transparencia la lleva cada pieza por su cuenta. Con las dos cosas en la caja, el navegador
    * monta el rótulo aparte y lo mezcla con la imagen en cada fotograma, y en pantallas grandes eso daba tirones.
    * @param duration en ms; con 0 se queda hasta que se quite
-   * @param figure número ya compuesto con las cifras del jugador, que sustituye al texto
+   * @param figure número ya compuesto con las cifras, que sustituye al texto
    */
   private slam(place: HTMLElement, { text, tone, sign: name, tall, detail }: Notice, duration: number, figure: HTMLCanvasElement | null = null): void {
     const box = document.createElement('div'), sign: Sign | null = name ? this.signs.get(name) : tall ? this.signs.write(text, tall) : null;

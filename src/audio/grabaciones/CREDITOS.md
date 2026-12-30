@@ -1,13 +1,15 @@
 # Origen y licencia de las grabaciones
 
-Todos los archivos de esta carpeta parten de sonidos de **dominio público o CC0**: se pueden usar, modificar y
-repartir sin pedir permiso ni citar. Aun así, estos son sus autores.
+Casi todos los archivos de esta carpeta parten de sonidos de **dominio público o CC0**: se pueden usar, modificar y
+repartir sin pedir permiso ni citar. Aun así, estos son sus autores. La excepción son los de las cascadas, `catarata` y
+`cascada`, que son **CC BY 4.0**: hay que citar a su autor y decir que se han modificado.
 
 | Fuente | Licencia | Dónde se comprueba |
 | --- | --- | --- |
 | **Endless Sky** 0.10.4, carpeta `sounds/`, hechos a partir de sonidos de freesound.org | Dominio público | Archivo `copyright` del juego, <https://github.com/endless-sky/endless-sky> |
 | **SFX Kit**, de Wyzowl | CC0 1.0 | <https://github.com/wyzowl/sfx-kit> |
 | **Muestras de Sonic Pi**, carpeta `etc/samples/`, tomadas de freesound.org | CC0 1.0 | Archivo `copyright` del paquete `sonic-pi-samples` de Debian, <https://github.com/sonic-pi-net/sonic-pi> |
+| **Waterfall**, de straget (freesound 489073), recortado y mezclado | CC BY 4.0, <https://creativecommons.org/licenses/by/4.0/> | <https://freesound.org/s/489073/> |
 
 Dentro de Endless Sky hay unos pocos sonidos con otras licencias (CC-BY, CC-BY-SA y GPL). No se ha usado ninguno.
 
@@ -47,5 +49,6 @@ igualado. Los sonidos sueltos son mezclas de varias grabaciones.
 | `golpe` | muros y choques | Endless Sky: crunch, asteroid crunch medium. SFX Kit: impact-heavy-hard, impact-deep-hard, cinematic-metal-big |
 | `latigazo` | golpe lateral y giro | SFX Kit: whoosh-fast-hard, whoosh-medium-hard, impact-deep-soft |
 | `rafaga` | paso bajo un pórtico | SFX Kit: whoosh-medium-medium, whoosh-medium-hard |
-| `cascada` | cruzar una cortina de agua | SFX Kit: props-splash, whoosh-medium-hard. Endless Sky: korath inferno. Sonic Pi: drum_splash_soft |
+| `cascada` | cruzar una cortina de agua | Waterfall, de straget (freesound 489073) |
+| `catarata` | acercarse a una cascada | Waterfall, de straget (freesound 489073) |
 | `pasada` | rival que te adelanta | Endless Sky: afterburner, ion torch. SFX Kit: whoosh-slow-hard |

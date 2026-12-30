@@ -150,7 +150,9 @@ export const lapsFor = (length: number): number => LAPS_UP_TO.find(([most]) => l
 /** Media de una vuelta bien dada en una pista normal: en las hechas a mano va de 760 a 890 km/h. En las que se corre más, los rivales también. */
 const USUAL_KMH = 850;
 const PACES = [0.78, 1.3] as const;
-export const paceOf = (kmh: number): number => clamp(kmh / USUAL_KMH, ...PACES);
+/** Y algo más: quien juega gana en Expert a las generadas con una ventaja que en las nuestras no tiene (sus récords, 30-12). */
+const LIVELY = 1.045;
+export const paceOf = (kmh: number): number => clamp((kmh / USUAL_KMH) * LIVELY, ...PACES);
 
 /** Un nombre de los de ese sitio. */
 export const nameFor = (place: Place, random: Random): string => `${pick(random, SETTINGS[place].first)} ${pick(random, SETTINGS[place].last)}`;

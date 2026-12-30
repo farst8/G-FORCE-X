@@ -1,7 +1,7 @@
 import { clamp } from '../math/vec3';
 
 /**
- * Vibraciones que se quitaron para que se note el aviso de adherencia. Cada cual puede volver a ponerlas: suenan entonces como antes de quitarlas.
+ * Vibraciones que tapan el aviso de adherencia si va en el mando. De fábrica el aviso solo suena y están todas; quien lo quiera en la mano puede quitarlas.
  * boost: el zumbido mientras arde el turbo · energy: el golpecito de la energía baja · rush: el temblor de la velocidad extrema ·
  * slide: el de los propulsores laterales, L y R · both: derrape, muros, suelos y recarga también en el motor fino, y no solo en el pesado.
  */
@@ -28,7 +28,8 @@ export const GRIP_STARTS_AT: readonly number[] = [0.55, 0.65, 0.8];
 export const GRIP_STRENGTHS = ['Light', 'Medium', 'Strong'] as const;
 const GRIP_GAINS: readonly number[] = [0.6, 1, 1.5];
 
-export const defaultFeel = (): GripFeel => ({ output: 0, start: 1, strength: 1, extras: { boost: false, energy: false, rush: false, slide: false, both: false } });
+/** De fábrica el aviso solo suena, así que no compite con nada en la mano y vibra todo lo demás. */
+export const defaultFeel = (): GripFeel => ({ output: 1, start: 1, strength: 1, extras: { boost: true, energy: true, rush: true, slide: true, both: true } });
 
 export const inHand = ({ output }: GripFeel): boolean => IN_HAND[output];
 export const byEar = ({ output }: GripFeel): boolean => BY_EAR[output];

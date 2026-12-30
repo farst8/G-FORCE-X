@@ -5,9 +5,11 @@ import { spellings } from './signs';
 
 /**
  * Fondo de la portada y del menú: la ilustración que el jugador tenga en la carpeta `Rotulos` de su pack, con rayos y brasas por encima.
- * Se lee al jugar: no se incluye en el juego. Si falta, detrás se ve la pista en 3D.
+ * Se lee al jugar: no se incluye en el juego. Si falta, detrás se ve la pista en 3D, con el nombre del juego (titleScreen.ts).
  */
-const FILE = 'inicio-menu';
+const FILE = 'g-force-x-main';
+/** El nombre que tenía la primera, que sigue valiendo si no está la de G-Force X. */
+const FORMER = 'inicio-menu';
 const FORMATS = ['jpeg', 'jpg', 'png', 'webp'];
 
 /** Lienzo de la tormenta: pequeño, porque todo en él es difuso. */
@@ -129,8 +131,8 @@ export class Cover {
   }
 
   private async find(): Promise<void> {
-    // «Inicio menu» es como la guardó el jugador; las demás formas de escribirlo se prueban después.
-    const names = [...new Set(['Inicio menu', ...spellings(FILE)])];
+    // Primero, tal como las guardó el jugador; las demás formas de escribirlo se prueban después.
+    const names = [...new Set(['G-Force-X Main', 'Inicio menu', ...spellings(FILE), ...spellings(FORMER)])];
     for (const name of names) for (const format of FORMATS) {
       const image = new Image(), url = pack.url(`Rotulos/${name}.${format}`);
       if (!url) continue;

@@ -25,7 +25,7 @@ const SLIDE_BOTH = [0.12, 0.42] as const;
 /** Rodar sobre hielo, cuando va al motor pesado. */
 const ICE_HEAVY = 0.12;
 
-/** El aviso de que se acaba el agarre: el motor fino, que solo hace esto. @param tension de 0 a 1 */
+/** El aviso de que se acaba el agarre: el motor fino, que puede quedar solo para esto. @param tension de 0 a 1 */
 export function humTension(rumble: Rumble, tension: number, feel: GripFeel): void {
   if (tension > 0 && inHand(feel)) rumble.hum(0, lerp(TENSION_FAINT, TENSION_FULL, tension) * gainOf(feel));
 }
@@ -39,8 +39,8 @@ export function humSlide(rumble: Rumble, slip: number, { extras }: GripFeel): vo
 /**
  * Lo que la nave hace sentir en las manos. Las causas y sus proporciones siguen al original (racer.c, los usos de
  * unk_88 y unk_8C): golpe fuerte al perder energía, arranque del turbo, suelo sucio, y un fondo que crece con lo que se fuerza la
- * nave. Las caídas, el vuelo y la recarga son propios. Rodando, el motor fino es solo para el aviso de adherencia, y todo lo demás va
- * al pesado; lo que se quitó para eso vuelve si se elige (gripFeel.ts, EXTRAS).
+ * nave. Las caídas, el vuelo y la recarga son propios. Quien quiera el aviso de adherencia en la mano puede dejarle
+ * el motor fino para él solo mientras rueda, quitando lo que lo tapa (gripFeel.ts, EXTRAS).
  */
 export class Haptics {
   private wasBoosting = false;

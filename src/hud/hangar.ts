@@ -4,7 +4,8 @@ import type { Hands } from '../input/hands';
 import type { Controller, InputManager } from '../input/inputManager';
 import { clamp } from '../math/vec3';
 import { computeStats } from '../physics/machine';
-import { FLEET, SHIPS } from '../race/roster';
+import { FLEET, isFactory } from '../race/roster';
+import { keyOf } from '../rendering/shipModel';
 import type { Showroom, Slot } from '../rendering/showroom';
 import { designOfShip, isKept, ownShips, shipAt } from '../shipyard/fleet';
 import { drawModel, fitCanvas, lengthOf, modelOf } from './courseArt';
@@ -177,12 +178,12 @@ export class Hangar {
       label.textContent = name;
       label.classList.toggle('long', name.length > LONG_NAME);
     }
-    this.rack.replaceChildren(...[...this.cells].sort(([a], [b]) => a - b).map(([, cell]) => cell), this.fresh);
+    this.rack.replaceChildren(...this.fleet.flatMap((ship) => this.cells.get(ship) ?? []), this.fresh);
   }
 
   private cellOf(ship: number): HTMLButtonElement {
     const cell = document.createElement('button');
-    cell.className = SHIPS[ship] ? 'cell' : 'cell own';
+    cell.className = isFactory(ship) ? 'cell' : 'cell own';
     cell.tabIndex = -1;
     cell.append(document.createElement('span'));
     pointAt(cell, { pointed: () => !this.building && this.stands[0].pilot.ship === ship, point: () => { if (this.choosing) this.pick(0, ship); }, choose: () => { if (this.choosing) this.advance(0); } });
@@ -419,7 +420,7 @@ export class Hangar {
   /** Dibuja un retrato que falte. Van de uno en uno para no notarse, también mientras se ve la portada. @returns falso si no quedaba ninguno */
   drawPortrait(): boolean {
     for (const ship of this.fleet) {
-      const own = designOfShip(ship), look = own ? `${own.code} ${own.name}` : 'stock', cell = this.cells.get(ship);
+      const look = keyOf(ship), cell = this.cells.get(ship);
       if (!cell || !isKept(ship) || this.drawn.get(ship) === look) continue;
       cell.querySelector('canvas')?.remove();
       cell.prepend(this.showroom.portrait(ship));

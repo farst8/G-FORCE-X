@@ -8,6 +8,7 @@ import { YardScreen, readShared, writeShared } from '../src/hud/yardScreen';
 import { Hands } from '../src/input/hands';
 import type { Action, Controller, InputManager } from '../src/input/inputManager';
 import type { Showroom } from '../src/rendering/showroom';
+import { FLEET, SHIPS } from '../src/race/roster';
 import { writeDesign } from '../src/shipyard/blueprint';
 import { PARTS } from '../src/shipyard/catalogue';
 import { MODELS } from '../src/shipyard/drafts';
@@ -29,15 +30,18 @@ const showroom = new Proxy({ canvas: document.createElement('canvas'), portrait:
 const paints = { names: ['Factory', 'Night'], of: () => ({ hull: 0, hullLight: 0, accent: 0 }) } as unknown as Paints;
 
 let settings: Settings;
+/** ¿Está el cartucho cargado? */
+let cartridge = false;
 beforeEach(() => {
   ownShips().forEach(dropShip);
   localStorage.clear();
+  cartridge = false;
   document.body.replaceChildren();
   settings = loadSettings(8);
 });
 
 function build() {
-  const actions = { leave: vi.fn<(ship: number | null) => void>(), tryOut: vi.fn<(ship: number) => void>(), engine: vi.fn<(ship: number) => void>(), dropped: vi.fn<(ship: number) => void>(), help: quiet, sound: quiet };
+  const actions = { leave: vi.fn<(ship: number | null) => void>(), tryOut: vi.fn<(ship: number) => void>(), engine: vi.fn<(ship: number) => void>(), dropped: vi.fn<(ship: number) => void>(), classics: () => cartridge, help: quiet, sound: quiet };
   const yard = new YardScreen(document.body, showroom, settings, paints, actions), root = document.querySelector<HTMLElement>('.yard')!;
   const press = (...names: string[]): void => { for (const name of names) { hand.pressed = name; yard.step(hand as unknown as Controller); hand.pressed = ''; } };
   const texts = (query: string): string[] => [...root.querySelectorAll(query)].map((each) => each.textContent ?? '');
@@ -212,6 +216,44 @@ describe('el astillero', () => {
     expect(readShared(writeShared(code, 'Falconet'))).toEqual({ name: 'Falconet', code });
     expect(readShared(code)).toEqual({ name: '', code });
     expect(readShared(`Ana: Falconet: ${code}`)).toEqual({ name: 'Falconet', code });
+  });
+});
+
+describe('ver las naves', () => {
+  const names = FLEET.map((ship) => SHIPS[ship].name);
+
+  it('sin cartucho ni naves propias están las 30 del juego, por su orden, y cada una se ve de cerca', () => {
+    const { yard, page, press, click, texts } = build();
+    yard.open(false);
+    click('Look at the ships');
+    expect([page(), texts('.pick.strip .choice span'), texts('.pick.grid .choice span')]).toEqual(['gallery', ['Mk II'], names]);
+    press('menuRight', 'accept');
+    expect([page(), texts('.card h1')]).toEqual(['view', [names[1]]]);
+    press('menuLeft', 'menuLeft');
+    expect(texts('.card h1')).toEqual([names[29]]);
+    expect(document.querySelector<HTMLElement>('.viewer kbd.y')!.parentElement!.hidden).toBe(true);
+    press('cancel');
+    expect([page(), texts('.pick.grid .chosen span')]).toEqual(['gallery', [names[29]]]);
+    press('cancel');
+    expect(page()).toBe('fresh');
+  });
+
+  it('con cartucho y naves propias se pasa de unas a otras, y la misma nave se compara en sus dos versiones', () => {
+    cartridge = true;
+    addShip(MODELS[2]);
+    const { yard, page, press, click, texts, root } = build(), swap = (): string => root.querySelector('.viewer kbd.y')!.parentElement!.textContent!;
+    yard.open(false);
+    click('Look at the ships');
+    press('menuRight', 'menuRight', 'menuUp', 'menuRight');
+    expect([texts('.pick.strip .choice span'), texts('.pick.strip .chosen'), texts('.pick.grid .chosen span')]).toEqual([['Mk II', 'Original', 'My ships'], ['Original'], [names[2]]]);
+    press('menuRight');
+    expect(texts('.pick.grid .choice span')).toEqual([MODELS[2].name]);
+    press('menuLeft', 'menuDown', 'accept');
+    expect([page(), swap()]).toEqual(['view', 'YSee Mk II']);
+    press('tryOut');
+    expect([swap(), texts('.card h1')]).toEqual(['YSee Original', [names[0]]]);
+    press('cancel', 'cancel');
+    expect(page()).toBe('fleet');
   });
 });
 

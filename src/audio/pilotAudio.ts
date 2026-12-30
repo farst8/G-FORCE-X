@@ -3,6 +3,7 @@ import { flightOf } from '../physics/flight';
 import type { AttackKind, Vehicle } from '../physics/vehicle';
 import type { RaceView } from '../race/race';
 import type { Landmark } from '../track/landmarks';
+import { createFrame } from '../track/track';
 import { voiceOf } from './engineVoices';
 import type { LocalAudio } from './localAudio';
 import type { SoundName, SoundSet, SoundState } from './shipSound';
@@ -32,8 +33,19 @@ const STEEP_NOSE = 0.6;
 /** Arranque del vuelo: a partir de aquí se oye el aire abrirse. */
 const TAKE_OFF_KMH = 350;
 
+/** Una cascada que cruza la pista se empieza a oír a esta distancia: a 900 km/h, unos dos segundos y medio antes. */
+const FALLS_REACH = 6500;
+/** Una vez cruzada se queda atrás enseguida: a 900 km/h, en menos de un segundo. */
+const FALLS_BEHIND = 2000;
+/** Lo que se aparta el motor al cruzarla. */
+const DOUSED = 0.6;
+
+/** Lo que se oye de la cascada más cercana. */
+export interface FallsSound { readonly falls: number; readonly fallsSide: number }
+const NO_FALLS: FallsSound = { falls: 0, fallsSide: 0 };
+
 /** Traduce el estado de la nave a lo que necesita la mezcla. */
-export const soundState = (v: Vehicle, silent: boolean, tension = 0): SoundState => ({
+export const soundState = (v: Vehicle, silent: boolean, tension = 0, falls = NO_FALLS): SoundState => ({
   lit: v.lit,
   kmh: v.kmh,
   throttle: v.thrust > 0,
@@ -51,13 +63,14 @@ export const soundState = (v: Vehicle, silent: boolean, tension = 0): SoundState
   bank: v.leanTarget(v.turnLoad),
   skew: clamp((Math.abs(v.localLateral) - 1) / 14, 0, 1),
   enclosure: v.covered ? 1 : clamp(v.surface.bend / (Math.PI * 2), 0, 1),
+  ...falls,
   silent,
 });
 
 /** Acelerón en parado: sube, suelta gas y se desinfla. @param t avance, de 0 a 1 */
 const revState = (t: number): SoundState => ({
   lit: 1, kmh: REV_TOP_KMH * Math.sin(Math.PI * Math.min(1, t * 1.1) ** 0.7), throttle: t < 0.45, boosting: false,
-  slide: 0, slideSide: 0, tension: 0, strafe: 0, turn: 0, onPit: false, energy: 0, ground: null, flight: 0, dive: 0, bank: 0, skew: 0, enclosure: 0.25, silent: t >= 0.92,
+  slide: 0, slideSide: 0, tension: 0, strafe: 0, turn: 0, onPit: false, energy: 0, ground: null, flight: 0, dive: 0, bank: 0, skew: 0, enclosure: 0.25, ...NO_FALLS, silent: t >= 0.92,
 });
 
 /** El aviso de adherencia y el derrape, solos y sin motor, para probarlos en un menú. */
@@ -99,6 +112,7 @@ export class PilotAudio {
   private nextWatchBack = 0;
   private readonly gaps: number[] = [];
   private readonly offset = new Vec3();
+  private readonly spot = createFrame();
 
   /** @param id puesto del jugador en la carrera */
   constructor(private readonly id: number, private readonly local: LocalAudio) {}
@@ -142,7 +156,18 @@ export class PilotAudio {
   update(v: Vehicle | null, idle: boolean, dt: number): void {
     if (!this.sound || !this.context) return;
     const revved = (performance.now() - this.revStart) / REV_MS, silent = idle || !v || !v.present || v.status === 'falling';
-    this.sound.update(this.trial ? trialState(this.trial) : (idle || !v) && revved < 1 ? revState(revved) : v ? soundState(v, silent, this.tension) : revState(1), this.context.currentTime, dt);
+    this.sound.update(this.trial ? trialState(this.trial) : (idle || !v) && revved < 1 ? revState(revved) : v ? soundState(v, silent, this.tension, silent ? NO_FALLS : this.nearFalls(v)) : revState(1), this.context.currentTime, dt);
+  }
+
+  /** Cuánto se oye la cascada más cercana y de qué lado. Cuenta la distancia por el aire, no por la pista: también suena al pasarle por delante. */
+  private nearFalls(v: Vehicle): FallsSound {
+    let near = NO_FALLS;
+    for (const s of this.veils) {
+      const { distance, pan } = this.hear(v.track.sample(s, this.spot).pos, v), crossed = v.track.wrap(v.s - s) < v.track.length / 2, falls = clamp(1 - distance / (crossed ? FALLS_BEHIND : FALLS_REACH), 0, 1);
+      // Encima, el agua cae por los dos lados.
+      if (falls > near.falls) near = { falls, fallsSide: pan * (1 - falls) };
+    }
+    return near;
   }
 
   /** Sonidos puntuales de su nave y de quien le pasa cerca; una llamada por paso de simulación. */
@@ -193,7 +218,11 @@ export class PilotAudio {
       const pace = clamp(v.kmh / 900, 0, 1.4);
       this.play('rafaga', 0.2 * pace, (Math.random() - 0.5) * 0.5, 0.75 + 0.45 * pace);
     }
-    if (this.veils.some((s) => previousS < s && v.s >= s && v.s - s < 300)) this.play('cascada', 0.5 + 0.3 * clamp(v.kmh / 900, 0, 1), 0, 0.92 + 0.16 * Math.random(), true);
+    // La cortina de agua cae encima: un golpe corto que tapa el motor un instante.
+    if (this.veils.some((s) => previousS < s && v.s >= s && v.s - s < 300)) {
+      this.sound?.yield(DOUSED);
+      this.play('cascada', 0.55 + 0.25 * clamp(v.kmh / 900, 0, 1), 0, 0.95 + 0.1 * Math.random(), true);
+    }
     // Zona de energía: aviso al entrar y otro, más agudo, al llenarse la barra.
     const full = v.energy >= v.stats.maxEnergy;
     if (v.onPit && full && !this.wasFull) this.play('energia', 0.5, 0, 1.12, true);

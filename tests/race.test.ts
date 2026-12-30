@@ -6,11 +6,11 @@ import { BALANCED, computeStats } from '../src/physics/machine';
 import { Vehicle } from '../src/physics/vehicle';
 import { EnergyAlarm } from '../src/game/energyAlarm';
 import { FrameLog } from '../src/game/frameLog';
-import { COURSES } from '../src/game/courses';
+import { COURSES, findCourse, trackOf } from '../src/game/courses';
 import { DIFFICULTIES } from '../src/race/difficulty';
 import type { RaceEvent, RaceOptions } from '../src/race/race';
 import { COUNTDOWN_STEPS, Race } from '../src/race/race';
-import { SHIPS, pilotName } from '../src/race/roster';
+import { FLEET, SHIPS, callPilots, pilotName, rivalsBeside } from '../src/race/roster';
 import { arrivalsOf } from '../src/race/standings';
 import { ChargeShell } from '../src/rendering/chargeShell';
 import { Autopilot } from '../src/track/autopilot';
@@ -387,7 +387,7 @@ describe('carrera', () => {
     expect(one.surface.lateral).toBeCloseTo(-two.surface.lateral, 0);
     expect(race.racers.slice(2).every((r) => r.distance > race.racers[0].distance && r.distance > race.racers[1].distance)).toBe(true);
     expect(race.racers.slice(0, 2).map((r) => r.position).sort((a, b) => a - b)).toEqual([29, 30]);
-    expect(new Set(race.racers.map((r) => pilotName(r.id, 2))).size).toBe(30);
+    expect(new Set(race.racers.map((r) => pilotName(r.id, [FLEET[0], FLEET[1]]))).size).toBe(30);
   });
 
   it('cada jugador lleva su nave, y un derribo entre ellos es del que toca', () => {
@@ -469,4 +469,37 @@ describe('carrera', () => {
     expect(arrived.length).toBeGreaterThanOrEqual(level === 2 ? 20 : 24);
     for (let i = 1; i < arrived.length; i++) expect(arrived[i].finishSteps).toBeGreaterThanOrEqual(arrived[i - 1].finishSteps);
   }, 30000);
+});
+
+describe('las naves de los rivales', () => {
+  it('cada uno corre con la suya, la que se dibuja, y se la cambian si la coge un jugador', () => {
+    const track = trackOf(findCourse('metro')), statsOf = (ship: number) => computeStats(SHIPS[ship], SHIPS[ship].engine);
+    const race = new Race(track, [statsOf(9)], DIFFICULTIES[1], { taken: [9] }), seen = () => race.ships.slice(1).map(({ stats }) => stats);
+    expect(seen()).toEqual(rivalsBeside([9]).map(({ ship }) => statsOf(ship)));
+    for (const ship of FLEET.slice(0, 6)) {
+      race.enlist([ship]);
+      expect(seen()).toEqual(rivalsBeside([ship]).map((rival) => statsOf(rival.ship)));
+      expect(seen()).not.toContainEqual(statsOf(ship));
+    }
+    // En Death Race siguen con la mitad de energía.
+    const hunt = new Race(track, [statsOf(9)], DIFFICULTIES[1], { taken: [9], hunt: true }), before = hunt.ships[1].stats;
+    hunt.enlist([9]);
+    expect(hunt.ships[1].stats).toEqual(before);
+    expect(before.maxEnergy).toBeLessThan(100);
+  });
+
+  it('el nombre del piloto es el de la nave que lleva de verdad', () => {
+    callPilots(new Map(FLEET.map((ship) => [ship, `Piloto ${ship}`])));
+    try {
+      const track = trackOf(findCourse('metro')), own = computeStats(SHIPS[9], SHIPS[9].engine);
+      for (const ship of FLEET.slice(0, 8)) {
+        const race = new Race(track, [own], DIFFICULTIES[1], { taken: [9] });
+        race.enlist([ship]);
+        const wanted = rivalsBeside([ship]).map((rival) => `Piloto ${rival.ship}`);
+        expect(wanted.map((_, i) => race.nameOf(i + 1))).toEqual(wanted);
+        expect(wanted.map((_, i) => pilotName(i + 1, [ship]))).toEqual(wanted);
+        expect(wanted).not.toContain(`Piloto ${ship}`);
+      }
+    } finally { callPilots(new Map()); }
+  });
 });

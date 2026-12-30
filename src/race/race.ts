@@ -1,5 +1,5 @@
 import type { DriveInput } from '../input/driveInput';
-import { Vec3, clamp } from '../math/vec3';
+import { Vec3, clamp, lerp } from '../math/vec3';
 import * as C from '../physics/constants';
 import type { MachineStats } from '../physics/machine';
 import { computeStats } from '../physics/machine';
@@ -15,7 +15,8 @@ import type { Racer } from './racer';
 import { createRacer } from './racer';
 import type { RaceField } from './rivalDriver';
 import { RivalDriver } from './rivalDriver';
-import { RIVALS, SHIPS, pilotName } from './roster';
+import type { RivalEntry } from './roster';
+import { RIVALS, SHIPS, playerName, rivalName, rivalsBeside } from './roster';
 import { Standings } from './standings';
 
 /** Lo ocurrido en un paso; lo consumen el sonido, los efectos, el HUD y la vibración. */
@@ -59,6 +60,8 @@ const LEAD_MIN_STEPS = 5 * C.STEPS_PER_SECOND;
 /** En Death Race, energía de los rivales (racer.c, energy y maxEnergy por 0.5) y ajuste de motor más alto que llevan (cpu.c, de 0 a 0.2). */
 const HUNTED_ENERGY = 0.5;
 const HUNTED_ENGINE = 0.2;
+/** Los rivales miran cómo lleva el motor quien juega: su ajuste se acerca al suyo esta parte del camino, unos algo más y otros algo menos (propio). */
+const MIMIC = 0.5, MIMIC_SPREAD = 0.15;
 /** Una mina estalla como uno de los reventones del trompo: de 0 a 1. */
 const MINE_BLAST = 0.35;
 /** Cuando quedan estos, dejan de dar vueltas y plantan cara: si no, el final sería buscar a uno solo por toda la pista (propio). */
@@ -69,6 +72,8 @@ export interface RaceOptions {
   /** Número de rivales; por defecto, los que hacen falta para juntar las 30 naves del original. */
   readonly rivals?: number;
   readonly random?: () => number;
+  /** Qué nave lleva cada jugador, para que no la repita ningún rival. Sin decirlo, cada rival va con la suya. */
+  readonly taken?: readonly number[];
   /** Ritmo de los rivales en esta pista: 1 es el de una pista normal. */
   readonly pace?: number;
   /** Prácticas: no hay meta y el boost está abierto desde la salida (racer.c, GAMEMODE_PRACTICE con RACER_STATE_CAN_BOOST). */
@@ -78,6 +83,8 @@ export interface RaceOptions {
    * de energía y el boost está abierto desde la salida (racer.c, GAMEMODE_DEATH_RACE y Racer_RetireRacer).
    */
   readonly hunt?: boolean;
+  /** Ajuste de motor de cada jugador, de 0 a 1: los rivales se le acercan. Sin él, cada uno corre con el recomendado de su nave. */
+  readonly engines?: readonly number[];
   /** Con qué físicas se corre; las mismas para todas las naves. */
   readonly rules?: Rules;
 }
@@ -110,8 +117,13 @@ export class Race {
   /** A cuánto se puede ir en cada sitio. */
   private readonly corners: CornerLimits;
   private readonly random: () => number;
+  /** Los rivales que corren, y el ajuste de motor de cada uno si no es el recomendado de su nave. */
+  private readonly entries: readonly number[];
+  private readonly engines: readonly (number | null)[];
   private readonly pace: number;
   private readonly field: RaceField & { clock: number };
+  /** Los rivales de siempre, cada uno con la nave que lleva hoy. */
+  private crew: readonly RivalEntry[] = RIVALS;
   /** Jugador que va en cabeza, o -1. */
   private leader = -1;
   private readonly touching = new Set<number>();
@@ -128,7 +140,7 @@ export class Race {
 
   /** @param stats la nave de cada jugador */
   constructor(private readonly track: Track, stats: readonly MachineStats[], level: Difficulty, options: RaceOptions = {}) {
-    const extra = stats.length - 1, { hunt = false, endless = hunt, laps = endless ? ENDLESS_LAPS : LAPS, rivals = RIVALS.length - extra, random = Math.random, pace = 1, rules = OWN_RULES } = options;
+    const extra = stats.length - 1, { hunt = false, endless = hunt, laps = endless ? ENDLESS_LAPS : LAPS, rivals = RIVALS.length - extra, random = Math.random, pace = 1, rules = OWN_RULES, taken, engines = [] } = options;
     this.players = stats.length;
     this.endless = endless;
     this.hunt = hunt;
@@ -138,15 +150,12 @@ export class Race {
     this.random = random;
     this.pilots = stats.map(() => new Autopilot(track));
     // Un segundo jugador ocupa el sitio del primer rival: los demás conservan su número.
-    const entries = RIVALS.slice(extra, extra + rivals);
+    const entries = this.entries = RIVALS.slice(extra, extra + rivals).map((_, i) => extra + i);
     const corners = this.corners = new CornerLimits(track, rules.freeFlight), beside = track.side ? new CornerLimits(track.side.track, rules.freeFlight) : undefined;
     this.drivers = entries.map(() => new RivalDriver(track, corners, random, hunt, rules, beside));
-    const machine = (ship: number): MachineStats => {
-      if (!hunt) return computeStats(SHIPS[ship], SHIPS[ship].engine);
-      const own = computeStats(SHIPS[ship], random() * HUNTED_ENGINE);
-      return { ...own, maxEnergy: own.maxEnergy * HUNTED_ENERGY };
-    };
-    this.ships = [...stats.map((own) => new Vehicle(track, own, rules)), ...entries.map((r) => new Vehicle(track, machine(r.ship), rivalRules(rules)))];
+    this.engines = entries.map(() => (hunt ? random() * HUNTED_ENGINE : null));
+    const machines = this.machines(taken);
+    this.ships = [...stats.map((own) => new Vehicle(track, own, rules)), ...machines.map((own) => new Vehicle(track, own, rivalRules(rules)))];
     this.racers = this.ships.map((v, i) => createRacer(i, v));
     this.standings = new Standings(this.racers, track.length, laps);
     this.field = { racers: this.racers, players: this.racers.slice(0, this.players), laps, clock: 0 };
@@ -156,7 +165,34 @@ export class Race {
     for (const rival of this.ships.slice(this.players)) rival.spinOutSteps = rules.rivalSpinOut;
     this.burning = this.ships.map(() => 0);
     this.delays = this.ships.map(() => 0);
+    this.copyEngines(engines);
     this.reset();
+  }
+
+  /** Características de la nave de cada rival. */
+  private machines(taken: readonly number[] | undefined): MachineStats[] {
+    const list = this.crew = taken ? rivalsBeside(taken) : RIVALS;
+    return this.entries.map((entry, i) => {
+      const { [list[entry].ship]: ship } = SHIPS, own = computeStats(ship, this.engines[i] ?? ship.engine);
+      return this.hunt ? { ...own, maxEnergy: own.maxEnergy * HUNTED_ENERGY } : own;
+    });
+  }
+
+  /** Los jugadores corren con otras naves: los rivales se reparten las que quedan. @param taken la de cada jugador */
+  enlist(taken: readonly number[]): void {
+    this.machines(taken).forEach((own, i) => { this.ships[this.players + i].stats = own; });
+  }
+
+  /**
+   * Los rivales acercan su motor al de quien juega; si son varios, cada rival se fija en uno. En Death Race llevan siempre el suyo.
+   * No gasta azar: la misma carrera da lo mismo en todos los equipos.
+   */
+  copyEngines(engines: readonly number[]): void {
+    if (this.hunt || engines.length === 0) return;
+    for (const { id, vehicle } of this.racers.slice(this.players)) {
+      const spec = SHIPS[this.crew[id - 1].ship], share = MIMIC + MIMIC_SPREAD * (((id * 7) % 11) / 5 - 1);
+      vehicle.stats = computeStats(spec, clamp(lerp(spec.engine, engines[id % engines.length], share), 0, 1));
+    }
   }
 
   get level(): Difficulty { return this.tuned; }
@@ -167,10 +203,10 @@ export class Race {
 
   get started(): boolean { return this.countdown <= 0; }
 
-  /** Rivales que siguen corriendo. */
   /** Cómo se llama un participante en las tablas. */
-  nameOf(id: number): string { return pilotName(id, this.players); }
+  nameOf(id: number): string { return id >= this.players ? rivalName(this.crew[id - 1]) : playerName(id, this.players); }
 
+  /** Rivales que siguen corriendo. */
   get left(): number { return this.racers.reduce((count, { id, vehicle }) => count + Number(id >= this.players && vehicle.status === 'racing'), 0); }
 
   /**

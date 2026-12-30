@@ -2,6 +2,7 @@ import type { LeanGrip, Workbench } from '../editor/workbench';
 import { fitCanvas } from './courseArt';
 import type { Tool } from './planView';
 import { FINGER_REACH, HELD, LEANING, WRONG, drawHandle } from './planView';
+import { TYPEFACE } from './typeface';
 
 /** Lo que se ve en la tira de abajo: las alturas de la vuelta o, con esas herramientas, sus anchuras o lo que se inclina la calzada en cada sitio. */
 export type Reading = 'heights' | 'widths' | 'tilt';
@@ -79,7 +80,7 @@ export class HeightStrip {
     const ratio = this.canvas.width / w, floor = h - PAD.bottom;
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, w, h);
-    c.font = '600 12px system-ui, sans-serif';
+    c.font = `600 12px ${TYPEFACE}`;
     c.textBaseline = 'middle';
     const said = (value: number): string => (reading === 'tilt' ? (Math.abs(value) < DEGREE ? 'Level' : `${Math.round(Math.abs(value) / DEGREE)}° ${value > 0 ? 'left' : 'right'}`) : `${Math.round((value * (reading === 'widths' ? 2 : 1)) / 10)} m`), base = reading === 'tilt' ? this.up(0) : floor;
     // Tres rayas con su valor.

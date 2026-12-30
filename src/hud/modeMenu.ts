@@ -2,19 +2,14 @@ import type { Buttons } from '../input/inputManager';
 import type { BoardArt, BoardName, MenuArt } from './boardArt';
 import { BOARD, GLOW_ROOM, loadMenuArt } from './boardArt';
 import { lettering } from './lettering';
-import { neonWord } from './neon';
-import type { Livery } from './pilotArt';
-import { signHolder } from './pilotArt';
 
 export type Choice = 'race' | 'trial' | 'death' | 'duel' | 'online' | 'practice' | 'editor' | 'yard' | 'options';
 
 interface Board {
-  /** Con él se busca el dibujo del jugador, si los hay de ese cartel. */
+  /** Con él se busca su dibujo. */
   readonly name: BoardName;
   readonly choice: Choice;
-  /** Una o dos palabras, cada una con su color; la primera es la grande. Se usan si falta el dibujo del jugador. */
-  readonly words: ReadonlyArray<readonly [string, string]>;
-  readonly livery: Livery;
+  readonly title: string;
   readonly about: string;
 }
 
@@ -22,49 +17,36 @@ interface Board {
 const ROWS: ReadonlyArray<readonly Board[]> = [
   [
     {
-      name: 'race', choice: 'race', words: [['GP', '#3dff74'], ['Race', '#ffd83a']], about: 'Six-race cups for one or two players, the four original ones included, or just one race',
-      livery: { shell: '#e8322c', stripe: '#ffd640', suit: '#b51f3a', visor: '#54ff7c' },
+      name: 'race', choice: 'race', title: 'GP Race', about: 'Six-race cups for one or two players, the four original ones included, or just one race',
     },
     {
-      name: 'trial', choice: 'trial', words: [['Time', '#37e8ff'], ['Attack', '#ff58dc']], about: 'The course all to yourself, against your best times',
-      livery: { shell: '#7a3cff', stripe: '#3df0ff', suit: '#4a2a9c', visor: '#ff6be0' },
+      name: 'trial', choice: 'trial', title: 'Time Attack', about: 'The course all to yourself, against your best times',
     },
     {
-      name: 'death', choice: 'death', words: [['Death', '#ff3b2a'], ['Race', '#ff3b2a']], about: 'Destroy all 29 rivals inside the Kill Box, as fast as you can',
-      livery: { shell: '#23262f', stripe: '#ff3b2a', suit: '#3a1018', visor: '#ff5b3a' },
+      name: 'death', choice: 'death', title: 'Death Race', about: 'Destroy all 29 rivals inside the Kill Box, as fast as you can',
     },
     {
-      name: 'duel', choice: 'duel', words: [['VS', '#ff5b3a'], ['Battle', '#3dff4a']], about: 'Two players on a split screen, each with a controller, and 28 rivals',
-      livery: { shell: '#f2f5ff', stripe: '#ff5b3a', suit: '#1f5fb5', visor: '#ffc93a' },
+      name: 'duel', choice: 'duel', title: 'VS Battle', about: 'Two players on a split screen, each with a controller, and 28 rivals',
     },
   ],
   [
     {
-      name: 'online', choice: 'online', words: [['Online', '#3cffc8'], ['Race', '#ff58dc']], about: 'Race a friend, or up to 30 of them, each on their own device. One of you makes a room and sends its code',
-      livery: { shell: '#1b2f8f', stripe: '#3cffc8', suit: '#13205f', visor: '#ff8ae2' },
+      name: 'online', choice: 'online', title: 'Online Race', about: 'Race a friend, or up to 30 of them, each on their own device. One of you makes a room and sends its code',
     },
     {
-      name: 'practice', choice: 'practice', words: [['Practice', '#ffd86a']], about: 'As many laps as you like, with boost from the start. Records do not count',
-      livery: { shell: '#2fae5f', stripe: '#fff3c4', suit: '#176b3c', visor: '#ffd86a' },
+      name: 'practice', choice: 'practice', title: 'Practice', about: 'As many laps as you like, with boost from the start. Records do not count',
     },
     {
-      name: 'editor', choice: 'editor', words: [['Course', '#ff9d3a'], ['Editor', '#37e8ff']], about: 'Make your own courses, starting from a generated one, and race on them',
-      livery: { shell: '#1f9db5', stripe: '#ff9d3a', suit: '#12606f', visor: '#ffe08a' },
+      name: 'editor', choice: 'editor', title: 'Course Editor', about: 'Make your own courses, starting from a generated one, and race on them',
     },
     {
-      name: 'yard', choice: 'yard', words: [['Ship', '#ffe14a'], ['Builder', '#ff5b3a']], about: 'Build your own ships out of parts, paint them, and race them in any mode',
-      livery: { shell: '#d9441f', stripe: '#ffe14a', suit: '#5a2314', visor: '#7df0ff' },
+      name: 'yard', choice: 'yard', title: 'Ship Builder', about: 'Build your own ships out of parts, paint them, and race them in any mode',
     },
     {
-      name: 'options', choice: 'options', words: [['Options', '#6f8cff']], about: 'Volume, camera, frame rate and controls',
-      livery: { shell: '#ffb01f', stripe: '#1f2740', suit: '#d9680f', visor: '#6f8cff' },
+      name: 'options', choice: 'options', title: 'Options', about: 'Volume, camera, frame rate and controls',
     },
   ],
 ];
-
-const lettersOf = (words: Board['words']): string => (words.length === 1
-  ? neonWord(...words[0], { x: 120, y: 54, width: 146, height: 66 })
-  : neonWord(...words[0], { x: 120, y: 32, width: 142, height: 56 }) + neonWord(...words[1], { x: 120, y: 108, width: 118, height: 36 }));
 
 /** Las medidas del dibujo, para colocar sus dos lienzos en el cartel desde la hoja de estilo. */
 const SHAPE = { wide: BOARD.left + BOARD.right, tall: BOARD.top + BOARD.bottom } as const;
@@ -96,7 +78,7 @@ export class ModeMenu {
       return row.map((board, c) => {
         const element = document.createElement('button');
         element.className = 'board';
-        element.ariaLabel = board.words.map(([word]) => word).join(' ');
+        element.ariaLabel = board.title;
         element.addEventListener('pointermove', () => this.select(r, c));
         element.addEventListener('click', () => { this.select(r, c); this.accept(); });
         line.append(element);
@@ -109,7 +91,7 @@ export class ModeMenu {
     this.refresh();
   }
 
-  /** Monta los carteles la primera vez que se pide, con los dibujos del jugador; los que falten se dibujan aquí. La letra de los rótulos ya tiene que estar cargada. */
+  /** Monta los carteles la primera vez que se pide. La letra de los rótulos ya tiene que estar cargada. */
   async load(): Promise<void> {
     if (this.loading) return;
     this.loading = true;
@@ -129,7 +111,7 @@ export class ModeMenu {
       art.light.className = 'light';
       element.classList.add('drawn');
       element.append(art.figure, art.light);
-    } else element.innerHTML = signHolder(board.livery, lettersOf(board.words), `sign-${board.name}`);
+    } else element.textContent = board.title;
   }
 
   set visible(visible: boolean) { this.root.hidden = !visible; }

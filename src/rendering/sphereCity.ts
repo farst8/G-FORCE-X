@@ -5,6 +5,7 @@ import type { Living } from './cityLife';
 import { MeshBuilder, mixedMaterial } from './meshBuilder';
 import { Vec3 } from '../math/vec3';
 import { standBox } from './islands';
+import { TYPEFACE } from '../hud/typeface';
 
 const W = 2048;
 const H = 1024;
@@ -39,7 +40,7 @@ function lights(name: string): THREE.CanvasTexture {
     g.fillStyle = band;
     g.fillRect(0, H / 2 - 52, W, 104);
     g.fillStyle = '#e6dcff';
-    g.font = '900 74px system-ui, sans-serif';
+    g.font = `900 74px ${TYPEFACE}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     for (let k = 0; k < 3; k++) g.fillText(name, ((k + 0.5) / 3) * W, H / 2 + 4, W / 3 - 60);

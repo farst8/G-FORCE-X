@@ -136,7 +136,7 @@ afterEach(() => {
 
 const SHELF: CourseShelf = { allows: (course) => ['metro', 'marea'].includes(course), originals: () => '', write: () => null, read: () => false };
 const TERMS: Terms = { course: 'metro', difficulty: 1, physics: 0, rivals: true, scenery: 0 };
-const pilotOf = (i: number): NetPilot => ({ name: `P${i}`, ship: FLEET[i], livery: 0, engine: 0.5 });
+const pilotOf = (i: number): NetPilot => ({ name: `P${i}`, ship: FLEET[i % FLEET.length], livery: 0, engine: 0.5 });
 
 /** Alguien que entra en la sala, y lo que le va pasando. */
 function enter(i: number, opener = false, version = '1') {

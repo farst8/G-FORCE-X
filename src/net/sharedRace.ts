@@ -5,7 +5,6 @@ import type { Vehicle } from '../physics/vehicle';
 import type { Race, RaceEvent, RaceView } from '../race/race';
 import type { Racer } from '../race/racer';
 import type { Placed } from '../race/standings';
-import { pilotName } from '../race/roster';
 import { arrivalsOf } from '../race/standings';
 import type { Track } from '../track/track';
 import { Memento } from './memento';
@@ -107,7 +106,7 @@ export abstract class SharedRace implements RaceView {
   get clock(): number { return this.race.clock; }
   get started(): boolean { return this.race.started; }
   get left(): number { return this.race.left; }
-  nameOf(id: number): string { return id === 0 ? 'You' : this.names[this.real[id]] || pilotName(id, this.players); }
+  nameOf(id: number): string { return id === 0 ? 'You' : this.names[this.real[id]] || this.race.nameOf(id); }
   gap(from: Vehicle, to: Vehicle): number { return this.race.gap(from, to); }
 
   /** El número que tiene aquí un jugador de la carrera. */

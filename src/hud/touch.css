@@ -6,7 +6,7 @@ html { touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 
 .stage { touch-action: none; }
 
 /* El tamaño de un botón es el de la yema del pulgar, quepa lo que quepa en la pantalla. */
-.touchpad { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; color: #fff; font: 800 12px/1 system-ui, sans-serif;
+.touchpad { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; color: #fff; font: 800 12px/1 G-Force, system-ui, sans-serif;
   --u: clamp(52px, 17.5dvh, 78px); --gap: 9px; --side: max(14px, env(safe-area-inset-right)); --foot: max(12px, env(safe-area-inset-bottom)); }
 .touchpad > * { pointer-events: none; }
 .touchpad.watch > * { display: none; }
@@ -36,7 +36,7 @@ html { touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 
 .halt { position: absolute; right: var(--side); top: max(8px, env(safe-area-inset-top)); width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(90deg, transparent 13px, #fff 13px 18px, transparent 18px 22px, #fff 22px 27px, transparent 27px) center / 100% 15px no-repeat, #0b0f1e80; box-shadow: inset 0 0 0 2px #ffffff5c; }
 
 /* En los menús, volver y seguir. */
-:is(.touchback, .touchgo) { position: fixed; z-index: 4; box-sizing: border-box; border: 0; font: 700 16px/1 system-ui, sans-serif; cursor: pointer; }
+:is(.touchback, .touchgo) { position: fixed; z-index: 4; box-sizing: border-box; border: 0; font: 700 16px/1 G-Force, system-ui, sans-serif; cursor: pointer; }
 .touchback { right: max(12px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); height: 40px; padding: 0 16px 0 10px; background: #0b0f1ee6; box-shadow: inset 0 0 0 2px #3a4672; color: #fff; }
 .touchback::before { content: '‹'; margin-right: 7px; font-size: 25px; line-height: 0.6; vertical-align: -2px; color: #ffc61a; }
 .touchgo { right: max(16px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); min-width: 148px; height: 46px; padding: 0 24px; background: #ffc61a; color: #12151f; font-size: 18px; }
@@ -60,10 +60,10 @@ html { touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 
 .touch .help table.fingers { display: table; } .touch .help p.fingers { display: block; margin-top: 10px; color: #c6cde0; font-weight: 500; }
 
 /* Casilla de escribir. La letra no baja de 16 px: con menos, un iPhone acerca la página entera. */
-.typebox { position: fixed; inset: 0; z-index: 6; background: #04050fe0; font: 600 16px/1.2 system-ui, sans-serif; color: #fff; }
+.typebox { position: fixed; inset: 0; z-index: 6; background: #04050fe0; font: 600 16px/1.2 G-Force, system-ui, sans-serif; color: #fff; }
 .typebox form { display: grid; grid-template-columns: 1fr auto auto; gap: 8px 10px; padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 14px max(16px, env(safe-area-inset-left)); background: #0b0f1e; }
 .typebox label { grid-column: 1 / 4; }
-.typebox input { min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border: 2px solid #3a4672; border-radius: 0; background: #04050f; color: #fff; font: 700 20px/1 system-ui, sans-serif; -webkit-user-select: text; user-select: text; }
+.typebox input { min-width: 0; height: 44px; box-sizing: border-box; padding: 0 12px; border: 2px solid #3a4672; border-radius: 0; background: #04050f; color: #fff; font: 700 20px/1 G-Force, system-ui, sans-serif; -webkit-user-select: text; user-select: text; }
 .typebox input:focus { outline: none; border-color: #ffc61a; }
 .typebox button { height: 44px; padding: 0 18px; border: 0; background: #1d2647; color: #fff; font: inherit; font-weight: 700; }
 .typebox button[type="submit"] { background: #ffc61a; color: #12151f; }
@@ -72,7 +72,7 @@ html { touch-action: none; overscroll-behavior: none; -webkit-text-size-adjust: 
 /* De pie no cabe nada: se pide que lo tumben. */
 .turn { display: none; }
 @media (orientation: portrait) {
-  .touch .turn { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 22px; background: #04050ff2; color: #fff; font: 700 21px/1.3 system-ui, sans-serif; text-align: center; }
+  .touch .turn { position: fixed; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 22px; background: #04050ff2; color: #fff; font: 700 21px/1.3 G-Force, system-ui, sans-serif; text-align: center; }
   .touch:has(.typebox) .turn { display: none; }
 }
 .turn svg { width: 128px; height: 128px; color: #ffc61a; }

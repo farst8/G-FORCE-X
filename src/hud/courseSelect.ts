@@ -5,6 +5,7 @@ import { codeOf, generatedCourse } from '../game/generatedCourses';
 import type { GeneratorLog } from '../game/generatorLog';
 import { marksOf } from '../game/marks';
 import { originalCourses, originalIndexOf } from '../game/originalCourses';
+import { inForce } from '../game/originalOptions';
 import { ownCourses, ownIdOf, ownSpec } from '../game/ownCourses';
 import type { Plan } from '../game/modes';
 import { formatTime } from '../game/records';
@@ -304,7 +305,7 @@ export class CourseSelect {
     const { door, course } = this;
     if (door || !course || this.plan.online) return null;
     if (this.plan.mode !== 'trial') return { label: 'Rivals', key: 'difficulty', values: DIFFICULTIES.map(({ name }) => name) };
-    const { best } = marksOf(course, RULES[this.settings.physics]).ghosts;
+    const { best } = marksOf(course, RULES[inForce(this.settings).physics]).ghosts;
     return best ? { label: 'Ghost', key: 'ghost', values: [formatTime(best.steps), GHOSTS[1]] } : null;
   }
 
@@ -326,7 +327,7 @@ export class CourseSelect {
     this.star.show(name, door ? null : course);
     this.about.textContent = about;
     const facts: Array<readonly [string, string]> = [...door?.facts(course) ?? []];
-    if (!door && course) facts.push(['Length', `${modelOf(course).kilometres.toFixed(1)} km`], ...recordFacts(course, settings, plan.mode));
+    if (!door && course) facts.push(['Length', `${modelOf(course).kilometres.toFixed(1)} km`], ...recordFacts(course, inForce(settings), plan.mode));
     this.model.hidden = course === null;
     this.facts.replaceChildren(...facts.map(([label, value]) => {
       const pair = document.createElement('div');

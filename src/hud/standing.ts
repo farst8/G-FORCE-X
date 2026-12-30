@@ -41,7 +41,7 @@ export class Standing {
   }
 
   open({ cup, players, round, table }: { readonly cup: Championship['cup']; readonly players: number; readonly round: number; readonly table: readonly Row[] }): void {
-    const { pilots } = this.settings;
+    const pilots = this.settings.pilots.slice(0, players), ships = pilots.map(({ ship }) => ship);
     paintCrest(this.crest, kindOf(cup));
     this.title.textContent = cup.name;
     this.round.textContent = round < cup.courses.length ? `Overall after race ${round} of ${cup.courses.length}` : 'Final standings';
@@ -49,8 +49,8 @@ export class Standing {
     this.lines = table.map((row) => {
       const element = document.createElement('li'), [rank, points] = ['rank', 'points'].map((className) => Object.assign(document.createElement('b'), { className }));
       const move = Object.assign(document.createElement('span'), { className: `move ${row.climbed > 0 ? 'up' : row.climbed < 0 ? 'down' : ''}`, textContent: row.climbed === 0 ? '' : String(Math.abs(row.climbed)) });
-      const face = Object.assign(document.createElement('span'), { className: 'face', innerHTML: portrait(row.id, pilots.slice(0, players), this.paints) });
-      element.append(rank, face, Object.assign(document.createElement('span'), { className: 'name', textContent: pilotName(row.id, players) }), move, points,
+      const face = Object.assign(document.createElement('span'), { className: 'face', innerHTML: portrait(row.id, pilots, this.paints) });
+      element.append(rank, face, Object.assign(document.createElement('span'), { className: 'name', textContent: pilotName(row.id, ships) }), move, points,
         Object.assign(document.createElement('span'), { className: 'gained', textContent: row.gained > 0 ? `+${row.gained}` : '' }));
       if (row.id < players) element.className = players > 1 ? `you p${row.id + 1}` : 'you';
       return { row, element, points, rank };

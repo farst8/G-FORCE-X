@@ -2,7 +2,7 @@
 
 Todo lo que hace el juego, con detalle. La presentación, en inglés, está en el [README](../README.md).
 
-**Jugar:** en la web, o abriendo con doble clic (Chrome o Firefox) el `index.html` que sale en la carpeta del juego al generarlo. No hace falta instalar nada.
+**Jugar:** en la web, o abriendo con doble clic (Chrome o Firefox) el `G-FORCE X.html` que sale en la carpeta del juego al generarlo. No hace falta instalar nada.
 
 **Desarrollo** (Node 20.19 o superior):
 
@@ -10,12 +10,12 @@ Todo lo que hace el juego, con detalle. La presentación, en inglés, está en e
 npm install
 npm run dev     # servidor con recarga
 npm test        # física, pista, cámara, carreras completas y sonido
-npm run build   # vuelve a generar index.html
+npm run build   # vuelve a generar "G-FORCE X.html"
 ```
 
 `src/index.html` es solo la plantilla de desarrollo: no se abre directamente.
 
-**Portada y menú:** la portada enseña la ilustración `Rotulos/Inicio menu.jpeg` del jugador, si la hay, y toca `01. Title`; Start (o A, Intro o un
+**Portada y menú:** la portada enseña la ilustración `Rotulos/G-Force-X Main.jpeg` del jugador (o `Inicio menu.jpeg`, si no está esa) y, sin ellas, el nombre del juego. Toca `01. Title`; Start (o A, Intro o un
 clic) no vale hasta que ha sonado la primera frase, unos cuatro segundos. En el menú se elige con la cruceta, la palanca, las flechas o el ratón;
 B o Esc vuelve atrás. El orden es siempre el mismo: menú, nave, pista y carrera. Ninguna de esas pantallas carga un circuito: se construye al
 elegirlo, y si se repite en el mismo ya está listo.
@@ -34,11 +34,10 @@ tirones y <kbd>L</kbd> copia su registro para poder mandarlo. Los niveles están
 - **Imagen:** con Graphics en *Automatic* empieza según el teléfono y baja la resolución, el suavizado o los reflejos si no llega a 60 imágenes por segundo; si bajar no
   sirve (porque el teléfono está ahorrando batería), devuelve lo quitado. *High*, *Medium* y *Low* la dejan fija.
 - **Menús:** el primer toque señala una nave, una pista o una copa, y el segundo, o el botón de abajo a la derecha, sigue. Con el dedo se gira la nave, y en el editor dos dedos acercan y corren el plano.
-- **Vibración:** vibra el teléfono con los golpes. Los iPhone no dejan que lo haga una web. El aviso de adherencia, en el teléfono, solo puede ir por sonido: Options, *Grip warning*, *Warn me with*, *Sound*.
+- **Vibración:** vibra el teléfono con los golpes. Los iPhone no dejan que lo haga una web. El aviso de adherencia, en el teléfono, solo puede ir por sonido, que es como viene.
 - **Pantalla completa:** en Android, sola al primer toque (Options, Full screen). En un iPhone hay que añadirlo a la pantalla de inicio: Compartir, Añadir a pantalla de inicio. En los iPhone el
   volumen de la música tampoco se puede cambiar desde una web: solo quitarla.
-- **Tu pack:** copia la carpeta al teléfono y elígela en Options, Your own pack. Si el navegador no abre carpetas (Samsung Internet, por ejemplo), *Choose the files* coge los archivos sueltos y los coloca
-  por su nombre.
+- **Tu pack:** copia `pack.zip` al teléfono y elígelo en Options, Load pack. *Choose the files* coge, si hace falta, los archivos sueltos y los coloca por su nombre.
 - **Código:** `src/input/touch.ts` (lo que se toca), `src/input/knock.ts` (el golpecito), `src/hud/touchPad.ts` y `touchBar.ts` (lo que se ve), `src/hud/small.css` (pantallas bajas) y `src/rendering/quality.ts` (nivel gráfico).
 
 **Idioma:** todo lo que se ve en el juego está en inglés, también los nombres de las naves y de las pistas (en las tablas de abajo va entre
@@ -76,7 +75,7 @@ pista que toca y el ajuste de la nave; al final, el podio.
   cuatro abiertas desde el principio.
 - **Copas nuestras:** dieciocho pistas hechas a mano, seis en cada una. *Titan Cup* (Blue Tide, Neon Eight, Silent Ribbon, Scarlet Canyon, Abyss Leap y Dark Mainframe), *Spade Cup*
   (Midnight Metro, Hourglass Dunes, Broken Causeway, Twin Helix, Ember Caldera y Catapult Bay) y *Jade Cup*, la de la selva (Canopy Run, Thunder Falls, Serpent Temple, Firefly Hollow,
-  Monsoon Flume y Worldroot). Titan's Hand, Leviathan Bones, Starwheel,
+  Monsoon Flume y Worldroot). Leviathan Bones, Starwheel,
   Vortex Spire, Skyfall Abyss, Dragon Gate y Circus Maximus no están en ninguna: se corren sueltas.
 - **Cambiar sus pistas:** están en una lista en `src/game/cups.ts`; hay que volver a generar el juego con `npm run build`. Al cambiarla, la copa a medias se pierde.
 
@@ -157,6 +156,8 @@ guarda solo.
 - **Probarla:** *Test drive* (Y, o G) sale a dar vueltas en solitario por Midnight Metro, con el boost abierto; desde la pausa se vuelve al banco. *Undo* (X, o U) deshace, y con la tecla Y se rehace.
 - **Compartirla:** cada nave cabe en un código de 32 letras y números; los de antes, también los de 24, siguen valiendo. *Copy its code* lo copia con el nombre delante y *Enter a code* lo lee, aunque se pegue el mensaje entero. Un código que se salte los puntos no vale.
 - **En las carreras** son una más: en copas, contrarreloj, a pantalla partida y online, donde la otra persona la ve tal como es. Un fantasma guarda la nave con la que se hizo, aunque luego la cambies o la borres.
+- **Ver las naves:** *Look at the ships* enseña las 30 del juego, las mismas como en el original si está el cartucho cargado (*Original*) y las tuyas (*My ships*). A abre la señalada a toda pantalla: la palanca derecha, el ratón o el dedo
+  la giran, arriba y abajo o la rueda la acercan, L y R (Q y E) le cambian el color, A enciende el boost, Y (G) pasa de la Mk II a la original e izquierda y derecha van a la siguiente.
 - **Código:** `src/shipyard` (catálogo, planos, códigos y flota), `src/rendering/shipyard` (las piezas) y `src/hud/yardScreen.ts` con `src/hud/yard` (la pantalla). En `catalogue.ts` y `blueprint.ts` están los kilos y los
   puntos. Las piezas nuevas se añaden al final de su lista, porque el orden va en los códigos; para quitar alguna hace falta otra versión del código, con la tabla de qué queda en su lugar (`moved`).
 
@@ -168,12 +169,53 @@ Con A se corre y con B se vuelve atrás. También se llega desde la pausa y desd
 **Elegir pista:** arriba y abajo cambian de pista y enseñan su maqueta, su longitud y tus marcas; en rosa van las zonas de energía y en amarillo los paneles.
 Izquierda y derecha cambian la dificultad de los rivales o, en Time Attack, si se corre contra el fantasma. Start enseña los controles.
 
-**Niveles de los rivales:** Novice, Standard, Expert y Master, los cuatro del original. Master es el que hasta ahora se llamaba Expert, con los mismos rivales; sus
-récords y copas siguen con él. El Expert nuevo queda entre Standard y Master, algo más cerca de Master: gana la carrera unos 5 segundos antes que Standard, y
-Master, unos 9 o 10.
+**Niveles de los rivales:** Novice, Standard, Expert y Master, los cuatro del original. Master es el que se llamó Expert al principio; sus récords y copas siguen
+con él. El ritmo está puesto pista por pista con los récords y fantasmas de quien juega: el mejor rival tarda más que su mejor carrera alrededor de un 4 % en Master, un
+7 % en Expert, un 14 % en Standard y un 27 % en Novice.
 
-Las letras y los pesos son los del original siempre que hay original: 30 naves llevan los datos de las 30 de F-Zero X, 11 los de las que añadió
-F-Zero GX y las cuatro primeras, que no salen de ninguna, unos nuestros en la misma escala. Las cinco últimas siguen láminas del jugador, con las letras y los pesos que traen. Entre paréntesis, el nombre en español.
+**Cómo corren:** los rivales usan las bandas de salto para atajar por el aire, más cuanto más alto es el nivel y mejor su puesto, también en Mute City 3 del
+cartucho. Si van justos de energía y el atajo se salta la recarga, van por el asfalto; si les falta velocidad, gastan boost para llegar. Nadie clava todas sus
+vueltas. Su ajuste de motor se acerca al tuyo más o menos la mitad del camino: si lo llevas en aceleración, ellos también tiran hacia ahí. En Death Race llevan el
+suyo.
+
+Se eligen **las 30 naves del original**, en su versión Mk II y en el orden de su pantalla de selección, que es en el que se iban consiguiendo, de seis en seis; aquí están todas desde el
+principio. Detrás salen las que hayas hecho tú. Las letras y los pesos son los del original. En la parrilla no se repite ninguna: los rivales llevan las que no lleva ningún jugador. Entre paréntesis, el nombre en español.
+
+| Nave | Datos de | Cuerpo, turbo, agarre | Peso | Cómo es |
+| --- | --- | --- | --- | --- |
+| Marlin (Marlín) | F-Zero X, n.º 7 | B, C, B | 1260 | Cuña azul con cabina larga, collar de cobre y dos aletas altas a franjas |
+| Hawksbill (Carey) | F-Zero X, n.º 3 | D, A, D | 1420 | Casco amarillo, bajo y ancho, con dos puntas a proa y alerón de cajón |
+| Scarab (Escarabajo) | F-Zero X, n.º 6 | B, B, C | 1620 | Caparazón verde y dorado con un cañón propulsor a la espalda |
+| Salamander (Salamandra) | F-Zero X, n.º 5 | A, D, B | 1960 | Lancha rosa con llamas y una aleta torcida |
+| Ermine (Armiño) | F-Zero X, n.º 2 | C, C, A | 1150 | Cápsula blanca entre dos bloques motores malva y alerón delantero |
+| Cardinal (Cardenal) | F-Zero X, n.º 1 | E, A, C | 1330 | Dardo rojo de morro plano, cabina atrás y tres derivas con filo naranja |
+| Ocelot (Ocelote) | F-Zero X, n.º 4 | B, D, A | 1780 | Piel de tigre sobre chapa atornillada |
+| Coral Snake (Coralillo) | F-Zero X, n.º 8 | B, B, C | 990 | Roja, con dos colmillos anillados por delante de las alas |
+| Bunker (Búnker) | F-Zero X, n.º 29 | A, B, E | 2220 | Furgón blindado de planchas remachadas y motor de hierro |
+| Hippo (Hipopótamo) | F-Zero X, n.º 9 | E, A, D | 1870 | Caja violeta sobre dos patines anchos |
+| Stag Beetle (Ciervo volante) | F-Zero X, n.º 15 | B, D, A | 1520 | Verde militar con dos mandíbulas de acero |
+| Ibex (Íbice) | F-Zero X, n.º 11 | B, B, C | 1490 | Oro viejo, con dos cascos remachados, cuernos hacia atrás y un solo reactor |
+| Panther (Pantera) | F-Zero X, n.º 23 | B, A, E | 1530 | Casi negra, con cuatro rayos amarillos y una garra en cada esquina |
+| Gemini (Géminis) | F-Zero X, n.º 22 | E, A, C | 780 | Dos agujas gemelas unidas por una pasarela, cada una con su cabina |
+| Water Strider (Zapatero) | F-Zero X, n.º 26 | D, A, D | 900 | Dos patines larguísimos y una cabina en gota entre ellos |
+| Jackal (Chacal) | F-Zero X, n.º 21 | E, B, B | 1140 | Hermano del Fox con dos cajones de empuje en vez de alas |
+| Rooster (Gallo) | F-Zero X, n.º 25 | B, A, E | 1170 | Deportivo rojo con el morro en llamas y un parabrisas enorme |
+| Badger (Tejón) | F-Zero X, n.º 14 | B, D, A | 1050 | Coche de carreras sin ruedas, azul con franja amarilla y alerón doble |
+| Heron (Garza) | F-Zero X, n.º 10 | E, B, B | 1390 | Caza de combate gris, de morro largo y con dos alerones verticales en las puntas de las alas |
+| Barracuda | F-Zero X, n.º 13 | E, A, C | 1620 | Azul noche con rayos y una cola de tres planos |
+| Armadillo | F-Zero X, n.º 24 | A, C, C | 2110 | Casco naranja en forma de almendra con cuatro lomos en cuña |
+| Fox (Zorro) | F-Zero X, n.º 20 | E, B, B | 860 | Granate, de morro largo y alas en delta |
+| Axolotl (Ajolote) | F-Zero X, n.º 12 | B, C, B | 1010 | Medio disco verde agua con el cuerpo rosa y un arco por alerón |
+| Kingfisher (Martín pescador) | F-Zero X, n.º 28 | E, B, B | 1780 | Dardo turquesa entre dos motores largos con anillas naranja |
+| Narwhal (Narval) | F-Zero X, n.º 19 | C, C, A | 910 | Casco panzudo azul con dos derivas largas como colmillos |
+| Lobster (Bogavante) | F-Zero X, n.º 27 | C, A, D | 950 | Verde, con cabina entre dos pinzas y un brazo largo a cada lado |
+| Osprey (Águila pescadora) | F-Zero X, n.º 18 | C, C, A | 1460 | Caza verde petróleo de lomo amarillo, boca pintada y tres derivas |
+| Chameleon (Camaleón) | F-Zero X, n.º 17 | A, B, D | 2060 | Blindado de camuflaje, bajo y muy ancho |
+| Raven (Cuervo) | F-Zero X, n.º 30 | A, E, A | 2340 | Carbón con dos picos de acero y la cabina verde |
+| Hammerhead (Pez martillo) | F-Zero X, n.º 16 | C, A, D | 1010 | Azul con costillas blancas y una plancha en flecha en cada punta |
+
+Otras 20 están **guardadas**: no se eligen ni las lleva ningún rival, pero siguen en el código con su ficha y su modelo. Para que una vuelva basta con poner su número en `FLEET`
+(`src/race/roster.ts`). Lo que se hubiera guardado con una de ellas, como un fantasma o una copa a medias, sale con el Marlin. Once llevan las letras de F-Zero GX, cuatro son nuestras y cinco siguen láminas del jugador.
 
 | Nave | Datos de | Cuerpo, turbo, agarre | Peso | Cómo es |
 | --- | --- | --- | --- | --- |
@@ -181,47 +223,17 @@ F-Zero GX y las cuatro primeras, que no salen de ninguna, unos nuestros en la mi
 | Mastiff (Mastín) | propios | A, C, D | 2100 | Rápida y pesada: la que más pega, la que antes derrapa |
 | Manta | propios | B, D, A | 1560 | Ala volante con seis escapes en ranura: mucho agarre para su peso, poco turbo |
 | Stinger (Aguijón) | propios | D, B, E | 1720 | Dragster de un solo reactor: la que más corre en recta, la que peor gira |
-| Marlin (Marlín) | F-Zero X, n.º 7 | B, C, B | 1260 | Cuña azul con cabina larga, collar de cobre y dos aletas altas a franjas |
-| Hawksbill (Carey) | F-Zero X, n.º 3 | D, A, D | 1420 | Casco amarillo, bajo y ancho, con dos puntas a proa y alerón de cajón |
-| Ermine (Armiño) | F-Zero X, n.º 2 | C, C, A | 1150 | Cápsula blanca entre dos bloques motores malva y alerón delantero |
-| Heron (Garza) | F-Zero X, n.º 10 | E, B, B | 1390 | Caza de combate gris, de morro largo y con dos alerones verticales en las puntas de las alas |
-| Ibex (Íbice) | F-Zero X, n.º 11 | B, B, C | 1490 | Oro viejo, con dos cascos remachados, cuernos hacia atrás y un solo reactor |
 | Mantis | F-Zero GX, n.º 33 | C, C, A | 1100 | Bloque rosa con tres módulos de cristal entre dos hoces de acero |
-| Gemini (Géminis) | F-Zero X, n.º 22 | E, A, C | 780 | Dos agujas gemelas unidas por una pasarela, cada una con su cabina |
-| Armadillo | F-Zero X, n.º 24 | A, C, C | 2110 | Casco naranja en forma de almendra con cuatro lomos en cuña |
-| Lobster (Bogavante) | F-Zero X, n.º 27 | C, A, D | 950 | Verde, con cabina entre dos pinzas y un brazo largo a cada lado |
 | Carnival (Verbena) | F-Zero GX, n.º 38 | B, D, B | 1280 | Taxi volador amarillo, con cúpula de cristal, dos aletas y ribete de cuadros |
-| Bunker (Búnker) | F-Zero X, n.º 29 | A, B, E | 2220 | Furgón blindado de planchas remachadas y motor de hierro |
 | Noctule (Nóctula) | F-Zero GX, n.º 00 | A, B, D | 2080 | Murciélago morado de alas plegadas, garras y cresta larga |
 | Macaw (Guacamaya) | F-Zero GX, n.º 40 | B, B, C | 1080 | Ave de combate roja de cuatro alas y dos motores a la espalda |
 | Blue Shark (Tintorera) | F-Zero GX, n.º 31 | A, B, E | 2490 | Escualo azul de dos cabezas y tres motores |
 | Porpoise (Marsopa) | F-Zero GX, n.º 32 | E, A, C | 900 | Pico larguísimo con el motor en la cola |
-| Scarab (Escarabajo) | F-Zero X, n.º 6 | B, B, C | 1620 | Caparazón verde y dorado con un cañón propulsor a la espalda |
-| Salamander (Salamandra) | F-Zero X, n.º 5 | A, D, B | 1960 | Lancha rosa con llamas y una aleta torcida |
 | Barn Owl (Lechuza) | F-Zero GX, n.º 34 | B, A, E | 1330 | Ala volante blanca de filos lila |
-| Ocelot (Ocelote) | F-Zero X, n.º 4 | B, D, A | 1780 | Piel de tigre sobre chapa atornillada |
-| Coral Snake (Coralillo) | F-Zero X, n.º 8 | B, B, C | 990 | Roja, con dos colmillos anillados por delante de las alas |
-| Hippo (Hipopótamo) | F-Zero X, n.º 9 | E, A, D | 1870 | Caja violeta sobre dos patines anchos |
-| Cardinal (Cardenal) | F-Zero X, n.º 1 | E, A, C | 1330 | Dardo rojo de morro plano, cabina atrás y tres derivas con filo naranja |
-| Axolotl (Ajolote) | F-Zero X, n.º 12 | B, C, B | 1010 | Medio disco verde agua con el cuerpo rosa y un arco por alerón |
-| Barracuda | F-Zero X, n.º 13 | E, A, C | 1620 | Azul noche con rayos y una cola de tres planos |
-| Badger (Tejón) | F-Zero X, n.º 14 | B, D, A | 1050 | Coche de carreras sin ruedas, azul con franja amarilla y alerón doble |
-| Stag Beetle (Ciervo volante) | F-Zero X, n.º 15 | B, D, A | 1520 | Verde militar con dos mandíbulas de acero |
-| Hammerhead (Pez martillo) | F-Zero X, n.º 16 | C, A, D | 1010 | Azul con costillas blancas y una plancha en flecha en cada punta |
-| Chameleon (Camaleón) | F-Zero X, n.º 17 | A, B, D | 2060 | Blindado de camuflaje, bajo y muy ancho |
-| Osprey (Águila pescadora) | F-Zero X, n.º 18 | C, C, A | 1460 | Caza verde petróleo de lomo amarillo, boca pintada y tres derivas |
-| Narwhal (Narval) | F-Zero X, n.º 19 | C, C, A | 910 | Casco panzudo azul con dos derivas largas como colmillos |
-| Fox (Zorro) | F-Zero X, n.º 20 | E, B, B | 860 | Granate, de morro largo y alas en delta |
-| Jackal (Chacal) | F-Zero X, n.º 21 | E, B, B | 1140 | Hermano del Fox con dos cajones de empuje en vez de alas |
-| Panther (Pantera) | F-Zero X, n.º 23 | B, A, E | 1530 | Casi negra, con cuatro rayos amarillos y una garra en cada esquina |
 | Hamster (Hámster) | F-Zero GX, n.º 35 | D, A, D | 880 | Cápsula corta blanca y tostada con un solo motor |
 | Viper (Víbora) | F-Zero GX, n.º 36 | B, C, B | 1630 | Lima y naranja, con el cuerpo trenzado y dos cohetes |
-| Rooster (Gallo) | F-Zero X, n.º 25 | B, A, E | 1170 | Deportivo rojo con el morro en llamas y un parabrisas enorme |
-| Water Strider (Zapatero) | F-Zero X, n.º 26 | D, A, D | 900 | Dos patines larguísimos y una cabina en gota entre ellos |
-| Kingfisher (Martín pescador) | F-Zero X, n.º 28 | E, B, B | 1780 | Dardo turquesa entre dos motores largos con anillas naranja |
 | Pufferfish (Pez globo) | F-Zero GX, n.º 37 | D, B, A | 1414 | Flotador rosa con una burbuja blanca y dos motores |
 | Hermit Crab (Cangrejo ermitaño) | F-Zero GX, n.º 39 | A, D, B | 999 | Chasis gris con corazas verdes, torreta, antena y motores apilados |
-| Raven (Cuervo) | F-Zero X, n.º 30 | A, E, A | 2340 | Carbón con dos picos de acero y la cabina verde |
 | Storm Manta (Manta de la Tormenta) | diseño del jugador, n.º 34 | D, B, A | 1180 | Raya azul y plata con aletas verde azulado y dos reactores enormes en los costados |
 | Quantum Speeder (Velocista Cuántico) | diseño del jugador, n.º 47 | B, B, A | 1280 | Dos cascos blancos de bandas celestes con la cabina colgada entre ellos |
 | Rotor Disc (Disco Rotor) | diseño del jugador, n.º 48 | B, B, A | 1420 | Anillo volador azul acero con cuatro rotores, burbuja delantera y filos naranja |
@@ -236,7 +248,6 @@ F-Zero GX y las cuatro primeras, que no salen de ninguna, unos nuestros en la mi
 | Neon Eight (Ocho de Neón) | Homenaje al ocho de Mute City: dos lóbulos que se cruzan a distinta altura, un looping y un salto antes de meta |
 | Scarlet Canyon (Cañón Escarlata) | Homenaje a Red Canyon como montaña rusa, al atardecer: caídas de casi cuatro mil unidades, tres saltos encadenados, espiral que pasa por debajo de sí misma, looping en el fondo y horquillas que piden derrapar con L/R o soltar gas. Las cuestas frenan al subir y empujan al bajar |
 | Abyss Leap (Salto al Abismo) | Homenaje a Jumps of Doom: por las azoteas de la ciudad, con bandas verdes que lanzan la nave por el aire y tres atajos de una orilla a otra; quien llega sin la velocidad o la puntería justas cae al vacío |
-| Titan's Hand (Mano del Titán) | Homenaje a Big Hand: el contorno de una mano abierta alrededor de un coloso mecánico caído en un lago helado, bajo la aurora. Llana de principio a fin, sin peraltes: una horquilla en cada yema y otra entre dedo y dedo, y cinco de las nueve, como la muñeca, no tienen muros. A todo gas y sin L o R, ahí se cae al lago. No está en ninguna copa. Es la única de esta lista con **hielo**, que desliza (la nave gira pero el rumbo no cambia, y L y R casi no empujan), y con **barro**, que frena |
 | Catapult Bay (Bahía Catapulta) | Homenaje a Port Town (High Jump), en un puerto espacial de noche: una primera sección estrecha y cuesta abajo, con una chicane de dos ángulos casi rectos y tres horquillas, y una rampa de 30 grados en la que solo caben tres naves en paralelo, con 16 turbos seguidos. Se despega a unos 1.100 km/h y a 360 metros de altura (con el morro un poco bajo se llega antes y más rápido), se cae en una explanada y espera una curva a izquierdas enorme, la única con peralte, que se pasa entre 1.250 y 1.350 km/h; más deprisa, o girando de más, se derrapa. La recarga está a los dos lados de la recta de vuelta |
 | Dark Mainframe (Ordenador Central) | Doce ángulos completamente rectos y todo llano, sin un solo peralte: una espiral cuadrada alrededor de un procesador del tamaño de un barrio, un túnel que pasa por debajo de ella y una escalera de esquinas seguidas. En cada esquina hay que derrapar con L o R, o soltar gas. Dos zonas de energía y dos tramos sin muros |
 | Hourglass Dunes (Dunas del Reloj) | Un reloj de arena, en el dibujo y en la anchura: la calzada se abre hasta que caben veinte naves y se cierra hasta tres. Los turbos van por fuera y la energía, por dentro, en tres zonas. Se cae por el primer cuello, cuesta abajo y con un turbo a la entrada, y se vuelve a subir por el otro, que no tiene muros. Solo está peraltada la curva grande de abajo |
@@ -256,7 +267,7 @@ F-Zero GX y las cuatro primeras, que no salen de ninguna, unos nuestros en la mi
 | Dragon Gate (Puerta del Dragón) | Todo llano, sin un solo peralte y con las veintiocho esquinas a escuadra, sobre una ciudad de noche. Siete bandas de salto que ocupan solo un lado de la calzada, así que cada vuelta se elige. Dos cortan un quiebro en diagonal. Tres van seguidas, cada una con su almena: la primera cae en el carril de la siguiente, y quien llega a más de 1.200 km/h con el morro recto se salta dos de golpe. La última, desde unos 900 km/h, cruza volando la puerta y se ahorra el rodeo; pero la energía está en el rodeo. La pista empieza ancha y con muros, y acaba estrecha y sin ellos. Dos dragones de luz siguen las almenas y otro se enrosca en la puerta |
 | Circus Maximus (Circo Máximo) | Una feria de medianoche en la que casi no hay curvas: todo son alturas. Una rampa larga lanza a las naves por tres aros de fuego y las deja caer en una cuesta que acaba dentro de un looping gigante, sin un solo muro. Luego, una curva de 270 grados que se va estrechando hasta el tren fantasma, con la calavera alrededor de la entrada; una subida de más de 400 metros que pasa por el ojo del primer looping; una curva sin muros en lo más alto; una caída a 72 grados y, de ella, a dos volteretas seguidas alrededor de una noria. Arriba de cada una, boca abajo, hay energía pegada al borde, justo donde falta el muro. A meta se baja entre minas, por una cuesta ancha y sin muros. Tiene solo tres turbos en toda la vuelta |
 
-En las seis de la selva hay hojas que se levantan al paso de las naves, luciérnagas, pájaros y agua que salpica y suena al cruzar la catarata. Es solo ambiente: a la conducción no le cambia nada.
+En las seis de la selva hay hojas que se levantan al paso de las naves, luciérnagas, pájaros y agua que salpica al cruzar la catarata, que se oye venir desde lejos. Es solo ambiente: a la conducción no le cambia nada.
 
 Aparte está **Kill Box**, la de Death Race, que no se elige: un cuadrado de pie con las esquinas redondeadas, de 4,2 km, que se corre por la cara de
 dentro. Suelo, pared, techo boca abajo y la otra pared, alrededor de un reactor. Hay tres tramos sin muros (la pared que sube, el techo y la pared que baja),
@@ -267,7 +278,7 @@ dos pestañas de encima de la lista) se pasa de todas las pistas a solo las favo
 marcan en sus pantallas y salen todas juntas. Una que se quita sigue en la lista hasta que se sale de ella, por si ha sido sin querer. Se guardan en el navegador; una propia sigue siendo favorita aunque se edite.
 
 El juego recuerda la última pista. Con
-`?pista=metro`, `?pista=marea`, `?pista=cinta`, `?pista=ocho`, `?pista=canon`, `?pista=abismo`, `?pista=mano` o `?pista=puerto` en la dirección se salta la portada y el menú, y esa sale ya elegida; `?pista=caja` arranca directamente en Death Race y `?pista=pruebas` es la pista de pruebas. Añade `?auto=1` para ver una carrera con piloto automático
+`?pista=metro`, `?pista=marea`, `?pista=cinta`, `?pista=ocho`, `?pista=canon`, `?pista=abismo` o `?pista=puerto` en la dirección se salta la portada y el menú, y esa sale ya elegida; `?pista=caja` arranca directamente en Death Race y `?pista=pruebas` es la pista de pruebas. Añade `?auto=1` para ver una carrera con piloto automático
 (no guarda marcas) y `?rivales=10` para reducir la parrilla en un equipo lento; se combinan con `&`.
 
 **Generador de pistas:** casi al final de la elección de pista, *Course Generator*. *New course* saca una pista nueva cada vez y la enseña en
@@ -388,8 +399,11 @@ asfalto), que se guardan en este navegador: ni el archivo ni las pistas van dent
 **Aspecto:** la fila *Look* de esa pantalla, u *Original courses look* en Options, elige entre **Faithful** (de fábrica) y **Our own**. El primero lleva los colores del
 original: el cielo de cada pista, el suelo y el horizonte de sus diez sitios, cada clase de asfalto con su bordillo, los túneles, y las puertas, edificios y carteles donde
 los pone el cartucho. Los dibujos y las formas son nuestros: del cartucho solo se lee qué va en cada sitio, nunca sus imágenes. El segundo pone nuestro decorado de noche.
-**Sin elegir nada:** si tu copia está en la carpeta que contiene la del juego, `jugar-con-nvidia.sh` saca de ella los trazados, los deja a su lado en
-`pistas-originales.js` y el juego los coge solo al abrirse, también con doble clic en `index.html`. Hace falta ese paso porque un navegador no deja que una página
+**Naves:** las treinta naves del original corren en su versión **Mk II**. Con las pistas del cartucho cargadas, la fila *Ship models* de esa pantalla y de Options deja
+elegir **Original**, que es como eran allí, remodeladas por nosotros. Solo cambia el aspecto: corren y chocan igual, y a distancia cada uno las ve como las tenga puestas. Sin
+el cartucho, o si se olvidan sus pistas, vuelven a ser las Mk II.
+**Sin elegir nada:** si tu copia está en la carpeta `pack`, `jugar-con-nvidia.sh` saca de ella los trazados, los deja a su lado en
+`pistas-originales.js` y el juego los coge solo al abrirse, también con doble clic en `G-FORCE X.html`. Hace falta ese paso porque un navegador no deja que una página
 lea un cartucho por su cuenta; `./jugar-con-nvidia.sh pistas` lo hace sin abrir el juego. Ese archivo sale de tu cartucho, así que no lo compartas.
 Tienen dos cosas poco vistas en las demás: **huecos**, tramos sin asfalto que se cruzan volando (de las nuestras, solo en Broken Causeway), y **minas**, que revientan al tocarlas, quitan energía y lanzan la
 nave por el aire. *Forget these courses* las borra del navegador; las marcas se quedan.
@@ -402,7 +416,9 @@ delante de su nave, entera en su mitad de la pantalla.
 Al repetir la carrera se va directo a la llegada de la pantalla. Las naves esperan posadas en el asfalto y apagadas: la tuya se enciende y se eleva al
 pulsar el acelerador, y las de los rivales, cada una en su momento de la cuenta. Quien no la haya encendido con el GO sale desde el suelo.
 
-**Físicas:** la fila *Physics* de Options elige entre **Our own** (de fábrica) y **Original**. Vale en todas las pistas y modos, para los rivales también, y
+**Físicas:** con las pistas originales cargadas, del pack o del cartucho, la fila *Physics* de Options elige entre **Our own** (de fábrica) y **Original**. Sin ellas
+no sale, ni tampoco *Original courses look* ni *Ship models*, y se corre con lo nuestro; lo elegido se recuerda para cuando vuelvan. A distancia decide quien crea la
+sala: si pone las originales, valen para todos en esa carrera, también para quien no tenga el pack. Vale en todas las pistas y modos, para los rivales también, y
 se aplica a la carrera siguiente. Cada una tiene sus propios récords y fantasmas; en la ficha de la pista se avisa cuando se corre con las originales. En
 esas:
 
@@ -439,19 +455,19 @@ hasta que se sale.
 **En el aire:** se oye el viento por el casco. Crece con la velocidad, sube de tono al picar y baja al levantar el morro, se va hacia el lado
 al que se inclina la nave y se agita al girar.
 
-**Vibración:** el mando tiene dos motores. Mientras se rueda, el fino solo avisa de la adherencia; el grave lleva el derrape, el barro, el hielo, el roce
+**Vibración:** el mando tiene dos motores. De fábrica vibra todo. Si se pide el aviso de adherencia en el mando, conviene quitar lo que lo tapa y dejarle el fino; el grave lleva entonces el derrape, el barro, el hielo, el roce
 con el muro y la recarga. Los golpes, los aterrizajes y el arranque del turbo dan un toque con los dos, y en el aire el fino acompaña el vuelo, muy suave. La fuerza de todo se elige en la fila Vibration de Options y de la pausa (Full, Soft
 u Off). Funciona en Brave, Chrome, Edge y Safari; Firefox no sabe hacer vibrar un mando.
 
-**Aviso de adherencia:** crece según se gasta el agarre en una curva y se corta en cuanto la nave derrapa; entonces entra el motor grave. Calla cuando no hay
+**Aviso de adherencia:** crece según se gasta el agarre en una curva y se corta en cuanto la nave derrapa; entonces vibra el derrape. Calla cuando no hay
 agarre que perder: en el aire, sobre hielo, con L o R mantenidos y a velocidades a las que esa nave no derrapa ni con la palanca a tope (por debajo de unos
 890 a 1020 km/h). En un volantazo no da tiempo a avisar: sirve para apurar una curva larga, no como alarma. Se ajusta en *Grip warning*, en Options y en la pausa:
-- **Warn me with:** *Controller*, *Sound* (un silbido que sube de tono; sirve con teclado, Firefox y teléfonos), *Both* u *Off*.
+- **Warn me with:** *Sound* (de fábrica: un silbido que sube de tono; sirve con teclado, Firefox y teléfonos), *Controller*, *Both* u *Off*.
 - **It starts:** con qué parte del agarre gastada empieza: *Early* 55 %, *Medium* 65 %, *Late* 80 %.
 - **Strength:** *Light*, *Medium* o *Strong*, para la vibración y para el sonido.
 - **Show me:** una curva de prueba que pasa del límite, sin entrar en carrera. Con la palanca derecha del mando se hace a mano. En la barra, la raya amarilla es donde
   empieza el aviso y la blanca, el límite.
-- **Vibrations you can bring back:** las que se han quitado para que no lo tapen, cada una con su interruptor: el zumbido del turbo, el pulso de energía baja, el temblor
+- **Other vibrations:** las que tapan el aviso si va en el mando, cada una con su interruptor y todas puestas de fábrica: el zumbido del turbo, el pulso de energía baja, el temblor
   por encima de 1000 km/h, el zumbido de L y R, y los dos motores a la vez en derrapes, muros y suelos.
 
 **Naves destruidas:** quedan en la pista, quemadas y humeando, hasta que acaba la carrera. Son solo imagen: no estorban. Cada rival
@@ -463,38 +479,54 @@ mando. Tras cinco minutos sin tocar nada, o al minimizar o cerrar el juego, vuel
 **Volumen:** general, música, efectos, motores y voces tienen cada uno su mando, del 0 al 10, en la fila Volume de Options
 y de la pausa. Se recuerdan de una vez para otra. La tecla M silencia todo.
 
-**Música y voces:** el juego lee `../Audio/Music` y `../Audio/Voice` si existen junto a esta carpeta. No van
+**Música y voces:** el juego lee `pack/Audio/Music` y `pack/Audio/Voice` si existen junto a `G-FORCE X.html`. No van
 incluidas en el juego; sin ellas se usan los avisos propios. La tecla N activa o quita la música.
-El grito de la caída es sintetizado; para usar uno propio, guárdalo como `../Audio/Voice/Caida.mp3`.
+El tema del menú sigue sonando en Course Editor y Ship Builder, y se repite muestra a muestra (`src/audio/seamlessLoop.ts`). Con la carpeta `pack` hace falta para eso
+`pack/Audio/Music/02. Menu.js`, que es el mismo tema en un guion, porque abierto desde el disco el juego no puede leer el mp3; si falta, se repite como los demás temas. Si
+cambias el mp3, borra ese archivo.
+El grito de la caída es sintetizado; para usar uno propio, guárdalo como `pack/Audio/Voice/Caida.mp3`.
 
-**Carteles del menú:** son los dibujos de `../Rotulos`: `GP Race.png`, `Time Attack.png`, `Death Race.png`, `VS Battle.png`, `Online Race.png`,
-`Practice.png`, `Course Editor.png`, `Ship Builder.png`, `Options.png` y `Select mode.png`. El juego separa las letras y las enciende como tubos de neón (`src/hud/boardArt.ts`, donde están las medidas de
-cada imagen: si cambias un dibujo por otro con el letrero en distinto sitio, hay que ajustarlas ahí). El que falte se dibuja por código.
+**Dibujos del juego:** los rótulos de carrera, las cifras, los carteles del menú, los escudos de las copas y el nombre de la portada van dentro del juego (`src/hud/rotulos`, `src/hud/baseArt.ts`)
+y son los que se ven sin pack. Salen de las imágenes grandes del autor, reducidas al tamaño al que se usan; los escudos llevan «G-Force» donde los del pack dicen «F-Zero».
+Con pack manda lo que haya en `pack/Rotulos`, pieza a pieza, y lo que falte se toma de estos.
 
-**Escudos de las copas:** `Titan Cup.png`, `Spade Cup.png`, `Jade Cup.png`, `Jack Cup.png`, `Queen Cup.png`, `King Cup.png`, `Joker Cup.png`, `X Cup.png` y `Maker Cup.png`, también en `../Rotulos`,
-y `Select course.png` para el título de la elección de pista. Los escudos comparten plantilla: 1728 × 2304, fondo transparente y el marco siempre en el mismo sitio
-(`src/hud/crests.ts`). El que falte se dibuja por código.
+**Carteles del menú:** son los de G-Force con pack y sin él: los `GP Race.png`, `Time Attack.png` y demás que haya sueltos en `pack/Rotulos` ya no se leen. El juego separa las letras y las enciende
+como tubos de neón (`src/hud/boardArt.ts`, donde están las medidas de cada imagen: si se cambia un dibujo por otro con el letrero en distinto sitio, hay que ajustarlas ahí).
 
-**Rótulos propios:** el juego usa las imágenes de `../Rotulos` si existen: `Go.png`, `Boost power.png`, `Final Lap.png`, `Lap record.png`, `Wrong way.png`,
+**Escudos de las copas:** también son los de G-Force con pack y sin él (`src/hud/crests.ts`); los `Titan Cup.png` y demás de `pack/Rotulos` ya no se leen. Comparten plantilla: fondo transparente y el marco
+siempre en el mismo sitio. Los títulos `Select course.png` y `Select mode.png` sí se toman de `pack/Rotulos` si están.
+
+**Rótulos propios:** el juego usa las imágenes de `pack/Rotulos` si existen: `Go.png`, `Boost power.png`, `Final Lap.png`, `Lap record.png`, `Wrong way.png`,
 `Finish.png`, `First Place.png`, `New record.png`, `Destroyed.png` y `Game Over.png`. Son PNG transparentes, con el texto centrado y casi a todo el ancho. Vale escribir el nombre
-con guiones o espacios, en minúsculas, con mayúscula inicial en la primera palabra o en todas, o entero en mayúsculas. El puesto final, el número de vuelta y el tiempo del final se montan con las piezas de `../Rotulos/cifras`:
-`0.png` a `9.png`, `st.png`, `nd.png`, `rd.png`, `th.png`, `lap.png`, `colon.png` y `point.png`, todas igual de altas y con la misma línea de base. En lugar de lo que falte sale el rótulo dibujado por código.
+con guiones o espacios, en minúsculas, con mayúscula inicial en la primera palabra o en todas, o entero en mayúsculas. El puesto final, el número de vuelta y el tiempo del final se montan con las piezas de `pack/Rotulos/cifras`:
+`0.png` a `9.png`, `st.png`, `nd.png`, `rd.png`, `th.png`, `lap.png`, `colon.png` y `point.png`, todas igual de altas y con la misma línea de base. En lugar de lo que falte sale el del juego.
 Destruir a un rival, ponerse primero, ganar una nave de repuesto y caer al vacío no llevan rótulo: ya lo dicen la estrella, los sonidos y la voz.
 
-**Tu pack (música, voces, rótulos y cartucho):** abierto desde el disco, el juego lee solo las carpetas `Audio` y `Rotulos` que haya junto a la suya, y las pistas que saca el lanzador.
-Desde una web no puede mirar en el disco: en *Options*, *Your own pack* se elige una vez la carpeta que las contiene (o se suelta encima de la página) y el navegador guarda una copia.
-Vale la misma carpeta de siempre, con el cartucho suelto dentro. No se sube nada a ningún sitio, aunque el navegador lo llame así, y desde la misma pantalla se borra.
+**Tu pack (música, voces, rótulos, retratos y cartucho):** el juego es siempre el mismo; el pack se le añade de una de estas dos formas.
+- **En el disco:** una carpeta `pack` junto a `G-FORCE X.html`, con `Audio`, `Rotulos` y `pistas-originales.js` dentro. Se lee sola cada vez que se abre el juego y no se copia nada: sin la carpeta, vuelve a ser la versión básica.
+- **En cualquier sitio, también en la web y en el teléfono:** en *Options*, *Load pack* se elige `pack.zip` (o la carpeta, o se suelta encima de la página). El navegador guarda una copia y la recuerda. Un zip sustituye entero
+  al anterior, y manda sobre la carpeta. No se sube nada a ningún sitio, aunque el navegador lo llame así.
+- **Quitarlo:** *Remove pack*, en *Options*, pide confirmarlo y vuelve a la versión básica: borra la copia del navegador y las pistas originales, y deja de leer la carpeta sin tocarla. Las marcas, las naves y las pistas propias se quedan.
+  Para volver a usar la carpeta, *Load pack*, *Use the pack folder*.
+- **Código:** `src/pack/pack.ts` y `src/pack/zip.ts`, que abre el zip archivo por archivo sin pasarlo entero por la memoria.
+
+**Guardar y cargar tus datos:** cada navegador guarda lo suyo, y cada perfil también: el que abre `jugar-con-nvidia.sh` no es el de siempre, y la web es otro sitio más.
+- **Save my data**, en *Options*, deja en las descargas un archivo (`g-force-x-data-fecha.json`) con tus pistas y naves, tiempos, fantasmas, copas, favoritas, motores y ajustes. Sirve también de copia de seguridad. No lleva
+  nada del pack ni del cartucho, ni la dirección privada de tu equipo; sí el apodo del online.
+- **Load my data** abre ese archivo: al elegirlo, lo junta con lo que haya y vuelve a abrir el juego, que dice qué ha añadido. No borra nada: de cada tiempo, fantasma y copa se queda el mejor; si una pista está
+  en los dos y es distinta, se quedan las dos, la que llega con un número detrás del nombre. Los ajustes son los del archivo, menos los propios del aparato (gráficos, vibración, mandos táctiles) al pasar de ordenador a teléfono o al revés.
+- **Código:** `src/game/myData.ts`. Lo que se guarde nuevo en el navegador hay que añadirlo allí, o no irá en el archivo.
 
 **Publicarlo en una web (GitHub Pages):** `npm run build` y después `node web/prepara.mjs https://usuario.github.io/repositorio` dejan en `web/sitio` lo que hay que subir: la página de
 entrada, el juego (en `play/`) y las licencias. Nada del pack va ahí. Eso se sube a la rama `gh-pages`, que es la que se publica (*Settings*, *Pages*); el código va en `main`. Con una cuenta gratuita el repositorio
 tiene que ser público. Al cambiar el juego hay que repetirlo, y quien corra a distancia con el de disco necesita la misma versión que la web.
 
-**Efectos de sonido:** motores, turbos, choques y explosiones son grabaciones de dominio público o CC0. El origen y la licencia
+**Efectos de sonido:** motores, turbos, choques y explosiones son grabaciones de dominio público o CC0; la de la cascada es de straget (freesound 489073), CC BY 4.0. El origen y la licencia
 de cada una están en `src/audio/grabaciones/CREDITOS.md`. La alarma, el grito, el viento y los avisos se generan por código.
 
 **Conexión a distancia:** los códigos de sala usan Trystero (Dan Motzenbecker) y noble-secp256k1 (Paul Miller), los dos con licencia MIT (`src/net/LICENCIAS.txt`).
 
-**Rótulos:** la letra es New Rocker, de Pablo Impallari, Brenda Gallo y Rodrigo Fuenzalida, con licencia SIL OFL 1.1
+**Letra de repuesto:** si algún rótulo no se puede leer, se escribe con New Rocker, de Pablo Impallari, Brenda Gallo y Rodrigo Fuenzalida, con licencia SIL OFL 1.1
 (`src/hud/letras/LICENCIA-New-Rocker.txt`). El acabado metálico se dibuja por código en `src/hud/lettering.ts`.
 
 **Imagen:** por defecto va a 60 FPS, con todos los fotogramas igual de largos aunque la pantalla admita más. En la pausa se puede quitar el límite.

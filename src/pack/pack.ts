@@ -1,13 +1,19 @@
+import { ZipProblem, readZip } from './zip';
+
 /**
- * El pack del jugador: su música, sus voces, sus dibujos y su cartucho, que el juego no trae. Con el juego abierto desde el disco son las carpetas
- * `Audio` y `Rotulos` que hay junto a la suya, y se leen solas. Servido desde una web no se puede mirar en el disco: el jugador elige la carpeta una
- * vez y el navegador guarda una copia. Nada de eso sale de su equipo.
+ * El pack del jugador: su música, sus voces, sus dibujos y su cartucho, que el juego no trae. Hay dos formas de tenerlo:
+ * - Con el juego abierto desde el disco, una carpeta `pack` junto a su index.html, que se lee sola.
+ * - En cualquier sitio, un zip o una carpeta que el jugador elige una vez: el navegador guarda una copia. Lo elegido manda sobre la carpeta.
+ * Nada de eso sale de su equipo.
  */
 export interface PackFile {
   /** Dónde estaba, desde la carpeta elegida incluida: `FZeroX/Audio/Music/01. Title.mp3`. */
   readonly path: string;
-  readonly file: File;
+  readonly size: number;
+  /** Lo saca de donde esté, que puede ser un zip. */
+  readonly open: () => Promise<File>;
 }
+export const packFile = (path: string, file: File): PackFile => ({ path, size: file.size, open: () => Promise.resolve(file) });
 
 /** Lo que vale de cada carpeta. */
 const SOUND = /\.mp3$/, PICTURE = /\.(png|jpe?g|webp)$/, CARTRIDGE = /\.(z64|n64|v64)$/, EXTRACT = 'pistas-originales.js';
@@ -28,10 +34,54 @@ export function placeOf(path: string): string | null {
     if (i === 0 && (first === 'music' || first === 'voice')) inside.unshift('audio');
     const [top, folder] = inside, depth = inside.length;
     if (top === 'audio') return depth === 3 && (folder === 'music' || folder === 'voice') && SOUND.test(name) ? inside.join('/') : null;
-    if (top === 'rotulos') return (depth === 2 || (depth === 3 && folder === 'cifras')) && PICTURE.test(name) ? inside.join('/') : null;
+    if (top === 'rotulos') return (depth === 2 || (depth === 3 && (folder === 'cifras' || folder === 'pilotos'))) && (PICTURE.test(name) || (folder === 'pilotos' && name === 'pilotos.js')) ? inside.join('/') : null;
   }
   return null;
 }
+
+/** La carpeta del pack, vista desde el juego. */
+export const FOLDER = 'pack';
+/** Con qué se nota que la carpeta está: el navegador no deja mirar qué hay en ella, solo pedir archivos por su nombre. */
+const SIGNS_OF_LIFE = ['Rotulos/cifras/0.png', 'Rotulos/pilotos/1.webp', 'Rotulos/GO.png', 'Rotulos/G-Force-X Main.jpeg', 'Rotulos/Inicio menu.jpeg', 'Audio/Music/01. Title.mp3', 'Audio/Music/02. Menu.mp3', 'Audio/Voice/03. Three.mp3', EXTRACT];
+const addressOf = (path: string): string => `${FOLDER}/${path.split('/').map(encodeURIComponent).join('/')}`;
+
+/** Se cumple si el archivo está en la carpeta, y falla si no. */
+const found = (path: string): Promise<void> => new Promise((resolve, reject) => {
+  const address = addressOf(path), missing = (): void => reject(new Error(path));
+  if (SOUND.test(path)) {
+    const sound = new Audio();
+    sound.preload = 'metadata';
+    sound.onloadedmetadata = () => resolve();
+    sound.onerror = missing;
+    sound.src = address;
+  } else if (PICTURE.test(path)) {
+    const image = new Image();
+    image.onload = () => resolve();
+    image.onerror = missing;
+    image.src = address;
+  } else {
+    const script = document.createElement('script');
+    script.dataset.optional = '';
+    script.onload = () => { script.remove(); resolve(); };
+    script.onerror = () => { script.remove(); missing(); };
+    script.src = address;
+    document.head.append(script);
+  }
+});
+/** Con el juego abierto desde el disco no se puede leer un archivo de texto, pero sí cargar un guion. @param box la variable en la que deja lo suyo */
+export const runScript = (url: string, box: string): Promise<unknown> => new Promise((done) => {
+  const script = document.createElement('script'), page = globalThis as unknown as Record<string, unknown>;
+  script.dataset.optional = '';
+  script.onload = script.onerror = () => {
+    script.remove();
+    done(page[box]);
+    delete page[box];
+  };
+  script.src = url;
+  document.head.append(script);
+});
+
+const lookForFolder = (): Promise<boolean> => Promise.any(SIGNS_OF_LIFE.map(found)).then(() => true, () => false);
 
 /** Lo que saca del cartucho `jugar-con-nvidia.sh`. */
 export const isExtract = (path: string): boolean => plain(path).split('/').pop() === EXTRACT;
@@ -39,13 +89,15 @@ export const isExtract = (path: string): boolean => plain(path).split('/').pop()
 export const isCartridge = (path: string): boolean => path.split('/').length <= DEEPEST + 1 && (CARTRIDGE.test(plain(path)) || isExtract(path));
 
 /** Carpetas en las que se entra al soltar una encima, además de las dos primeras: así no se recorre un disco entero. */
-const WANTED: ReadonlySet<string> = new Set(['audio', 'music', 'voice', 'rotulos', 'cifras']);
+const WANTED: ReadonlySet<string> = new Set(['audio', 'music', 'voice', 'rotulos', 'cifras', 'pilotos']);
 
 const count = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 const BASE = 'pack', STORE = 'files';
 /** Ya se ha pedido que el pack se quede. */
 const ASKED = 'pack-fijo';
+/** Se ha quitado el pack, y el de la carpeta no se puede borrar desde aquí: se deja sin leer. */
+const OFF = 'pack-apagado';
 const done = <T>(request: IDBRequest<T>): Promise<T> => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
   request.onerror = () => reject(request.error ?? new Error('The browser storage failed'));
@@ -60,23 +112,37 @@ export class Pack {
   /** Cómo va la copia, o por qué no ha podido ser. */
   news = '';
   busy = false;
-  /** Lo guardado: su sitio en el pack y la dirección con la que lo pide el navegador. */
-  private readonly held = new Map<string, string>();
+  /** Hay una carpeta junto al juego, y se está usando. */
+  folder = false;
+  /** Lo guardado: su sitio en el pack, y la dirección con la que lo pide el navegador. */
+  private readonly held = new Map<string, { readonly blob: Blob; readonly url: string }>();
 
   /** @param served el juego viene de una web, y no del disco */
   constructor(readonly served = /^https?:$/.test(globalThis.location?.protocol ?? '')) {}
 
-  /** La dirección de un archivo, o nada si se sabe que no está. @param path como `Audio/Music/01. Title.mp3` */
-  url(path: string): string | null {
-    return this.served ? this.held.get(plain(path)) ?? null : `../${path.split('/').map(encodeURIComponent).join('/')}`;
+  /** Lo guardado en el navegador con ese nombre, si lo hay. */
+  kept(path: string): Blob | null { return this.held.get(plain(path))?.blob ?? null; }
+
+  /** La carpeta de al lado está quitada a propósito. */
+  get off(): boolean {
+    try { return !this.served && localStorage.getItem(OFF) !== null; } catch { return false; }
   }
 
-  /** Busca lo guardado la otra vez. Hay que esperarlo antes de pedir nada. */
-  async open(): Promise<void> {
-    if (!this.served) return;
+  /** La dirección de un archivo, o nada si se sabe que no está. @param path como `Audio/Music/01. Title.mp3` */
+  url(path: string): string | null {
+    return this.held.get(plain(path))?.url ?? (this.folder ? addressOf(path) : null);
+  }
+
+  /** Busca lo guardado la otra vez y, en el disco, la carpeta. Hay que esperarlo antes de pedir nada. */
+  async open(look = lookForFolder): Promise<void> {
+    const [folder] = await Promise.all([this.served || this.off ? false : look(), this.recall()]);
+    this.folder = folder;
+  }
+
+  private async recall(): Promise<void> {
     try {
       const base = await openBase(), files = base.transaction(STORE).objectStore(STORE), [keys, blobs] = await Promise.all([done(files.getAllKeys()), done<Blob[]>(files.getAll())]);
-      keys.forEach((key, i) => this.held.set(String(key), URL.createObjectURL(blobs[i])));
+      keys.forEach((key, i) => this.held.set(String(key), { blob: blobs[i], url: URL.createObjectURL(blobs[i]) }));
       base.close();
       if (keys.length > 0) this.settle();
     } catch (error) { console.warn('Your pack could not be opened:', error); }
@@ -91,24 +157,23 @@ export class Pack {
     } catch { /* Sin almacenamiento no hay pack que guardar. */ }
   }
 
-  get empty(): boolean { return this.held.size === 0; }
-
   /** Qué hay, en una frase; vacía si no hay nada. @param courses pistas sacadas del cartucho, que se guardan aparte */
   describe(courses: number): string {
-    const many = (folder: string): number => [...this.held.keys()].filter((path) => path.startsWith(folder)).length;
+    const many = (folder: string): number => [...this.held.keys()].filter((path) => path.startsWith(folder) && !path.endsWith('.js')).length;
     const parts = [[many('audio/music/'), 'song'], [many('audio/voice/'), 'voice'], [many('rotulos/'), 'picture'], [courses, 'original course']] as const;
-    return parts.filter(([n]) => n > 0).map(([n, one]) => count(n, one)).join(', ');
+    return [...(this.folder ? ['The pack folder'] : []), ...parts.filter(([n]) => n > 0).map(([n, one]) => count(n, one))].join(', ');
   }
 
   /**
-   * Guarda en el navegador lo que valga de una carpeta, junto a lo que ya hubiera.
+   * Guarda en el navegador lo que valga de lo elegido.
+   * @param whole es un pack entero, y sustituye al que hubiera; si no, se junta con él
    * @param readCourses saca las pistas del cartucho, si lo hay entre los archivos
    * @param changed hay algo nuevo que contar
    * @returns si hay que volver a abrir el juego para que se note
    */
-  async take(files: readonly PackFile[], readCourses: (files: readonly PackFile[]) => Promise<boolean>, changed: () => void): Promise<boolean> {
+  async take(files: readonly PackFile[], readCourses: (files: readonly PackFile[]) => Promise<boolean>, changed: () => void, whole = false): Promise<boolean> {
     if (this.busy) return false;
-    const chosen = files.flatMap(({ path, file }) => { const place = placeOf(path); return place && file.size <= BIGGEST ? [{ place, file }] : []; });
+    const chosen = files.flatMap(({ path, size, open }) => { const place = placeOf(path); return place && size <= BIGGEST ? [{ place, open }] : []; });
     const tell = (news: string): void => { this.news = news; changed(); };
     this.busy = true;
     let kept = 0;
@@ -122,27 +187,54 @@ export class Pack {
         const base = await openBase();
         try {
           // De uno en uno: así se puede contar cómo va, y si se acaba el sitio queda lo anterior.
-          for (const { place, file } of chosen) {
+          for (const { place, open } of chosen) {
             tell(`Copying ${kept + 1} of ${chosen.length}…`);
+            const file = await open();
             await done(base.transaction(STORE, 'readwrite').objectStore(STORE).put(file, place));
             kept++;
+          }
+          if (whole) {
+            const wanted = new Set(chosen.map(({ place }) => place)), store = base.transaction(STORE, 'readwrite').objectStore(STORE);
+            for (const key of await done(store.getAllKeys())) if (!wanted.has(String(key))) await done(store.delete(key));
           }
         } finally { base.close(); }
       }
       return true;
     } catch (error) {
       console.error('The pack could not be kept:', error);
-      tell(error instanceof DOMException && error.name === 'QuotaExceededError' ? `There is only room for ${count(kept, 'file')}: free some disk space and try again` : 'This browser would not keep the files. A private window will not');
+      tell(error instanceof ZipProblem ? error.message : error instanceof DOMException && error.name === 'QuotaExceededError' ? `There is only room for ${count(kept, 'file')}: free some disk space and try again` : 'This browser would not keep the files. A private window will not');
       return false;
     } finally { this.busy = false; }
   }
 
-  /** Borra del navegador la copia. Lo que haya en el disco no se toca. */
+  /** Lo mismo con un zip, que es siempre un pack entero. */
+  async takeZip(zip: Blob, readCourses: (files: readonly PackFile[]) => Promise<boolean>, changed: () => void): Promise<boolean> {
+    if (this.busy) return false;
+    this.news = 'Opening the zip…';
+    changed();
+    let files: readonly PackFile[];
+    try { files = await readZip(zip); } catch (error) {
+      console.error('The zip could not be read:', error);
+      this.news = error instanceof ZipProblem ? error.message : 'That file could not be read';
+      changed();
+      return false;
+    }
+    return this.take(files, readCourses, changed, true);
+  }
+
+  /** Vuelve a leer la carpeta de al lado, desde la próxima vez que se abra el juego. */
+  allowFolder(): void {
+    try { localStorage.removeItem(OFF); } catch { /* Sin almacenamiento nunca se quitó. */ }
+  }
+
+  /** Borra del navegador la copia y deja sin leer la carpeta. Lo que haya en el disco no se toca. */
   async forget(): Promise<void> {
     const base = await openBase();
     try { await done(base.transaction(STORE, 'readwrite').objectStore(STORE).clear()); } finally { base.close(); }
-    for (const url of this.held.values()) URL.revokeObjectURL(url);
+    for (const { url } of this.held.values()) URL.revokeObjectURL(url);
     this.held.clear();
+    if (this.folder) localStorage.setItem(OFF, 'si');
+    this.folder = false;
   }
 }
 
@@ -164,7 +256,7 @@ export function homeOf(name: string, voices: readonly string[]): string {
 export function chooseFiles(home: (name: string) => string, chosen: (files: readonly PackFile[]) => void): boolean {
   if (navigator.userActivation?.isActive === false) return false;
   const input = Object.assign(document.createElement('input'), { type: 'file', multiple: true });
-  input.addEventListener('change', () => chosen([...input.files ?? []].map((file) => ({ path: home(file.name), file }))));
+  input.addEventListener('change', () => chosen([...input.files ?? []].map((file) => packFile(home(file.name), file))));
   input.click();
   return true;
 }
@@ -173,10 +265,22 @@ export function chooseFiles(home: (name: string) => string, chosen: (files: read
 export function chooseFolder(chosen: (files: readonly PackFile[]) => void): boolean {
   if (navigator.userActivation?.isActive === false) return false;
   const input = Object.assign(document.createElement('input'), { type: 'file', multiple: true, webkitdirectory: true });
-  input.addEventListener('change', () => chosen([...input.files ?? []].map((file) => ({ path: file.webkitRelativePath || file.name, file }))));
+  input.addEventListener('change', () => chosen([...input.files ?? []].map((file) => packFile(file.webkitRelativePath || file.name, file))));
   input.click();
   return true;
 }
+
+/** Deja elegir un zip. @returns falso, como `chooseFolder` */
+export function chooseZip(chosen: (zip: File) => void): boolean {
+  if (navigator.userActivation?.isActive === false) return false;
+  const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.zip,application/zip' });
+  input.addEventListener('change', () => { if (input.files?.[0]) chosen(input.files[0]); });
+  input.click();
+  return true;
+}
+
+/** El zip que se haya soltado encima, si lo hay. Hay que llamarla en el mismo instante en que se suelta. */
+export const droppedZip = (items: DataTransferItemList): File | null => [...items].map((item) => item.getAsFile()).find((file) => file && /\.zip$/i.test(file.name)) ?? null;
 
 /** Los archivos de lo que se haya soltado encima, carpetas incluidas. Hay que llamarla en el mismo instante en que se sueltan. */
 export async function readDropped(items: DataTransferItemList): Promise<PackFile[]> {
@@ -184,7 +288,7 @@ export async function readDropped(items: DataTransferItemList): Promise<PackFile
   const walk = async (entry: FileSystemEntry, depth: number): Promise<void> => {
     if (entry.isFile) {
       const path = entry.fullPath.slice(1), read = entry as FileSystemFileEntry;
-      if (placeOf(path) || isCartridge(path)) found.push({ path, file: await new Promise<File>((resolve, reject) => { read.file(resolve, reject); }) });
+      if (placeOf(path) || isCartridge(path)) found.push(packFile(path, await new Promise<File>((resolve, reject) => { read.file(resolve, reject); })));
       return;
     }
     if (depth > 1 && !WANTED.has(plain(entry.name))) return;

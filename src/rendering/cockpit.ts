@@ -9,6 +9,7 @@ import { PALETTE } from './palette';
 import type { ShipLook } from './shipModel';
 import { liveryOf } from './shipModel';
 import { HULL_MATERIAL } from './shipView';
+import { TYPEFACE } from '../hud/typeface';
 
 /**
  * La cabina se diseña en coordenadas de pantalla (u y v de -1 a 1) a una profundidad dada, para esta apertura y una
@@ -253,7 +254,7 @@ export class Cockpit {
     c.fillRect(0, 0, PANEL_WIDTH, h);
     c.textBaseline = 'middle';
     c.textAlign = 'center';
-    const small = '700 34px system-ui, sans-serif', surge = v.boostKind ? `#${TONES[v.boostKind].hex.toString(16).padStart(6, '0')}` : '', boost = surge || '#ffc61a';
+    const small = `700 34px ${TYPEFACE}`, surge = v.boostKind ? `#${TONES[v.boostKind].hex.toString(16).padStart(6, '0')}` : '', boost = surge || '#ffc61a';
     /** Prepara una pantalla: el origen queda en su centro, arriba. */
     const screen = (i: number, width: number): void => {
       const left = SCREEN_X[i], size = SCREEN_X[i + 1] - left;
@@ -282,7 +283,7 @@ export class Cockpit {
       c.fillRect(-372 + i * 23.4, 92 - tall, 16, tall);
     }
     c.fillStyle = '#ffffff';
-    c.font = '800 142px system-ui, sans-serif';
+    c.font = `800 142px ${TYPEFACE}`;
     c.fillText(String(Math.round(v.kmh)), -40, 180);
     c.font = small;
     c.textAlign = 'left';
@@ -293,7 +294,7 @@ export class Cockpit {
     // Derecha: puesto y vuelta, o los que quedan en Death Race.
     screen(2, SIDE_WIDTH);
     c.fillStyle = '#ffffff';
-    c.font = '800 132px system-ui, sans-serif';
+    c.font = `800 132px ${TYPEFACE}`;
     c.fillText(String(hunt ? race.left : you.position), -60, 96);
     c.font = small;
     c.fillStyle = '#8fa3cc';

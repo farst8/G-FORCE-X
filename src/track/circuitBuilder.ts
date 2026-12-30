@@ -77,9 +77,9 @@ export interface LeanSpec { readonly at: number; readonly until: number; readonl
 
 /**
  * Banda de salto, en fracción de vuelta. `to` dice dónde cae quien la usa de atajo: fracción de vuelta, carril y, si hace falta, a cuántos
- * km/h hay que ir como poco. Con «find» se busca, por si hay algún tramo al que se llegue volando (leapAim.ts).
+ * km/h hay que ir como poco y con cuántos se pasa de largo. Con «find» se busca, por si hay algún tramo al que se llegue volando (leapAim.ts).
  */
-export interface LeapSpec { readonly at: number; readonly lateral: number; readonly halfWidth: number; readonly to?: readonly [number, number, number?] | 'find' }
+export interface LeapSpec { readonly at: number; readonly lateral: number; readonly halfWidth: number; readonly to?: readonly [number, number, number?, number?] | 'find' }
 
 /**
  * Segundo camino: entre `from` y `to`, y con una rampa maciza hasta `solid`. `shape` dice por dónde va su calzada respecto a la de la
@@ -514,7 +514,7 @@ export function buildCircuit(spec: CircuitSpec, proven = true): Track {
   const stretch = ([from, to]: readonly [number, number, ...unknown[]]): TrackSpan => ({ start: along(from), length: along(to) - along(from) });
   const openStretch = (o: CircuitSpec['open'][number]): OpenSpan => ({ ...stretch(o), ...(o[2] ? { side: o[2] } : {}) });
   const leaps = (spec.leaps ?? []).map(({ at, lateral, halfWidth, to }): LeapPad => ({
-    start: along(at), length: LEAP_PAD_LENGTH, lateral, halfWidth, landing: to && to !== 'find' ? { s: along(to[0]), lateral: to[1], ...(to[2] ? { kmh: to[2] } : {}) } : null,
+    start: along(at), length: LEAP_PAD_LENGTH, lateral, halfWidth, landing: to && to !== 'find' ? { s: along(to[0]), lateral: to[1], ...(to[2] ? { kmh: to[2] } : {}), ...(to[3] ? { most: to[3] } : {}) } : null,
   }));
   const zones: TrackZones = {
     boostPads: spec.boostPads.map(placePad),

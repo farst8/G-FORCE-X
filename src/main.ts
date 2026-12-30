@@ -15,8 +15,8 @@ const params = new URLSearchParams(location.search);
 const wanted = Number(params.get('rivales') ?? RIVALS.length);
 const rivals = Number.isInteger(wanted) && wanted >= 0 ? Math.min(wanted, RIVALS.length) : RIVALS.length;
 
-// Desde una web no hay carpetas al lado: lo del jugador es lo que haya guardado en este navegador.
-await (pack.served ? pack.open() : findOriginals());
+await pack.open();
+if (pack.folder) await findOriginals();
 const game = new Game(container, {
   course: findCourse(params.get('pista')), direct: params.has('pista'), auto: params.get('auto') === '1', rivals,
   places: { relays: params.getAll('repetidor'), bridge: params.get('puente') ?? BRIDGE },

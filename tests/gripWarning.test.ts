@@ -87,6 +87,8 @@ describe('aviso de adherencia', () => {
 
 describe('prueba del aviso en el menú', () => {
   const stats = computeStats(SHIPS[0], 0.5);
+  /** En el mando, con el motor fino para él solo. */
+  const IN_HAND: GripFeel = { ...defaultFeel(), output: 0, extras: { ...defaultFeel().extras, both: false } };
   const run = (feel: GripFeel, stick: (i: number) => number, steps: number, play = false) => {
     const trial = new GripTrial(), felt: { strong: number; weak: number; sliding: boolean; load: number }[] = [];
     if (play) trial.play();
@@ -99,7 +101,7 @@ describe('prueba del aviso en el menú', () => {
   };
 
   it('se enseña sola: motor fino hasta el límite, pesado al derrapar, y acaba en silencio', () => {
-    const felt = run(defaultFeel(), () => 0, 300, true), slip = felt.findIndex(({ sliding }) => sliding);
+    const felt = run(IN_HAND, () => 0, 300, true), slip = felt.findIndex(({ sliding }) => sliding);
     expect(slip).toBeGreaterThan(60);
     expect(felt.slice(0, slip).every(({ strong }) => strong === 0)).toBe(true);
     expect(felt[slip - 1].weak).toBeGreaterThan(0.5);
@@ -110,12 +112,12 @@ describe('prueba del aviso en el menú', () => {
 
   it('obedece a la palanca, y a por dónde y con cuánta fuerza se pide', () => {
     const weak = (feel: GripFeel): number => Math.max(...run(feel, () => 0.75, 30).map((f) => f.weak));
-    const [light, medium, strong] = [0, 1, 2].map((strength) => weak({ ...defaultFeel(), strength }));
+    const [light, medium, strong] = [0, 1, 2].map((strength) => weak({ ...IN_HAND, strength }));
     expect(light).toBeGreaterThan(0);
     expect(medium).toBeGreaterThan(light);
     expect(strong).toBeGreaterThan(medium);
-    for (const output of [1, GRIP_OFF]) expect(weak({ ...defaultFeel(), output })).toBe(0);
-    expect(run(defaultFeel(), () => 1, 30).at(-1)?.sliding).toBe(true);
+    for (const output of [1, GRIP_OFF]) expect(weak({ ...IN_HAND, output })).toBe(0);
+    expect(run(IN_HAND, () => 1, 30).at(-1)?.sliding).toBe(true);
   });
 });
 
@@ -125,16 +127,16 @@ describe('lo que se elige', () => {
     Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v); }, removeItem: (k: string) => { store.delete(k); } } });
   });
 
-  it('de fábrica avisa el mando y no se recupera nada; se recuerda, y aguanta datos rotos', () => {
+  it('de fábrica solo suena y vibra todo lo demás; se recuerda, y aguanta datos rotos', () => {
     const settings = loadSettings(3);
     expect(settings.grip).toEqual(defaultFeel());
-    expect(inHand(settings.grip) && !byEar(settings.grip)).toBe(true);
-    expect(EXTRAS.some((extra) => settings.grip.extras[extra])).toBe(false);
+    expect(byEar(settings.grip) && !inHand(settings.grip)).toBe(true);
+    expect(EXTRAS.every((extra) => settings.grip.extras[extra])).toBe(true);
     settings.grip.output = 2;
-    settings.grip.extras.boost = true;
+    settings.grip.extras.boost = false;
     saveSettings(settings);
-    expect(loadSettings(3).grip).toEqual({ ...defaultFeel(), output: 2, extras: { ...defaultFeel().extras, boost: true } });
-    expect(readFeel({ output: 9, start: 'pronto', strength: 0.5, extras: { boost: 'sí', rush: true } })).toEqual({ ...defaultFeel(), output: GRIP_OFF, extras: { ...defaultFeel().extras, rush: true } });
+    expect(loadSettings(3).grip).toEqual({ ...defaultFeel(), output: 2, extras: { ...defaultFeel().extras, boost: false } });
+    expect(readFeel({ output: 9, start: 'pronto', strength: 0.5, extras: { boost: 'no', rush: false } })).toEqual({ ...defaultFeel(), output: GRIP_OFF, extras: { ...defaultFeel().extras, rush: false } });
     localStorage.setItem('eleccion', JSON.stringify({ rumble: 1 }));
     expect(loadSettings(3)).toMatchObject({ rumble: 1, grip: defaultFeel() });
   });

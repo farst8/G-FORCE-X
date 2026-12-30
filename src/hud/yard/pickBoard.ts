@@ -1,5 +1,7 @@
 import type { Buttons } from '../../input/inputManager';
 import type { Blueprint } from '../../shipyard/blueprint';
+import type { ShipLook } from '../../rendering/shipModel';
+import { keyOf } from '../../rendering/shipModel';
 import type { Shot } from '../../rendering/showroom';
 import { writeDesign } from '../../shipyard/blueprint';
 import { pointAt, reveal } from '../touchMode';
@@ -37,6 +39,8 @@ export interface Grid extends Choosing {
   readonly shot?: Shot;
   /** Su propio dibujo, en vez de la nave. */
   readonly picture?: (i: number) => HTMLCanvasElement;
+  /** Una nave ya hecha, de las que no salen de un plano. */
+  readonly look?: (i: number) => ShipLook;
   /** Se quitan y se ponen por separado: si está puesta. */
   readonly on?: (i: number) => boolean;
   /** Aceptar en una lleva a otro sitio: señalarla ya la elige. */
@@ -53,7 +57,7 @@ interface Cell { readonly element: HTMLButtonElement; readonly detail: HTMLEleme
 interface View { readonly line: BoardLine; readonly element: HTMLElement; readonly note: HTMLElement; readonly value: HTMLElement; readonly cells: readonly Cell[] }
 
 /** Columnas de una rejilla: con pocas cosas que enseñar, cada una se ve más grande. */
-export const columnsFor = (count: number): number => (count > 12 ? 5 : 4);
+export const columnsFor = (count: number): number => (count > 25 ? 6 : count > 12 ? 5 : 4);
 /** Las filas cortas, de medidas y letras, tienen principio y fin; las de colores dan la vuelta. */
 const WRAPS = 12;
 /** Fotogramas sin que cambie nada antes de volver a dibujar las miniaturas. */
@@ -270,22 +274,22 @@ export class PickBoard {
   }
 
   /** Dibuja una de las miniaturas que falten o hayan cambiado, la señalada antes que ninguna. Una por fotograma, y con la mano quieta. */
-  drawNext(portrait: (plan: Blueprint, shot: Shot | undefined) => HTMLCanvasElement): void {
+  drawNext(portrait: (plan: Blueprint, shot: Shot | undefined) => HTMLCanvasElement, photo: (look: ShipLook) => HTMLCanvasElement): void {
     if (++this.calm < CALM) return;
     for (const { line, element, cells } of this.views) {
       if (line.kind !== 'grid' || element.hidden) continue;
       const first = this.placeIn(line), order = [first, ...cells.keys()];
       for (const k of order) {
-        const cell = cells[k], plan = cell && !line.picture ? line.sample(k) : null;
+        const cell = cells[k], look = cell && line.look?.(k), plan = cell && !look && !line.picture ? line.sample(k) : null;
         if (!cell) continue;
-        const key = plan ? `${writeDesign(plan)} ${plan.name}` : 'sign';
+        const key = look ? `${keyOf(look.ship, look.classic)}.${look.livery}` : plan ? `${writeDesign(plan)} ${plan.name}` : 'sign';
         if (key === cell.drawn) continue;
-        const picture = line.picture ? line.picture(k) : plan ? portrait(plan, line.shot) : make('i', 'sign', line.sign ?? '');
+        const picture = look ? photo(look) : line.picture ? line.picture(k) : plan ? portrait(plan, line.shot) : make('i', 'sign', line.sign ?? '');
         if (cell.picture) cell.picture.replaceWith(picture);
         else cell.element.prepend(picture);
         cell.picture = picture;
         cell.drawn = key;
-        if (plan) return;
+        if (plan || look) return;
       }
     }
   }

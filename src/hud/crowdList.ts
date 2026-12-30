@@ -1,5 +1,6 @@
 import type { Member } from '../net/lobby';
 import { MOST_PLAYERS } from '../net/party';
+import { keyOf } from '../rendering/shipModel';
 import type { Showroom } from '../rendering/showroom';
 import { shipAt } from '../shipyard/fleet';
 import type { Paints } from './shipCard';
@@ -40,7 +41,7 @@ class Chip {
     this.element.classList.toggle('racing', where === 'race');
     if (!pilot) return;
     const { ship, livery } = pilot;
-    this.wanted = `${ship}.${livery}`;
+    this.wanted = `${ship}.${livery}.${keyOf(ship)}`;
     this.element.style.setProperty('--paint', hex(paints.of({ ship, livery }).accent));
   }
 

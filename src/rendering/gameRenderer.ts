@@ -32,6 +32,7 @@ import type { Scenery } from './scenery';
 import { createScenery } from './scenery';
 import { surround } from './surroundings';
 import type { ShipLook } from './shipModel';
+import { keyOf } from './shipModel';
 import { ShipShadows, ShipView, glowEmbers, reflectOnHulls } from './shipView';
 import type { TrackView } from './trackView';
 import { createTrackView } from './trackView';
@@ -88,6 +89,8 @@ export class GameRenderer {
   private readonly tags = new NameTags();
   private readonly course: Track;
   private readonly looks: ShipLook[];
+  /** Con qué modelo se dibujó cada una la última vez. */
+  private readonly models: string[];
   private readonly ships: readonly ShipView[];
   private readonly shadows: ShipShadows;
   private readonly wrecks: Wrecks;
@@ -126,6 +129,7 @@ export class GameRenderer {
     this.course = track;
     installAtmosphere(theme, track.ground);
     this.looks = [...looks];
+    this.models = looks.map(({ ship }) => keyOf(ship));
     this.effects = new Effects(this.looks, theme.dust);
     this.ships = looks.map((look) => new ShipView(look));
     this.wrecks = new Wrecks(track, this.looks);
@@ -223,11 +227,16 @@ export class GameRenderer {
 
   /** Naves que caben en la parrilla, y cómo va vestida cada una. */
   get berths(): number { return this.ships.length; }
-  lookOf(ship: number): ShipLook { return this.looks[ship]; }
+  /** Si una nave ya va vestida así, también con el modelo que toca: el Mk II o el del original. */
+  wears(ship: number, { ship: design, livery }: ShipLook): boolean {
+    const look = this.looks[ship];
+    return look.ship === design && look.livery === livery && this.models[ship] === keyOf(design);
+  }
 
   setLook(ship: number, { ship: design, livery }: ShipLook): void {
     const look: ShipLook = { ship: design, livery, size: this.ghost.size };
     this.looks[ship] = look;
+    this.models[ship] = keyOf(design);
     this.ships[ship].setLook(look);
     this.effects.refresh(ship);
     if (ship === 0) this.cockpit.setLook(look);

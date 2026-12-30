@@ -5,6 +5,7 @@ import type { GeneratorLog } from '../game/generatorLog';
 import { WISHES } from '../game/generatorLog';
 import { marksOf } from '../game/marks';
 import type { Plan } from '../game/modes';
+import { inForce } from '../game/originalOptions';
 import { formatTime } from '../game/records';
 import type { Settings } from '../game/settings';
 import { GHOSTS } from '../game/settings';
@@ -174,7 +175,7 @@ export class GeneratorScreen {
   }
 
   private get course(): CourseSpec { return generatedCourse(this.log.code); }
-  private get ghostSteps(): number { return marksOf(this.course, RULES[this.settings.physics]).ghosts.best?.steps ?? 0; }
+  private get ghostSteps(): number { return marksOf(this.course, RULES[inForce(this.settings).physics]).ghosts.best?.steps ?? 0; }
 
   private edit(): void {
     this.root.classList.add('typing');
@@ -204,7 +205,7 @@ export class GeneratorScreen {
     this.star.show(course.name, course);
     this.about.textContent = course.about;
     this.entry.show(log.code);
-    const facts: Array<readonly [string, string]> = [['Length', lengthOf(course)], ...recordFacts(course, settings, plan.mode)];
+    const facts: Array<readonly [string, string]> = [['Length', lengthOf(course)], ...recordFacts(course, inForce(settings), plan.mode)];
     this.facts.replaceChildren(...facts.map(([label, value]) => {
       const pair = document.createElement('div');
       pair.append(Object.assign(document.createElement('dt'), { textContent: label }), Object.assign(document.createElement('dd'), { textContent: value }));

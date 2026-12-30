@@ -1,6 +1,7 @@
 import { writeSketch } from '../editor/sketchFile';
 import type { CourseSpec } from '../game/courses';
 import { chooseFiles, readFile, saveFile } from '../game/files';
+import { inForce } from '../game/originalOptions';
 import type { OwnCourse } from '../game/ownCourses';
 import { forgetFavourite } from '../game/favourites';
 import { addOwn, dropOwn, duplicateOwn, findOwn, openOwn, ownCourses, nameOwn, ownSpec, plainOval } from '../game/ownCourses';
@@ -111,7 +112,7 @@ export class OwnScreen {
   }
 
   private get own(): OwnCourse | null { return this.chosen === null ? null : findOwn(this.chosen); }
-  private get ghostSteps(): number { return this.spec ? marksOf(this.spec, RULES[this.settings.physics]).ghosts.best?.steps ?? 0 : 0; }
+  private get ghostSteps(): number { return this.spec ? marksOf(this.spec, RULES[inForce(this.settings).physics]).ghosts.best?.steps ?? 0 : 0; }
   private get spec(): CourseSpec | null { return this.own && ownSpec(this.own); }
 
   private turnTo(page: Page): void {
@@ -250,7 +251,7 @@ export class OwnScreen {
     this.about.textContent = about;
     const facts: Array<readonly [string, string]> = [];
     if (course && own) {
-      facts.push(['Length', lengthOf(course)], ...recordFacts(course, settings, plan.mode));
+      facts.push(['Length', lengthOf(course)], ...recordFacts(course, inForce(settings), plan.mode));
       facts.push(['Test pilots', own.kmh === null ? 'Did not finish' : `${Math.round(own.kmh)} km/h`]);
     }
     this.facts.replaceChildren(...facts.map(([label, value]) => {

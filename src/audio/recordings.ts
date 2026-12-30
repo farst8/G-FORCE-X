@@ -2,6 +2,7 @@ import antorcha from './grabaciones/antorcha.ogg?inline';
 import barrido from './grabaciones/barrido.ogg?inline';
 import barro from './grabaciones/barro.ogg?inline';
 import cascada from './grabaciones/cascada.ogg?inline';
+import catarata from './grabaciones/catarata.ogg?inline';
 import chorro from './grabaciones/chorro.ogg?inline';
 import energia from './grabaciones/energia.ogg?inline';
 import explosionLejos from './grabaciones/explosion-lejos.ogg?inline';
@@ -31,8 +32,8 @@ import turboReactor from './grabaciones/turbo-reactor.ogg?inline';
 import turbina from './grabaciones/turbina.ogg?inline';
 
 /**
- * Grabaciones de dominio público (CC0) incrustadas en el juego. El origen y la licencia de cada una
- * están en grabaciones/CREDITOS.md.
+ * Grabaciones incrustadas en el juego: de dominio público (CC0), salvo la de la cascada, que pide citar a su autor (CC BY 4.0). El origen y la
+ * licencia de cada una están en grabaciones/CREDITOS.md.
  */
 const FILES = {
   // Bucles de motor y de fuego.
@@ -41,6 +42,8 @@ const FILES = {
   recarga, chorro,
   // Bucles de rodar sobre hielo y sobre barro.
   hielo, barro,
+  // Bucle de una cascada cercana.
+  catarata,
   // Bucles de volar: el aire por el casco y su silbido.
   planeo, silbido,
   // Encendidos del turbo, uno por familia de nave.

@@ -64,7 +64,7 @@ export class GameAudio {
   }
 
   start(): void {
-    this.context ??= new AudioContext({ latencyHint: 'interactive' });
+    if (!this.context) this.local.connect(this.context = new AudioContext({ latencyHint: 'interactive' }));
     this.build();
     // Un iPhone la deja «interrumpida» tras una llamada, que tampoco es sonar.
     if (this.context.state !== 'running' && this.context.state !== 'closed') void this.context.resume().catch(() => undefined);
@@ -193,6 +193,9 @@ export class GameAudio {
     this.reset();
     this.local.playScene(scene);
   }
+
+  /** Lo mismo, pero si ya es el que suena sigue por donde iba. */
+  keepScene(scene: Exclude<SceneTheme, 'results'>): void { if (!this.local.isOn(scene)) this.playScene(scene); }
 
   /** Presentación de la parrilla, o silencio hasta la salida si se repite la carrera. */
   playGrid(intro: boolean): void {

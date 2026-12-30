@@ -11,6 +11,7 @@ import type { GroundKind, LeapPad, Track, TrackZone } from '../track/track';
 import { createFrame, isSteep } from '../track/track';
 import type { Difficulty } from './difficulty';
 import type { Racer } from './racer';
+import { shortcutsOf } from './shortcuts';
 
 /** Lo que cada rival puede ver de la carrera. */
 export interface RaceField {
@@ -38,6 +39,8 @@ const AMBUSH = 0.6;
 /** Alcance de los ataques: distancia a lo largo de la pista y entre carriles. */
 const ATTACK_AHEAD = 184;
 const ATTACK_ASIDE = 92;
+/** Último puesto de una parrilla completa. */
+const LAST_RANK = 28;
 /** El doble toque se teclea en los pasos 3 y 1 de una cuenta de 5, como en el original. */
 const TAP_COUNT = 5;
 /** Tregua tras la salida, con la parrilla todavía apretada. */
@@ -50,6 +53,12 @@ const EDGE_MARGIN = 105;
 /** Sin margen que recoja a quien pisa el borde de un tramo abierto, hay que dejar sitio también para el empujón de otra nave. */
 const BARE_EDGE_MARGIN = 150;
 const INSIDE_LINE = 95_000;
+/**
+ * Hasta dónde se cierran en las curvas, en partes de la media calzada, y cuánto conservan entonces de su carril de salida. Medido en los
+ * fantasmas de quien juega: en curva va de media a un 40 % del centro hacia dentro, y uno de cada cuatro momentos, a más del 60 %.
+ */
+const INSIDE_ROOM = 0.45;
+const KEEP_LANE = 0.75;
 const PIT_SIGHT = 3200;
 const PAD_SIGHT = 1500;
 const NARROWS_SIGHT = 2600;
@@ -64,19 +73,34 @@ const MIN_POWER = 0.2;
 const POWER_GAIN = 0.12;
 /** Un atajo por el aire se decide a esta distancia de su banda, con tiempo para coger el turbo que lleva delante. */
 const LEAP_SIGHT = 3600;
-/** Y a esta otra se confirma: hay que ir ya lanzado y en el carril. */
-const LEAP_CHECK = 1700;
+/** Y a esta otra se confirma: hay que ir ya lanzado y en el carril. Más cerca no daría tiempo a apartarse de la banda. */
+const LEAP_CHECK = 1150;
 const LEAP_KMH = 700;
 const LEAP_ASIDE = 80;
+/** Lo que puede faltar entonces para el centro del carril, en partes de la media anchura de la banda: basta con pisarla, aún se está acercando, y de ahí se apunta. */
+const LEAP_WITHIN = 1.1;
+/** Cuánto más deprisa se cambia de carril para coger un atajo: es un sitio exacto, y hay menos de tres segundos. */
+const LEAP_URGENCY = 2;
+/** Los mejores puestos se atreven más que los últimos con los atajos: tanto más el primero, y tanto menos el último. */
+const LEAP_TALENT = 0.3;
 /** Desde aquí se da prisa en apartarse de una banda que no va a usar: a la salida de una esquina se cae encima de ella, y sin velocidad no se llega a ningún sitio. */
 const LEAP_SHY = 1900;
 /** Lo que le puede faltar entonces para la velocidad que pide la banda: aún queda recta para cogerla, y casi siempre un turbo. */
 const LEAP_SLACK = 60;
-/** Y lo que tiene que faltarle para la que lo haría pasarse de largo: de ahí a la banda aún se acelera. */
-const LEAP_SPARE = 90;
-/** Dónde se decide por qué camino seguir en una bifurcación, y cuánto más se atreven con el difícil que con un atajo por el aire. */
+/** Al confirmar puede faltar más: queda algo de recta, y al pisar la banda se vuelve a mirar. */
+const LEAP_RUN = 110;
+/** Y lo que tiene que faltarle para la que lo haría pasarse de largo: si no, levanta el pie, y si aun así llega pasado, no salta. */
+const LEAP_SPARE = 80;
+/** A lo que se quiere pisar la banda, en km/h: más deprisa, girar hacia la caída rompe el agarre y se vuela de lado. Si la banda pide más, lo que pida y un poco. */
+const LEAP_IDEAL = 900;
+const LEAP_OVER = 50;
+/** Dónde se decide por qué camino seguir en una bifurcación, y cuánto se atreven con el difícil respecto a un atajo por el aire. */
 const FORK_SIGHT = 5200;
-const FORK_NERVE = 2.2;
+const FORK_NERVE = 0.78;
+/** Pasada una banda en estas unidades, un impulso nuevo es de la siguiente. */
+const RELAUNCH = 1000;
+/** Quien va retrasado se atreve más. */
+const LEAP_HURRY = 1.5;
 /** Potencia mínima con la que se ataca el salto. */
 const LEAP_POWER = 1.08;
 /** Desde dónde se coge carrera para un hueco. */
@@ -103,12 +127,17 @@ const BOOST_CURVATURE = 1 / 5000;
 const BOOST_STEPS = 80;
 const BOOST_ROOM = 1.3;
 
+/** A cuánto hay que pisar una banda para llegar, en km/h. Desde 700 es lo menos que se prueba (track/leapAim.ts): con algo menos también suele salir. */
+const leastFor = ({ landing }: LeapPad): number => { const kmh = landing?.kmh ?? LEAP_KMH; return kmh > LEAP_KMH ? kmh : kmh - LEAP_SLACK; };
+
 /** Un camino, y lo que se sabe de él. */
 interface Way {
   readonly track: Track;
   readonly corners: CornerLimits;
   readonly pilot: Autopilot;
   readonly leaper: LeapPilot;
+  /** Sus bandas de salto, sabiendo a dónde lleva cada una. */
+  readonly bands: readonly LeapPad[];
   /** Suelo que rodea si puede. */
   readonly shunned: ReadonlyArray<TrackZone & { readonly kind?: GroundKind | 'mine' }>;
 }
@@ -116,7 +145,7 @@ interface Way {
 function wayOf(track: Track, corners: CornerLimits, hunted: boolean): Way {
   const { grounds, pits, mines } = track.zones;
   const shunned = Object.freeze([...grounds, ...(hunted ? pits : []), ...mines.map(({ s, lateral }) => ({ start: track.wrap(s - C.MINE_REACH), length: 2 * C.MINE_REACH, lateral, halfWidth: C.MINE_REACH, kind: 'mine' as const }))]);
-  return { track, corners, pilot: new Autopilot(track), leaper: new LeapPilot(track), shunned };
+  return { track, corners, pilot: new Autopilot(track), leaper: new LeapPilot(track), bands: shortcutsOf(track), shunned };
 }
 
 /** Conduce una nave rival: ritmo, trazada, adelantamientos, recarga, boost y ataques. */
@@ -130,6 +159,8 @@ export class RivalDriver {
   private huntGap = 0;
   private hunting = false;
   private charging = false;
+  /** Cuánto se atreve con los atajos respecto a los demás de su nivel, según su puesto. */
+  private nerve = 1;
   /** Hay barro o minas delante y se está apartando. */
   private dodging = false;
   private taps = 0;
@@ -145,7 +176,11 @@ export class RivalDriver {
   /** Lo ganado al plan por el aire en esta vuelta primera o en el resto de la carrera. */
   private bonus = 0;
   private bonusLap = 1;
+  /** Parte de su ritmo que pierde en la vuelta en curso: nadie clava todas. Va de nada a lo que diga su nivel, y casi siempre es poco. */
+  private slip = 0;
   private flying = false;
+  /** Impulso de la banda en el paso anterior: si sube, ha pisado otra. */
+  private lift = 0;
   /** Tiempo previsto para la primera vuelta y para el total de `laps`; de ahí en adelante se sigue al mismo ritmo. */
   private readonly plan = { firstLap: 0, race: 0, laps: 0 };
   /** Lo que sabe del camino por el que va: de la pista o del segundo, si lo hay. */
@@ -181,11 +216,14 @@ export class RivalDriver {
     this.lane = this.wantedLane = this.homeLane = surface.lateral;
     this.hunting = hunter;
     this.charging = this.spins = this.boosts = false;
+    this.nerve = 1 + LEAP_TALENT * (1 - (2 * rank) / LAST_RANK);
+    this.lift = 0;
     this.leaping = this.flying = this.forks = this.forkChosen = false;
     [this.way] = this.ways;
     this.band = null;
     this.bonus = 0;
     this.bonusLap = 1;
+    this.slip = 0;
     this.taps = 0;
     this.huntGap = 200;
     this.targetSpeed = level.raceKmh / C.KMH_PER_UNIT;
@@ -206,19 +244,19 @@ export class RivalDriver {
   drive(me: Racer, field: RaceField, level: Difficulty): DriveInput {
     const v = me.vehicle;
     if (this.ways.length > 1) this.takeWay(v, level);
-    this.followLeap(me, field);
+    this.followLeap(me, field, level);
     if (field.clock % DECISION_STEPS === me.id % DECISION_STEPS) this.decide(me, field, level);
-    const pace = this.dodging ? LANE_SPEED * DODGE_URGENCY : LANE_SPEED;
+    const pace = this.dodging ? LANE_SPEED * DODGE_URGENCY : this.leaping ? LANE_SPEED * LEAP_URGENCY : LANE_SPEED;
     this.lane += clamp(this.wantedLane - this.lane, -pace, pace);
 
     const shy = !this.leaping && !v.airborne && this.track.leapAhead(v.s, LEAP_SHY) !== null;
-    Object.assign(this.command, this.way.pilot.drive(v, this.lane, Infinity, this.leaping, this.dodging || shy ? DODGE_URGENCY : 1));
+    Object.assign(this.command, this.way.pilot.drive(v, this.lane, Infinity, this.leaping, this.dodging || shy ? DODGE_URGENCY : this.leaping ? LEAP_URGENCY : 1));
     const { command } = this;
     if (this.leaping && this.band) this.way.leaper.steer(v, this.band, this.aim, command);
     command.accelerate = true;
     // Mantiene la velocidad pedida: la de equilibrio más una corrección por la diferencia.
     const cruise = (this.targetSpeed * (1 - C.DRAG_FORWARD)) / v.stats.thrustHigh;
-    v.power = this.leaping ? Math.max(LEAP_POWER, level.maxPower) : clamp(cruise + (this.targetSpeed - v.speed) * POWER_GAIN, MIN_POWER, level.maxPower);
+    v.power = this.leaping ? (v.kmh > this.leapLimit() ? MIN_POWER : Math.max(LEAP_POWER, level.maxPower)) : clamp(cruise + (this.targetSpeed - v.speed) * POWER_GAIN, MIN_POWER, level.maxPower);
     // Un hueco se salta lanzado, vaya como vaya la carrera: quien llega despacio se queda corto.
     if (this.track.gapAhead(v.s, GAP_RUN_UP)) v.power = Math.max(v.power, 1);
     command.brake = (this.wary || this.bare) && !v.airborne && !this.leaping && v.speed > this.corners.at(v.s) * (this.bare && isSteep(v.surface.basis.up) ? CREST_BRAKE_OVER : BRAKE_OVER);
@@ -258,12 +296,20 @@ export class RivalDriver {
   }
 
   /** Termina el atajo al volver al asfalto y suma al plan lo ganado: si no, el rival se pararía a esperar su hora. */
-  private followLeap(me: Racer, field: RaceField): void {
-    const { leaping } = me.vehicle;
+  private followLeap(me: Racer, field: RaceField, level: Difficulty): void {
+    const { leaping, lift } = me.vehicle;
+    // Quien cae justo encima de otra banda sale otra vez volando antes de haber rodado: el sitio al que apuntaba ya queda atrás.
+    if (leaping && this.flying && lift > this.lift && this.band && this.track.wrap(me.vehicle.s - this.band.start) > RELAUNCH) {
+      this.leaping = false;
+      this.makeTheBest(me);
+    }
+    this.lift = lift;
     if (leaping && !this.flying) {
       this.takeoff.distance = me.distance;
       this.takeoff.clock = field.clock;
-      if (!this.leaping) this.makeTheBest(me);
+      // Y si al final le ha faltado velocidad, no se empeña: cae más cerca, en la pista.
+      if (this.leaping && this.band && me.vehicle.kmh < leastFor(this.band)) this.leaping = false;
+      else if (!this.leaping) this.makeTheBest(me);
     }
     if (!leaping && this.flying) {
       const pace = this.track.length / this.plan.firstLap, gained = me.distance - this.takeoff.distance - (field.clock - this.takeoff.clock) * pace;
@@ -276,14 +322,19 @@ export class RivalDriver {
     this.flying = leaping;
     // Desde la segunda vuelta el plan parte del tiempo real de la primera, que ya cuenta sus atajos.
     if (this.bonusLap === 1 && me.lap > 1) this.bonus = 0;
+    if (this.bonusLap !== me.lap) {
+      // Elevado a uno y medio con una raíz, que da lo mismo en todos los navegadores; una potencia, no.
+      const luck = this.random();
+      this.slip = level.slips * luck * Math.sqrt(luck);
+    }
     this.bonusLap = me.lap;
   }
 
   /** Quien pisa una banda sin querer, porque ha caído justo delante o lo han empujado, ya vuela: que al menos apunte a donde lleva. */
   private makeTheBest(me: Racer): void {
-    const { s, speed, kmh } = me.vehicle, band = this.track.zones.leaps.find(({ start, length }) => this.track.wrap(s - start) < length + speed * 2);
+    const { s, speed, kmh } = me.vehicle, band = this.way.bands.find(({ start, length }) => this.track.wrap(s - start) < length + speed * 2);
     // Solo si se sabe desde qué velocidad se llega, y va a ella: si no, con las manos quietas se cae más cerca y mejor.
-    if (!band?.landing?.kmh || kmh < band.landing.kmh - LEAP_SLACK) return;
+    if (!band?.landing?.kmh || kmh < leastFor(band)) return;
     this.band = band;
     this.leaping = true;
     this.aim.s = band.landing.s;
@@ -294,10 +345,10 @@ export class RivalDriver {
   private considerLeap(me: Racer, level: Difficulty): void {
     const v = me.vehicle, { s, lateral } = v.surface;
     if (v.leaping) return;
-    const band = this.track.leapAhead(s, LEAP_SIGHT);
+    const band = this.way.bands.find((one) => this.track.wrap(one.start + one.length - s) < LEAP_SIGHT) ?? null;
     if (band !== this.band) {
       this.band = band;
-      this.leaping = !!band?.landing && this.random() < level.leaps * (this.behind > BOOST_BEHIND ? 2 : 1);
+      this.leaping = !!band?.landing && this.random() < level.leaps * this.nerve * (this.behind > BOOST_BEHIND ? LEAP_HURRY : 1) && !this.wouldStarve(v, band);
       if (band?.landing) {
         this.lane = lateral;
         this.aim.s = band.landing.s;
@@ -305,8 +356,21 @@ export class RivalDriver {
       }
     }
     if (!this.leaping || !band) return;
-    const ahead = this.track.wrap(band.start - s);
-    if (ahead < LEAP_CHECK && ahead > LEAP_CHECK - 2 * DECISION_STEPS * v.speed && (v.kmh < Math.max(LEAP_KMH, (band.landing?.kmh ?? 0) - LEAP_SLACK) || v.kmh > (band.landing?.most ?? Infinity) - LEAP_SPARE || Math.abs(lateral - LeapPilot.lane(band)) > LEAP_ASIDE)) this.leaping = false;
+    const ahead = this.track.wrap(band.start - s), { kmh, most } = band.landing ?? {};
+    if (ahead > LEAP_CHECK || ahead <= LEAP_CHECK - 2 * DECISION_STEPS * v.speed) return;
+    const slow = v.kmh < (kmh === undefined ? LEAP_KMH : kmh - LEAP_RUN), fast = v.kmh > (most ?? Infinity) - LEAP_SPARE / 2;
+    if (slow || fast || Math.abs(lateral - LeapPilot.lane(band)) > band.halfWidth * LEAP_WITHIN) this.leaping = false;
+  }
+
+  /** Lo más deprisa que conviene llegar a la banda que se va a usar, en km/h. */
+  private leapLimit(): number {
+    const { kmh = 0, most = Infinity } = this.band?.landing ?? {};
+    return Math.min(Math.max(LEAP_IDEAL, kmh + LEAP_OVER), most - LEAP_SPARE);
+  }
+
+  /** Va justo de energía y el atajo pasa por encima de la recarga: mejor por el asfalto. */
+  private wouldStarve({ energy, stats: { maxEnergy } }: Racer['vehicle'], { start, landing }: LeapPad): boolean {
+    return landing !== null && energy < maxEnergy * this.pitEnergy && this.track.zones.pits.some((pit) => this.track.wrap(pit.start - start) < this.track.wrap(landing.s - start));
   }
 
   private decide(me: Racer, field: RaceField, level: Difficulty): void {
@@ -320,6 +384,9 @@ export class RivalDriver {
     this.boosts = v.boostUnlocked && !v.boosting && !v.airborne && this.behind > BOOST_BEHIND
       && v.energy > v.stats.maxEnergy * this.boostEnergy && Math.abs(this.ahead.curvature) < BOOST_CURVATURE
       && (!(this.wary || this.bare) || this.corners.at(v.s + v.speed * BOOST_STEPS) > v.speed * BOOST_ROOM);
+    // Como quien juega: si para llegar al otro lado de un atajo falta velocidad, se gasta en él.
+    if (this.leaping) this.boosts = false;
+    if (this.leaping && this.band && !v.airborne && v.boostUnlocked && !v.boosting && v.energy > v.stats.maxEnergy * this.boostEnergy && v.kmh < (this.band.landing?.kmh ?? LEAP_KMH)) this.boosts = true;
   }
 
   /** Velocidad pedida: la del plan de carrera, o la necesaria para vigilar a un jugador. */
@@ -328,10 +395,12 @@ export class RivalDriver {
     const { length } = this.track;
     const lastStretch = me.lap >= laps && me.distance > length * (laps - 1 / 3);
     const prey = this.hunting && !lastStretch ? this.nearestPlayer(me, field) : null;
-    const top = (level.raceKmh * level.maxPower) / C.KMH_PER_UNIT;
+    const top = (level.raceKmh * level.maxPower) / (level.pace ?? 1) / C.KMH_PER_UNIT;
 
     const firstLap = me.lapSteps[0] ?? this.plan.firstLap;
     const pace = me.lap === 1 ? length / firstLap : (length * (this.plan.laps - 1)) / Math.max(1, this.plan.race - firstLap);
+    // Lo que falla en esta vuelta no lo recupera: el plan se retrasa con él.
+    this.bonus -= pace * this.slip * DECISION_STEPS;
     const planned = (me.lap === 1 ? clock * pace : length + (clock - firstLap) * pace) + this.bonus;
     if (prey) {
       if ((me.id + clock) % GAP_REFRESH_STEPS < DECISION_STEPS) this.huntGap = this.random() * 400 - 10;
@@ -353,7 +422,8 @@ export class RivalDriver {
     const { energy, stats: { maxEnergy }, s } = v;
     this.track.sample(s + v.speed * 20, this.ahead);
     // Se cierra hacia el interior de la curva que viene, sin que todos acaben en el mismo carril.
-    let lane = this.homeLane * 0.75 + clamp(this.ahead.curvature * INSIDE_LINE, -110, 110);
+    const most = this.ahead.halfWidth * INSIDE_ROOM, cut = clamp(this.ahead.curvature * INSIDE_LINE, -most, most);
+    let lane = this.homeLane * KEEP_LANE * (1 - Math.abs(cut) / (2 * most)) + cut;
 
     if (!this.hunted && (this.charging ? energy > maxEnergy * 0.97 : energy < maxEnergy * this.pitEnergy)) this.charging = !this.charging;
     const pit = this.charging ? this.upcoming(this.track.zones.pits, s, PIT_SIGHT) : null;

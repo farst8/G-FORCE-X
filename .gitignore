@@ -1,11 +1,14 @@
 node_modules/
 
 # Lo que se genera: el juego en un solo archivo y la página lista para publicar (rama gh-pages).
+/G-FORCE X.html
 /index.html
 /web/sitio/
 /web/sitio.tgz
 
 # Lo de cada jugador, que nunca va en el repositorio.
+/pack/
+/pack.zip
 Audio/
 Rotulos/
 *.z64

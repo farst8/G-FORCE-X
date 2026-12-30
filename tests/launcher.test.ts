@@ -23,12 +23,12 @@ function cartridge(code: string, region: keyof typeof EDITIONS, order: keyof typ
 
 let folder = '';
 const run = (): string => execFileSync('sh', [join(folder, 'juego', SCRIPT), 'pistas'], { env: { ...process.env, XDG_DATA_HOME: join(folder, 'datos') }, encoding: 'utf8' });
-const extracted = (): Uint8Array => Uint8Array.from(Buffer.from(/^window\.pistasOriginales="([A-Za-z0-9+/=]+)";\n$/.exec(readFileSync(join(folder, OUT), 'utf8'))?.[1] ?? '', 'base64'));
+const extracted = (): Uint8Array => Uint8Array.from(Buffer.from(/^window\.pistasOriginales="([A-Za-z0-9+/=]+)";\n$/.exec(readFileSync(join(folder, 'juego', 'pack', OUT), 'utf8'))?.[1] ?? '', 'base64'));
 
 beforeEach(() => {
   // Con un espacio, como la carpeta de verdad.
   folder = mkdtempSync(join(tmpdir(), 'carpeta del juego '));
-  mkdirSync(join(folder, 'juego'));
+  mkdirSync(join(folder, 'juego', 'pack'), { recursive: true });
   copyFileSync(SCRIPT, join(folder, 'juego', SCRIPT));
 });
 afterEach(() => rmSync(folder, { recursive: true }));
@@ -37,21 +37,21 @@ describe('jugar-con-nvidia.sh', () => {
   it('se puede ejecutar', () => expect(statSync(SCRIPT).mode & 0o111).toBe(0o111));
 
   it.each((['E', 'P', 'J'] as const).flatMap((region) => (['z64', 'v64', 'n64'] as const).map((order) => [region, order] as const)))('saca las pistas de la edición %s en .%s', (region, order) => {
-    writeFileSync(join(folder, `mi copia.${order}`), cartridge('CFZ', region, order));
+    writeFileSync(join(folder, 'juego', 'pack', `mi copia.${order}`), cartridge('CFZ', region, order));
     expect(run()).toContain(`mi copia.${order}`);
     const reading = readExtract(extracted());
     expect('bytes' in reading && Buffer.from(reading.bytes).equals(Buffer.from(blocks))).toBe(true);
-    expect(readdirSync(join(folder, 'juego'))).toEqual([SCRIPT]);
-    expect(existsSync(join(folder, `${OUT}.nuevo`))).toBe(false);
+    expect(readdirSync(join(folder, 'juego'))).toEqual([SCRIPT, 'pack']);
+    expect(existsSync(join(folder, 'juego', 'pack', `${OUT}.nuevo`))).toBe(false);
   });
 
   it('no toca otros cartuchos, y no repite lo que ya está hecho', () => {
     expect(run()).toBe('');
-    writeFileSync(join(folder, 'a.z64'), cartridge('NSM', 'E', 'z64'));
-    writeFileSync(join(folder, 'b.z64'), 'nada');
+    writeFileSync(join(folder, 'juego', 'pack', 'a.z64'), cartridge('NSM', 'E', 'z64'));
+    writeFileSync(join(folder, 'juego', 'pack', 'b.z64'), 'nada');
     expect(run()).toBe('');
-    expect(existsSync(join(folder, OUT))).toBe(false);
-    writeFileSync(join(folder, 'c.Z64'), cartridge('CFZ', 'E', 'z64'));
+    expect(existsSync(join(folder, 'juego', 'pack', OUT))).toBe(false);
+    writeFileSync(join(folder, 'juego', 'pack', 'c.Z64'), cartridge('CFZ', 'E', 'z64'));
     expect(run()).toContain('c.Z64');
     expect(run()).toBe('');
   });

@@ -1,7 +1,9 @@
 import { clamp } from '../math/vec3';
-import { pack } from '../pack/pack';
+import { pack, runScript } from '../pack/pack';
 import type { LoopTheme } from './loopPlayer';
 import { LoopPlayer, Persistence, begin, load, seek, setLoudness } from './loopPlayer';
+import type { Seam } from './seamlessLoop';
+import { SeamlessLoop } from './seamlessLoop';
 
 /**
  * Música y voces que el jugador tiene en su equipo, en la carpeta `Audio` de su pack (pack/pack).
@@ -59,6 +61,21 @@ const SCENES = {
 } as const satisfies Record<string, LoopTheme>;
 export type SceneTheme = keyof typeof SCENES;
 
+/** El del menú es el que más vueltas da. Su costura está medida sobre la grabación: ahí las dos vueltas son casi la misma onda. */
+const MENU_SEAM: Seam = { end: 34.6713, blend: 0.05 };
+/** El tema del menú en un guion, dentro de la carpeta del pack: abierto desde el disco, el juego puede oír un mp3 pero no leerlo. */
+const MENU_SCRIPT = 'Audio/Music/02. Menu.js', MENU_BOX = 'temaDelMenu';
+
+/** Lee entero el tema del menú, de la copia del navegador o de la carpeta. */
+async function readMenu(): Promise<ArrayBuffer | null> {
+  const kept = pack.kept(`Audio/Music/${SCENES.menu.file}.mp3`);
+  if (kept) return kept.arrayBuffer();
+  const url = pack.url(MENU_SCRIPT);
+  if (!url) return null;
+  const text = await runScript(url, MENU_BOX);
+  return typeof text === 'string' ? Uint8Array.from(atob(text), (letter) => letter.charCodeAt(0)).buffer : null;
+}
+
 interface Cue { readonly file: string; readonly from: number; readonly to: number; /** Lo que suena después, si no es silencio. */ readonly then?: SceneTheme }
 /** Temas cortos: tramo útil de cada archivo, medido por sus silencios. */
 const CUES = {
@@ -70,6 +87,7 @@ const CUES = {
 } as const satisfies Record<string, Cue>;
 export type CueName = keyof typeof CUES;
 const cue = (name: CueName): Cue => CUES[name];
+type Tune = LoopPlayer | SeamlessLoop;
 const loop = (spec: LoopTheme): LoopPlayer => new LoopPlayer(spec, fileUrl('Music', spec.file));
 
 const MUSIC_VOLUME = 0.5;
@@ -88,12 +106,13 @@ export class LocalAudio {
   /** Los temas de carrera se cargan según se va a cada pista. */
   private readonly races = new Map<RaceTheme, LoopPlayer>();
   private race: LoopPlayer | null = null;
-  private readonly scenes = new Map<SceneTheme, LoopPlayer>();
+  private readonly scenes = new Map<SceneTheme, Tune>();
+  private readonly menu = new SeamlessLoop(SCENES.menu, MENU_SEAM, fileUrl('Music', SCENES.menu.file), readMenu);
   private readonly cues = new Map<CueName, HTMLAudioElement>();
   private readonly voices = new Map<VoiceName, HTMLAudioElement>();
   private readonly persistence = new Persistence();
   /** Lo que suena ahora: un tema que se repite, uno corto o nada. */
-  private loop: LoopPlayer | null = null;
+  private loop: Tune | null = null;
   private cue: CueName | null = null;
   private enabled = readPreference();
   private muted = false;
@@ -105,10 +124,13 @@ export class LocalAudio {
   private speaking: HTMLAudioElement | null = null;
 
   constructor() {
-    for (const name of Object.keys(SCENES) as SceneTheme[]) this.scenes.set(name, loop(SCENES[name]));
+    for (const name of Object.keys(SCENES) as SceneTheme[]) this.scenes.set(name, name === 'menu' ? this.menu : loop(SCENES[name]));
     for (const name of Object.keys(CUES) as CueName[]) this.cues.set(name, load(fileUrl('Music', CUES[name].file)));
     for (const name of Object.keys(VOICES) as VoiceName[]) this.voices.set(name, load(fileUrl('Voice', VOICES[name])));
   }
+
+  /** Ya hay permiso para sonar: por aquí sale lo que no va en un reproductor del navegador. */
+  connect(context: AudioContext): void { this.menu.connect(context); }
 
   /** El tema de la pista a la que se va. */
   setRace(theme: RaceTheme): void {
@@ -158,7 +180,10 @@ export class LocalAudio {
   playRace(): void { if (this.race) this.repeat(this.race); }
 
   /** Tema de una pantalla, desde el principio. */
-  playScene(name: SceneTheme): void { this.repeat(this.scenes.get(name) as LoopPlayer); }
+  playScene(name: SceneTheme): void { this.repeat(this.scenes.get(name) as Tune); }
+
+  /** Es el que está puesto, suene o esté quitada la música. */
+  isOn(name: SceneTheme): boolean { return this.loop !== null && this.loop === this.scenes.get(name); }
 
   play(name: CueName): void {
     this.stopMusic();
@@ -207,7 +232,7 @@ export class LocalAudio {
     if (element.paused && !element.error) this.persistence.try(element);
   }
 
-  private repeat(loop: LoopPlayer): void {
+  private repeat(loop: Tune): void {
     this.stopMusic();
     this.loop = loop;
     loop.rewind();

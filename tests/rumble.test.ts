@@ -91,16 +91,17 @@ describe('lo que se nota de la nave', () => {
     return felt;
   };
 
-  /** Como de fábrica, pero con una vibración recuperada. */
-  const withExtra = (extra: Extra): GripFeel => ({ ...defaultFeel(), extras: { ...defaultFeel().extras, [extra]: true } });
+  const BARE: GripFeel = { ...defaultFeel(), extras: { boost: false, energy: false, rush: false, slide: false, both: false } };
+  /** Sin ninguna de las que se pueden quitar, salvo una. */
+  const withExtra = (extra: Extra): GripFeel => ({ ...BARE, extras: { ...BARE.extras, [extra]: true } });
 
-  it('el turbo es un golpe al encenderse, y luego calla', () => {
-    const felt = ride((v, i) => { if (i === 100) v.padTimer = 90; }, 180);
+  it('sin su zumbido, el turbo es un golpe al encenderse, y luego calla', () => {
+    const felt = ride((v, i) => { if (i === 100) v.padTimer = 90; }, 180, BARE);
     expect(felt[100].strong + felt[100].weak).toBeGreaterThan(1);
     expect(felt[110].strong + felt[110].weak).toBeLessThan(0.05);
   });
 
-  it('rodando, el motor fino queda libre para el aviso de adherencia, y cada vibración recuperada vuelve sola', () => {
+  it('si se quitan todas, el motor fino queda libre para el aviso de adherencia, y cada una vuelve sola; de fábrica están todas', () => {
     const causes: Record<Exclude<Extra, 'energy'>, (v: Vehicle) => void> = {
       boost: (v) => { v.padTimer = 50; },
       rush: (v) => { v.speed = 1500 / 21.6; },
@@ -118,7 +119,8 @@ describe('lo que se nota de la nave', () => {
         haptics.step(v, v.energy, { hit: () => undefined, hum: (_: number, fine: number) => { weak = Math.max(weak, fine); } } as unknown as Rumble, 0, feel);
         return weak;
       };
-      expect(feltWith(defaultFeel()), extra).toBe(0);
+      expect(feltWith(BARE), extra).toBe(0);
+      expect(feltWith(defaultFeel()), extra).toBeGreaterThan(0.1);
       expect(feltWith(withExtra(extra)), extra).toBeGreaterThan(0.1);
       for (const other of EXTRAS) if (other !== extra) expect(feltWith(withExtra(other)), `${extra} con ${other}`).toBe(0);
     }

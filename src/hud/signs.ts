@@ -1,9 +1,10 @@
 import { pack } from '../pack/pack';
+import { baseArt } from './baseArt';
 import { settle } from './lettering';
 
 /**
- * Rótulos dibujados aparte por el jugador, en la carpeta `Rotulos` de su pack (pack/pack), como la de `Audio`.
- * Cada imagen es un PNG transparente con el texto centrado. El que falte lo sustituye el rótulo de `lettering.ts`.
+ * Rótulos dibujados aparte. Los que el jugador tenga en la carpeta `Rotulos` de su pack (pack/pack) mandan, y los que no, salen de los
+ * que trae el juego (baseArt.ts). Cada imagen es transparente y lleva el texto centrado; la letra de `lettering.ts` solo sale si algo falla.
  * Vale cualquier forma corriente de escribir el nombre: `final-lap.png`, `Final Lap.png`, `FINAL_LAP.png`…
  * El navegador no deja leer los píxeles de una imagen abierta desde el disco, así que aquí solo se escala y se le
  * pone el resplandor: por eso se coloca por su centro, y da igual cuánto margen vacío traiga.
@@ -60,6 +61,7 @@ export function ordinalEnding(n: number): 'st' | 'nd' | 'rd' | 'th' {
 /** Un puesto en inglés y en texto corrido: 1st, 22nd… */
 export const ordinal = (n: number): string => `${n}${ordinalEnding(n)}`;
 
+/** Imagen de la carpeta del jugador, o nada. */
 async function load(path: string): Promise<HTMLImageElement | null> {
   const image = new Image(), url = pack.url(`Rotulos/${path}.png`);
   if (!url) return null;
@@ -77,13 +79,13 @@ export function spellings(name: string): readonly string[] {
   return [...new Set(cases.flatMap((each) => ['-', ' ', '_', ''].map((gap) => each.join(gap))))];
 }
 
-/** Imagen de la carpeta, escrita como esté; nada si no existe. */
+/** La imagen del jugador, escrita como esté; si no la tiene, la del juego. */
 export async function find(name: string): Promise<HTMLImageElement | null> {
   for (const spelling of spellings(name)) {
     const image = await load(spelling);
     if (image) return image;
   }
-  return null;
+  return baseArt(name);
 }
 
 function canvasOf(width: number, height: number, glow: string): readonly [HTMLCanvasElement, CanvasRenderingContext2D | null] {
@@ -117,7 +119,7 @@ export class Signs {
         this.signs.set(name, { art: settle(art), spec });
       }),
       ...PIECES.map(async (name) => {
-        const image = await load(`${FIGURES}/${name}`);
+        const image = await load(`${FIGURES}/${name}`) ?? await baseArt(`${FIGURES}/${name}`);
         if (image) this.pieces.set(name, image);
       }),
     ]);
@@ -126,7 +128,7 @@ export class Signs {
 
   get(name: SignName): Sign | null { return this.signs.get(name) ?? null; }
 
-  /** Puesto compuesto con las cifras del jugador y su terminación, o nada si falta alguna. */
+  /** Puesto compuesto con sus cifras y su terminación, o nada si falta alguna. */
   figure(n: number): HTMLCanvasElement | null {
     const art = this.figures.get(n) ?? this.compose([...digits(n), { name: ordinalEnding(n), scale: ENDING_SCALE, gap: 0 }], FIGURE_HEIGHT);
     if (art) this.figures.set(n, art);
@@ -134,7 +136,7 @@ export class Signs {
   }
 
   /**
-   * Un texto montado con las piezas del jugador, como «Lap 3» o «1:47.65», o nada si falta alguna.
+   * Un texto montado con las piezas, como «Lap 3» o «1:47.65», o nada si falta alguna.
    * Solo se guarda el último: en Practice las vueltas no se acaban nunca.
    * @param tall altura en pantalla, en las unidades de `SignSpec`
    */

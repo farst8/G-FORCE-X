@@ -5,10 +5,16 @@ import { Championship } from '../src/game/championship';
 import type { CupKind } from '../src/game/cups';
 import { cupKinds, describeCup, findCup, needsCartridge, newCup, previewCup } from '../src/game/cups';
 import { CUP_NAMES, PER_CUP, findOriginals, forgetOriginals, importCartridge, originalCourses, originalIndexOf, originalsMark } from '../src/game/originalCourses';
+import { inForce } from '../src/game/originalOptions';
 import { SCENERIES, loadSettings, saveSettings } from '../src/game/settings';
 import { neutralInput } from '../src/input/driveInput';
 import type { Action, Controller } from '../src/input/inputManager';
+import { GripTrial } from '../src/game/gripTrial';
+import { OnlineScreen } from '../src/hud/onlineScreen';
 import { OriginalScreen } from '../src/hud/originalScreen';
+import type { ScreenActions } from '../src/hud/screens';
+import { Screens } from '../src/hud/screens';
+import type { Online } from '../src/game/online';
 import { COURSE_BYTES, COURSE_COUNT, readCartridge } from '../src/original/cartridge';
 import { SKIES, VENUES, checksum, readLayout, readLayouts } from '../src/original/courseData';
 import { buildOriginal, dressingOf } from '../src/original/layout';
@@ -312,7 +318,7 @@ describe('apartado de pistas originales', () => {
     const course = findCourse('o-3');
     expect(course.id).toBe('o-3');
     expect(trackOf(course)).toBe(trackOf(course));
-    expect(localStorage.length).toBe(1);
+    expect(Object.keys(localStorage).sort()).toEqual(['pistas-elegidas', 'pistas-originales']);
     forgetOriginals();
     expect(originalCourses()).toHaveLength(0);
     expect(localStorage.getItem('pistas-originales')).toBe('');
@@ -327,7 +333,9 @@ describe('apartado de pistas originales', () => {
     await findOriginals(leave(extract));
     expect(originalCourses()).toHaveLength(COURSE_COUNT);
     expect(globalThis).not.toHaveProperty('pistasOriginales');
-    expect(new Set(asked)).toEqual(new Set(['../pistas-originales.js']));
+    expect(new Set(asked)).toEqual(new Set(['pack/pistas-originales.js']));
+    // Si la carpeta se va, se van con ella.
+    expect(localStorage.length).toBe(0);
     const times = asked.length;
     await findOriginals(leave(extract));
     forgetOriginals();
@@ -399,9 +407,51 @@ describe('apartado de pistas originales', () => {
     const place = document.createElement('div'), screen = new OriginalScreen(place, loadSettings(8), { race: quiet, back: quiet, help: quiet, changed: quiet, sound: quiet });
     const rows = (): string[] => [...place.querySelectorAll<HTMLElement>('.row')].filter(({ hidden }) => !hidden).map((row) => row.querySelector('.label')?.firstChild?.textContent ?? '').slice(PER_CUP);
     screen.open({ mode: 'race', players: 1 });
-    expect(rows()).toEqual(['Rivals', 'Look', 'Forget these courses', 'Back']);
+    expect(rows()).toEqual(['Rivals', 'Look', 'Ship models', 'Forget these courses', 'Back']);
     screen.open({ mode: 'race', players: 1, online: true });
     expect(rows()).toEqual(['Back']);
+  });
+
+  it('en Options, lo del original solo sale con sus pistas cargadas, y se acuerda de lo elegido', async () => {
+    const quiet = (): void => undefined, settings = loadSettings(8), actions = {
+      grip: { trial: () => new GripTrial(), play: quiet }, fullscreen: { offered: () => false, installable: () => false }, pack: { contents: () => '', news: () => '', choose: quiet, forget: quiet, folderOff: () => false, useFolder: quiet }, data: { save: quiet, choose: quiet, start: quiet, news: () => '', saved: () => '' },
+      changed: quiet, sound: quiet,
+    } as unknown as ScreenActions, place = document.createElement('div'), screens = new Screens(place, settings, actions);
+    const row = (name: string): HTMLElement => [...place.querySelectorAll<HTMLElement>('.options .row')].find((one) => one.textContent!.startsWith(name))!;
+    const theirs = ['Physics', 'Original courses look', 'Ship models'], seen = (): string[] => theirs.filter((name) => !row(name).hidden);
+    screens.show('options');
+    expect(seen()).toEqual([]);
+    await importCartridge(new Blob([cartridge()]));
+    screens.show('options');
+    expect(seen()).toEqual(theirs);
+    for (const name of theirs) row(name).querySelectorAll<HTMLElement>('button')[1].click();
+    expect([settings.physics, settings.scenery, settings.models]).toEqual([1, 1, 1]);
+    saveSettings(settings);
+    forgetOriginals();
+    screens.show('options');
+    expect(seen()).toEqual([]);
+    expect(inForce(settings)).toMatchObject({ physics: 0, models: 0 });
+    // Lo elegido no se pierde: vuelve con las pistas.
+    await importCartridge(new Blob([cartridge()]));
+    expect(inForce(loadSettings(8))).toMatchObject({ physics: 1, scenery: 1, models: 1 });
+  });
+
+  it('a distancia, las físicas originales las ofrece quien tiene las pistas, y a quien no las tiene se le dice que se corre con ellas', async () => {
+    const quiet = (): void => undefined, brush: object = new Proxy({}, { get: () => () => brush, set: () => true });
+    Object.assign(HTMLCanvasElement.prototype, { getContext: () => brush });
+    const room = { host: true, ready: false, crowded: true, members: [], hostName: 'Ana', notice: '', terms: { course: 'metro', difficulty: 1, physics: 0, rivals: true, scenery: 0 } };
+    const online = { room, code: 'ABCDEF', step: 'room', notice: '', name: '', address: '', letter: '', crowds: true } as unknown as Online;
+    const place = document.createElement('div'), screen = new OnlineScreen(place, online, { names: [], of: quiet } as never, { portrait: () => null } as never, quiet, new Proxy({}, { get: () => quiet }) as never);
+    const row = (): boolean => [...place.querySelectorAll<HTMLElement>('.row')].some((one) => !one.hidden && one.textContent!.startsWith('Physics'));
+    const told = (): string | undefined => [...place.querySelectorAll('.terms dt')].find((one) => one.textContent === 'Physics')?.nextElementSibling?.textContent ?? undefined;
+    const now = (): unknown[] => { screen.refresh(); return [row(), told()]; };
+    screen.open();
+    expect(now()).toEqual([false, undefined]);
+    Object.assign(room, { host: false, terms: { ...room.terms, physics: 1 } });
+    expect(now()).toEqual([false, 'Original']);
+    await importCartridge(new Blob([cartridge()]));
+    room.host = true;
+    expect(now()).toEqual([true, 'Original']);
   });
 
   it('se recorre con el mando: copas, pistas y a correr', async () => {
@@ -417,7 +467,7 @@ describe('apartado de pistas originales', () => {
     press('accept', 'menuDown', 'accept', 'menuRight', 'accept', 'menuLeft', 'menuLeft', 'accept');
     expect(raced).toEqual(['o-1', 'o-2', 'o-8', 'o-20']);
     // De la última pista se baja a los rivales, a olvidarlas y a volver; con B se sale de la pregunta sin borrar nada.
-    press('menuDown', 'menuDown', 'menuDown', 'menuDown', 'menuDown', 'menuRight', 'menuDown', 'menuDown', 'accept');
+    press('menuDown', 'menuDown', 'menuDown', 'menuDown', 'menuDown', 'menuRight', 'menuDown', 'menuDown', 'menuDown', 'accept');
     expect(document.querySelector('.original')?.classList.contains('listing')).toBe(false);
     press('cancel');
     expect(document.querySelector('.original')?.classList.contains('listing')).toBe(true);

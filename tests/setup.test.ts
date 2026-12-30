@@ -159,11 +159,11 @@ describe('ajuste de la nave antes de correr', () => {
     const { hangar, press, done } = build(), [pilot] = settings.pilots;
     hangar.choose(1);
     press('menuRight', 'accept');
-    expect([pilot.ship, done]).toEqual([1, ['chosen']]);
-    pilot.engines[1] = 0.5;
+    expect([pilot.ship, done]).toEqual([10, ['chosen']]);
+    pilot.engines[10] = 0.5;
     hangar.prepare(1, { course: findCourse('ocho'), round: '', facts: [] });
     press('menuRight', 'menuRight');
-    expect(pilot.engines[1]).toBeCloseTo(0.7);
+    expect(pilot.engines[10]).toBeCloseTo(0.7);
     press('accept');
     hangar.prepare(1, { course: findCourse('cinta'), round: '', facts: [] });
     press('cancel');

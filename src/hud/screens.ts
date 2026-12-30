@@ -8,8 +8,9 @@ import type { GripTrial } from '../game/gripTrial';
 import { TRIAL_FULL } from '../game/gripTrial';
 import type { Plan } from '../game/modes';
 import { fastest, formatGap, formatMark, formatTime } from '../game/records';
+import { hasOriginals } from '../game/originalOptions';
 import type { Settings } from '../game/settings';
-import { FULLSCREENS, GRAPHICS, GRAPHICS_NOTES, GRAPHICS_NOTES_DESK, KNOCKS, KNOCK_OFF, PACES, PHYSICS, PHYSICS_NOTES, REFLECTIONS, RUMBLES, SCENERIES, SCENERY_NOTES, SPLITS, THROTTLES, THROTTLE_NOTES } from '../game/settings';
+import { FULLSCREENS, GRAPHICS, GRAPHICS_NOTES, GRAPHICS_NOTES_DESK, KNOCKS, KNOCK_OFF, PACES, PHYSICS, PHYSICS_NOTES, REFLECTIONS, RUMBLES, SCENERIES, SCENERY_NOTES, SHIP_MODELS, SHIP_MODEL_NOTES, SPLITS, THROTTLES, THROTTLE_NOTES } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
 import type { SensorState } from '../input/knock';
 import { canBuzz, canRumble } from '../input/rumble';
@@ -18,11 +19,12 @@ import type { RaceView } from '../race/race';
 import type { Racer } from '../race/racer';
 import type { MenuRow } from './menu';
 import { Menu } from './menu';
+import { Flames } from './flames';
 import { playerColor } from './minimap';
 import { ordinal } from './signs';
 import { byTouch } from './touchMode';
 
-export type ScreenName = 'pause' | 'help' | 'results' | 'volume' | 'options' | 'gp' | 'pack' | 'handheld' | 'feel';
+export type ScreenName = 'pause' | 'help' | 'results' | 'volume' | 'options' | 'gp' | 'pack' | 'data' | 'handheld' | 'feel';
 /** Lo que ofrece GP Race: seguir la copa a medias, una nueva para uno o para dos, o una carrera suelta. */
 export type GrandPrix = 'continue' | 'one' | 'two' | 'single';
 /** Cómo acaba una carrera del campeonato: puntúa, hay que repetirla o se han terminado las naves. */
@@ -63,8 +65,10 @@ export interface ScreenActions {
   readonly grip: { readonly trial: () => GripTrial; readonly play: () => void };
   /** Copia el registro de tirones. */
   readonly copyLog: () => void;
-  /** El pack del jugador, que solo hay que elegir si el juego viene de una web. */
+  /** El pack del jugador: el de la carpeta de al lado, o el que haya cargado. */
   readonly pack: PackActions;
+  /** Los datos del jugador, para llevárselos a otro navegador. */
+  readonly data: DataActions;
   readonly sound: (sound: 'move' | 'accept') => void;
 }
 
@@ -79,15 +83,29 @@ export interface KnockTrial {
 export const KNOCK_MARK = 0.5;
 
 export interface PackActions {
-  /** Se puede elegir uno. Si el juego está en el disco, se lee solo. */
-  readonly offered: boolean;
-  /** Qué hay guardado, en una frase; vacía si no hay nada. */
+  /** Qué hay puesto, en una frase; vacía si no hay nada. */
   readonly contents: () => string;
   /** Cómo va lo último que se ha pedido. */
   readonly news: () => string;
-  /** Una carpeta entera o, donde el navegador no deja, archivos sueltos. */
-  readonly choose: (what: 'folder' | 'files') => void;
+  /** Un zip, una carpeta entera o, donde el navegador no deja otra cosa, archivos sueltos. */
+  readonly choose: (what: 'zip' | 'folder' | 'files') => void;
+  /** Vuelve a la versión básica. */
   readonly forget: () => void;
+  /** Hay carpeta junto al juego, o puede haberla, y se quitó a propósito. */
+  readonly folderOff: () => boolean;
+  readonly useFolder: () => void;
+}
+
+export interface DataActions {
+  /** Guarda en un archivo todo lo del jugador. */
+  readonly save: () => void;
+  /** Deja elegir uno de esos archivos: lo junta en el acto con lo que hay, y vuelve a abrir el juego. */
+  readonly choose: () => void;
+  /** Se entra a elegirlo: lo que se dijera del anterior ya no cuenta. */
+  readonly start: () => void;
+  /** Cómo ha ido lo último que se ha pedido. */
+  readonly news: () => string;
+  readonly saved: () => string;
 }
 
 /** Dónde está el código del juego: la licencia obliga a decirlo (LICENSE, apartado 13). */
@@ -141,7 +159,7 @@ const TRIAL: Record<SensorState, string> = {
   ready: 'Try it now: tap the phone with a finger',
 };
 
-/** Las vibraciones que se pueden recuperar: cómo se llaman, qué se dice de ellas y sus dos posiciones. */
+/** Las vibraciones que se pueden poner y quitar: cómo se llaman, qué se dice de ellas y sus dos posiciones. */
 const EXTRA_ROWS: Record<Extra, { readonly label: string; readonly note: string; readonly states: readonly [string, string] }> = {
   boost: { label: 'Boost hum', note: 'Covers the grip warning while it burns', states: ['Off', 'On'] },
   energy: { label: 'Low energy pulse', note: 'It also beeps and glows red', states: ['Off', 'On'] },
@@ -151,14 +169,18 @@ const EXTRA_ROWS: Record<Extra, { readonly label: string; readonly note: string;
 };
 
 /** Qué tiene que haber en la carpeta. */
-const PACK_HELP = `<h1>Your own pack</h1>
-  <p>The game comes without music, voices or original courses. If you have your own, choose the folder that holds:</p>
+const PACK_HELP = `<h1>Load pack</h1>
+  <p>The game comes without music, voices, pilots or original courses. A pack brings them: a zip, or a folder, that holds</p>
   <ul>
     <li><b>Audio</b>, with <b>Music</b> and <b>Voice</b> inside</li>
-    <li><b>Rotulos</b>, with your pictures for the menu, the cups and the signs</li>
+    <li><b>Rotulos</b>, with the pictures of the title, the signs and the pilots</li>
     <li>the file of your cartridge, for its 24 courses</li>
   </ul>
-  <p>Any of them will do. They are copied into this browser and stay on this device, even if the browser calls it an upload.</p>`;
+  <p>Any of them will do. It is copied into this browser once and stays on this device, even if the browser calls it an upload.</p>`;
+
+const DATA_HELP = `<h1>Load my data</h1>
+  <p>Choose the file that <b>Save my data</b> made. It brings your own courses and ships, records, ghosts, cups, favourites and settings.</p>
+  <p>It is added to what you have here, and nothing is deleted. Where both have a time, the best one stays. The settings are the ones in the file.</p>`;
 
 const RESULT_ROWS = 10;
 /** Estrellas y número, para la clasificación. */
@@ -223,6 +245,7 @@ export class Screens {
   private current: ScreenName | null = null;
   /** Pantallas de las que se viene, para volver a ellas. */
   private readonly trail: ScreenName[] = [];
+  private readonly flames = new Flames();
   private shared = false;
   /** Death Race: la pista no se elige. */
   private hunt = false;
@@ -231,6 +254,8 @@ export class Screens {
   private verdict: Verdict = 'scored';
   /** La copa a medias que se puede seguir. */
   private saved: Championship | null = null;
+  /** Se ha pedido quitar el pack, y falta confirmarlo. */
+  private removing = false;
   /** Es una vuelta de prueba, y si es de una nave: entonces no hay otra que elegir. */
   private testing = false;
   private shipTest = false;
@@ -243,7 +268,20 @@ export class Screens {
     const [pilot] = settings.pilots;
     this.root.className = 'screens';
     container.append(this.root);
-    const cycle = (key: 'split' | 'reflections' | 'pace' | 'rumble' | 'scenery' | 'physics' | 'throttle' | 'knock' | 'graphics' | 'fullscreen', count: number) => (d: number): void => {
+    /** Las naves del original, como sus pistas, solo salen con el cartucho cargado. */
+    // Lo del original solo se ofrece con sus pistas cargadas.
+    const basic = (): boolean => !hasOriginals();
+    /** Quitar el pack pide dos veces, porque vuelve a abrir el juego y uno cargado hay que elegirlo otra vez. */
+    const removePack: MenuRow = {
+      label: 'Remove pack', hidden: () => actions.pack.contents() === '',
+      note: () => (this.removing ? 'Press again to go back to the basic game' : 'Your records, ships and courses stay'),
+      accept: () => {
+        if (this.removing) actions.pack.forget();
+        this.removing = !this.removing;
+        this.refreshPack();
+      },
+    };
+    const cycle = (key: 'split' | 'reflections' | 'pace' | 'rumble' | 'scenery' | 'models' | 'physics' | 'throttle' | 'knock' | 'graphics' | 'fullscreen', count: number) => (d: number): void => {
       settings[key] = (settings[key] + d + count) % count;
       actions.changed();
     };
@@ -325,11 +363,15 @@ export class Screens {
         { label: 'Frame rate', value: () => PACES[settings.pace], change: cycle('pace', PACES.length), hidden: desk },
         rumble,
         feel,
-        { label: 'Physics', value: () => PHYSICS[settings.physics], change: cycle('physics', PHYSICS.length), note: () => PHYSICS_NOTES[settings.physics] },
-        { label: 'Original courses look', value: () => SCENERIES[settings.scenery], change: cycle('scenery', SCENERIES.length), note: () => SCENERY_NOTES[settings.scenery] },
-        { label: 'Your own pack', accept: () => { this.open('pack'); this.refreshPack(); }, hidden: () => !actions.pack.offered, note: () => actions.pack.contents() || 'Music, voices, pictures and original courses of yours' },
+        { label: 'Physics', value: () => PHYSICS[settings.physics], change: cycle('physics', PHYSICS.length), note: () => PHYSICS_NOTES[settings.physics], hidden: basic },
+        { label: 'Original courses look', value: () => SCENERIES[settings.scenery], change: cycle('scenery', SCENERIES.length), note: () => SCENERY_NOTES[settings.scenery], hidden: basic },
+        { label: 'Ship models', value: () => SHIP_MODELS[settings.models], change: cycle('models', SHIP_MODELS.length), note: () => SHIP_MODEL_NOTES[settings.models], hidden: basic },
+        { label: 'Load pack', accept: () => { this.open('pack'); this.refreshPack(); }, note: () => actions.pack.contents() || 'Music, voices, pictures and original courses, from a zip' },
+        removePack,
+        { label: 'Save my data', accept: () => { actions.data.save(); this.menus.options.refresh(); }, note: () => actions.data.saved() || 'Your courses, ships, records and settings, in one file' },
+        { label: 'Load my data', accept: () => { actions.data.start(); this.open('data'); this.refreshData(); }, note: () => 'Adds them to what you have here' },
         { label: 'Controls', accept: () => this.open('help') },
-        { label: 'Source code', accept: () => { window.open(SOURCE, '_blank', 'noopener'); }, note: () => `Free software, AGPL-3.0. Version ${__BUILD__}` },
+        { label: 'Source code', accept: () => { window.open(SOURCE, '_blank', 'noopener'); }, note: () => `Free software, AGPL-3.0. Waterfall sound by straget (freesound 489073), CC BY 4.0, modified. Version ${__BUILD__}` },
         { label: 'Back', accept: () => this.back() },
       ], actions.sound, () => this.back()),
       handheld: new Menu([
@@ -343,7 +385,7 @@ export class Screens {
         { label: 'Strength', value: () => GRIP_STRENGTHS[grip.strength], change: pick('strength', GRIP_STRENGTHS.length), hidden: silent },
         { label: 'Show me', accept: actions.grip.play, hidden: silent, note: () => (byTouch() ? 'A turn that goes past the limit' : 'A turn past the limit. Or move the right stick sideways') },
         ...EXTRAS.map((extra, i): MenuRow => ({
-          label: EXTRA_ROWS[extra].label, heading: i === 0 ? 'Vibrations you can bring back' : undefined, note: () => EXTRA_ROWS[extra].note, hidden: byTouch,
+          label: EXTRA_ROWS[extra].label, heading: i === 0 ? 'Other vibrations' : undefined, note: () => EXTRA_ROWS[extra].note, hidden: byTouch,
           value: () => EXTRA_ROWS[extra].states[Number(grip.extras[extra])],
           change: () => {
             grip.extras[extra] = !grip.extras[extra];
@@ -361,9 +403,15 @@ export class Screens {
         { label: 'Back', accept: () => this.back() },
       ], actions.sound, () => this.back()),
       pack: new Menu([
-        { label: 'Choose the folder', accept: () => actions.pack.choose('folder'), note: () => (byTouch() ? '' : 'Or drop it on this page') },
+        { label: 'Choose the zip', accept: () => actions.pack.choose('zip'), note: () => (byTouch() ? '' : 'Or drop it on this page') },
+        { label: 'Choose a folder', accept: () => actions.pack.choose('folder'), note: () => 'The same, already unzipped' },
         { label: 'Choose the files', accept: () => actions.pack.choose('files'), hidden: () => !byTouch(), note: () => 'All at once, if this browser cannot open folders' },
-        { label: 'Remove it from this browser', accept: actions.pack.forget, hidden: () => actions.pack.contents() === '', note: () => 'Your folder is not touched' },
+        { label: 'Use the pack folder', accept: actions.pack.useFolder, hidden: () => !actions.pack.folderOff(), note: () => 'The one next to the game, which you removed' },
+        removePack,
+        { label: 'Back', accept: () => this.back() },
+      ], actions.sound),
+      data: new Menu([
+        { label: 'Choose the file', accept: actions.data.choose, note: () => 'Everything in it is added, and the game opens again' },
         { label: 'Back', accept: () => this.back() },
       ], actions.sound),
       volume: new Menu([
@@ -408,6 +456,7 @@ export class Screens {
       options: this.panel('options', '<h1>Options</h1>', ''),
       gp: this.panel('gp', '<h1>GP Race</h1>', ''),
       pack: this.panel('pack', PACK_HELP, '<p data-id="state"></p>'),
+      data: this.panel('data', DATA_HELP, '<p data-id="state"></p>'),
       handheld: this.panel('handheld', '<h1>Touch controls</h1>', '<p data-id="trial"></p><div class="strength" data-id="strength"></div>'),
       feel: this.panel('feel', '<h1>Grip warning</h1><p class="hint">It grows as you use up your grip, and stops the moment you slide.</p>', '<p data-id="trial"></p><div class="gripbar" data-id="limit"></div>'),
       volume: this.panel('volume', '<h1>Volume</h1>', '<p class="hint">Left and right turn each one down and up. You hear it as you move it.</p>'),
@@ -421,6 +470,11 @@ export class Screens {
   /** Enseña una pantalla sin tocar la fila en la que estaba. */
   private reveal(name: ScreenName | null): void {
     this.current = name;
+    this.removing = false;
+    if (name && name !== 'results') {
+      this.panels[name].prepend(this.flames.element);
+      this.flames.update(performance.now());
+    }
     for (const key of Object.keys(this.panels) as ScreenName[]) this.panels[key].hidden = key !== name;
   }
 
@@ -442,12 +496,20 @@ export class Screens {
     const { pack: { contents, news } } = this.actions, has = contents();
     this.menus.pack.refresh();
     this.menus.options.refresh();
-    this.find('pack', 'state').textContent = news() || (has ? `In this browser: ${has}` : 'Nothing in this browser yet');
+    this.find('pack', 'state').textContent = news() || (has ? `Loaded: ${has}` : 'No pack: this is the basic game');
   }
 
-  /** Lo que se ve moverse sin tocar nada: las pruebas del golpecito y del aviso de adherencia. Se llama en cada fotograma. */
+  /** Lleva a la pantalla cómo va el archivo de datos elegido, y deja señalado el botón. */
+  refreshData(): void {
+    const { data } = this.actions;
+    this.menus.data.reset();
+    this.find('data', 'state').textContent = data.news();
+  }
+
+  /** Lo que se ve moverse sin tocar nada: el fuego del fondo y las pruebas del golpecito y del aviso de adherencia. Se llama en cada fotograma. */
   update(): void {
     if (this.current === 'feel') this.updateGrip();
+    if (this.current && this.current !== 'results') this.flames.update(performance.now());
     if (this.current !== 'handheld') return;
     const { sensor, force, felt } = this.actions.knock(), strength = this.find('handheld', 'strength'), text = felt ? 'Boost!' : TRIAL[sensor], trial = this.find('handheld', 'trial');
     if (trial.textContent !== text) trial.textContent = text;
@@ -569,9 +631,13 @@ export class Screens {
 
   private panel(name: ScreenName, before: string, after: string): HTMLElement {
     const panel = document.createElement('section');
-    panel.className = `screen ${name}`;
-    panel.innerHTML = `<div class="before">${before}</div><div class="after">${after}</div>`;
-    panel.insertBefore(this.menus[name].element, panel.lastElementChild);
+    // La clasificación va sobre la carrera; los submenús, en un recuadro con fuego, como los del original. Dentro se desplaza solo el contenido.
+    panel.className = `screen ${name}${name === 'results' ? '' : ' fiery'}`;
+    const body = document.createElement('div');
+    body.className = 'body';
+    body.innerHTML = `<div class="before">${before}</div><div class="after">${after}</div>`;
+    body.insertBefore(this.menus[name].element, body.lastElementChild);
+    panel.append(body);
     this.root.append(panel);
     return panel;
   }

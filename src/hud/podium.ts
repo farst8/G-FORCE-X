@@ -3,7 +3,7 @@ import type { Settings } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
 import { computeStats } from '../physics/machine';
 import { DIFFICULTIES } from '../race/difficulty';
-import { RIVALS, pilotName } from '../race/roster';
+import { pilotName, playerName, rivalsBeside } from '../race/roster';
 import type { ShipLook } from '../rendering/shipModel';
 import type { Showroom, Slot } from '../rendering/showroom';
 import { shipAt } from '../shipyard/fleet';
@@ -61,14 +61,15 @@ export class Podium {
     const { players, difficulty, cup: { name } } = cup, table = cup.table(), mine = table.filter(({ id }) => id < players), [best] = mine;
     this.top = table.slice(0, PANELS.length);
     this.players = players;
-    this.title.textContent = best.rank === 1 ? (players > 1 ? `${pilotName(best.id, players)} wins the ${name}` : `You win the ${name}!`) : players > 1 ? `${name}, final standings` : `${ordinal(best.rank)} in the ${name}`;
+    const pilots = this.settings.pilots.slice(0, players);
+    this.title.textContent = best.rank === 1 ? (players > 1 ? `${playerName(best.id, players)} wins the ${name}` : `You win the ${name}!`) : players > 1 ? `${name}, final standings` : `${ordinal(best.rank)} in the ${name}`;
     this.prize.innerHTML = best.rank <= PANELS.length ? trophy(best.rank) : '';
     const record = players === 1 && (!before || before.rank > best.rank || (before.rank === best.rank && before.points < best.points));
     this.summary.replaceChildren(
       ...mine.map(({ id, rank, points }) => {
         const line = document.createElement('p');
         const places = cup.history.map((round) => (round[id] > 0 ? ordinal(round[id]) : 'out')).join(', ');
-        line.textContent = `${players > 1 ? `${pilotName(id, players)}: ${ordinal(rank)}, ` : ''}${points} points. Races: ${places}`;
+        line.textContent = `${players > 1 ? `${playerName(id, players)}: ${ordinal(rank)}, ` : ''}${points} points. Races: ${places}`;
         return line;
       }),
       Object.assign(document.createElement('p'), { textContent: `${DIFFICULTIES[difficulty].name} rivals${record ? '. Your best cup so far' : ''}` }),
@@ -78,8 +79,8 @@ export class Podium {
       panel.root.style.setProperty('--tint', hex(this.paints.of(look).accent));
       panel.root.classList.toggle('you', row.id < players);
       panel.root.classList.remove('in');
-      panel.face.innerHTML = portrait(row.id, this.settings.pilots.slice(0, players), this.paints);
-      panel.name.textContent = pilotName(row.id, players);
+      panel.face.innerHTML = portrait(row.id, pilots, this.paints);
+      panel.name.textContent = pilotName(row.id, pilots.map(({ ship }) => ship));
       panel.points.textContent = `${row.points} points`;
       this.showroom.show(i, look, computeStats(shipAt(look.ship), shipAt(look.ship).engine), true);
     });
@@ -98,7 +99,7 @@ export class Podium {
 
   /** Nave y pintura de un participante. */
   private look(id: number): ShipLook {
-    const { ship, livery } = id < this.players ? this.settings.pilots[id] : RIVALS[id - 1];
+    const pilots = this.settings.pilots.slice(0, this.players), { ship, livery } = pilots[id] ?? rivalsBeside(pilots.map((pilot) => pilot.ship))[id - 1];
     return { ship, livery };
   }
 

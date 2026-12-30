@@ -5,7 +5,7 @@ import { clamp } from '../math/vec3';
 import { asksForMotion } from '../input/knock';
 import { canBuzz } from '../input/rumble';
 import { DIFFICULTIES } from '../race/difficulty';
-import { SHIPS } from '../race/roster';
+import { FLEET, SHIPS } from '../race/roster';
 import { SHIP_NUMBERS, isKept } from '../shipyard/fleet';
 import type { GripFeel } from './gripFeel';
 import { readFeel } from './gripFeel';
@@ -13,7 +13,7 @@ import { readFeel } from './gripFeel';
 /** Lo que elige cada jugador. Cada nave, de serie o propia, recuerda su ajuste de motor por su número (shipyard/fleet.ts). */
 export interface Pilot { ship: number; livery: number; view: number; engines: number[] }
 /** Lo que se elige antes de correr. */
-export interface Settings { readonly pilots: readonly [Pilot, Pilot]; difficulty: number; ghost: number; split: number; reflections: number; pace: number; rumble: number; throttle: number; knock: number; graphics: number; fullscreen: number; scenery: number; physics: number; volumes: Volumes; grip: GripFeel }
+export interface Settings { readonly pilots: readonly [Pilot, Pilot]; difficulty: number; ghost: number; split: number; reflections: number; pace: number; rumble: number; throttle: number; knock: number; graphics: number; fullscreen: number; scenery: number; models: number; physics: number; volumes: Volumes; grip: GripFeel }
 
 /** Correr contra el fantasma de la pista, o a solas. */
 export const GHOSTS = ['On', 'Off'] as const;
@@ -45,6 +45,10 @@ export const FULLSCREENS = ['On', 'Off'] as const;
 export const SCENERIES = ['Faithful', 'Our own'] as const;
 export const SCENERY_NOTES = ['Original colours, drawn anew', 'With our own night scenery'] as const;
 
+/** Las 30 naves del original: en su versión Mk II o, con el cartucho cargado, como en él. Es solo su aspecto: corren igual. */
+export const SHIP_MODELS = ['Mk II', 'Original'] as const;
+export const SHIP_MODEL_NOTES = ['The 30 classics, redesigned', 'The 30 classics, drawn anew'] as const;
+
 /** Con qué físicas se corre, en el orden de RULES (physics/rules.ts). Cada una tiene sus propios récords y fantasmas. */
 export const PHYSICS = ['Our own', 'Original'] as const;
 export const PHYSICS_NOTES = ['Steadier ships, kinder edges', 'Its handling and ship size'] as const;
@@ -65,7 +69,7 @@ export function loadSettings(liveries: number): Settings {
   let saved: Partial<Settings & Pilot> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings & Pilot>; } catch { /* Dato ilegible: se empieza de cero. */ }
   return {
-    pilots: [readPilot(saved.pilots?.[0] ?? saved, liveries, 0), readPilot(saved.pilots?.[1] ?? {}, liveries, 1)],
+    pilots: [readPilot(saved.pilots?.[0] ?? saved, liveries, FLEET[0]), readPilot(saved.pilots?.[1] ?? {}, liveries, FLEET[1])],
     difficulty: index(saved.difficulty, DIFFICULTIES.length, 1),
     ghost: index(saved.ghost, GHOSTS.length, 0),
     split: index(saved.split, SPLITS.length, 0),
@@ -78,6 +82,7 @@ export function loadSettings(liveries: number): Settings {
     graphics: index(saved.graphics, GRAPHICS.length, 0),
     fullscreen: index(saved.fullscreen, FULLSCREENS.length, 0),
     scenery: index(saved.scenery, SCENERIES.length, 0),
+    models: index(saved.models, SHIP_MODELS.length, 0),
     physics: index(saved.physics, PHYSICS.length, 0),
     volumes: readVolumes(saved.volumes),
     grip: readFeel(saved.grip),

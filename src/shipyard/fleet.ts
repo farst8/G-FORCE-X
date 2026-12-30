@@ -1,5 +1,5 @@
 import type { ShipClass } from '../race/roster';
-import { SHIPS } from '../race/roster';
+import { SHIPS, isFactory } from '../race/roster';
 import type { Blueprint } from './blueprint';
 import { classOf, cleanShipName, readDesign, writeDesign } from './blueprint';
 
@@ -10,7 +10,7 @@ import { classOf, cleanShipName, readDesign, writeDesign } from './blueprint';
  * Las propias ocupan huecos numerados, y conservan el suyo mientras existan: así vale guardado en los ajustes. Las de fuera, del otro
  * equipo o de un fantasma, se numeran según llegan y duran lo que la sesión.
  */
-const OWN_FIRST = 100;
+export const OWN_FIRST = 100;
 /** Naves propias que se guardan, como mucho. */
 export const MOST_OWN_SHIPS = 24;
 /** Las que solo se enseñan: la que se ve en grande antes de quedársela, y la que posa para una miniatura. */
@@ -49,6 +49,12 @@ function parse(text: string | null): Blueprint | null {
   } catch { return null; }
 }
 
+/** Una nave guardada, con el código que le toca ahora. @returns nada si no se entiende */
+export function readShip(text: string | null): { readonly code: string; readonly name: string } | null {
+  const plan = parse(text);
+  return plan && { code: writeDesign(plan), name: plan.name };
+}
+
 /** La nave de un código, con su nombre. @returns nada si el código no es de ninguna */
 export function planFrom(code: string, name: string): Blueprint | null {
   const traits = readDesign(code);
@@ -56,9 +62,9 @@ export function planFrom(code: string, name: string): Blueprint | null {
 }
 
 /** ¿Hay una nave con ese número? */
-export const isShip = (ship: number): boolean => SHIPS[ship] !== undefined || all().has(ship);
+export const isShip = (ship: number): boolean => isFactory(ship) || all().has(ship);
 /** ¿Es de serie o de las propias que se guardan? */
-export const isKept = (ship: number): boolean => SHIPS[ship] !== undefined || (ship >= OWN_FIRST && ship < SHIP_NUMBERS && all().has(ship));
+export const isKept = (ship: number): boolean => isFactory(ship) || (ship >= OWN_FIRST && ship < SHIP_NUMBERS && all().has(ship));
 /** Características de una nave. */
 export function shipAt(ship: number): ShipClass {
   const found = SHIPS[ship] ?? all().get(ship)?.ship;

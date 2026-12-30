@@ -16,13 +16,13 @@ import { print } from './print';
 /** Las pistas propias se piden por su número, y llevan detrás una huella de cómo son: al cambiarlas, sus marcas dejan de valer. */
 const PREFIX = 'p-', KEY = 'pista-propia.';
 const MARKS = ['mejor-vuelta.', 'mejor-carrera.'] as const;
-const ID_LENGTH = 6;
+export const ID_LENGTH = 6;
 /** Pistas que se guardan, como mucho. */
 export const MOST_OWN = 60;
 
-/** De qué pista es la música de cada tema: así se la nombra en el editor. */
+/** De qué pista es la música de cada tema, nuestra o del original: así se la nombra en el editor. */
 export const MUSIC_NAMES: Readonly<Record<RaceTheme, string>> = {
-  muteCity: 'Midnight Metro', bigBlue: 'Blue Tide', silence: 'Silent Ribbon', redCanyon: 'Scarlet Canyon', whiteLand: "Titan's Hand", portTown: 'Catapult Bay', deathRace: 'Kill Box',
+  muteCity: 'Midnight Metro', bigBlue: 'Blue Tide', silence: 'Silent Ribbon', redCanyon: 'Scarlet Canyon', whiteLand: 'White Land', portTown: 'Catapult Bay', deathRace: 'Kill Box',
   devilsForest: "Devil's Forest", sandOcean: 'Sand Ocean', sector: 'Sector Alpha',
 };
 
@@ -46,19 +46,23 @@ function all(): Map<string, OwnCourse> {
   try {
     for (const key of Object.keys(localStorage)) {
       if (!key.startsWith(KEY)) continue;
-      const own = parse(key.slice(KEY.length), localStorage.getItem(key) ?? '');
+      const own = readOwn(key.slice(KEY.length), localStorage.getItem(key) ?? '');
       if (own) courses.set(own.id, own);
     }
   } catch { /* Sin almacenamiento, las pistas duran lo que la sesión. */ }
   return courses;
 }
 
-function parse(id: string, text: string): OwnCourse | null {
+/** Una pista tal como se guarda. @returns nada si no se entiende */
+export function readOwn(id: string, text: string): OwnCourse | null {
   let saved: { edited?: unknown; kmh?: unknown; course?: unknown };
   try { saved = JSON.parse(text) as typeof saved; } catch { return null; }
   const sketch = typeof saved?.course === 'string' ? readSketch(saved.course) : null, number = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
   return sketch && { id, sketch, edited: number(saved.edited) ? saved.edited : 0, kmh: number(saved.kmh) ? saved.kmh : null };
 }
+
+/** Lo que se guarda de una pista. */
+export const ownText = ({ sketch, edited, kmh }: OwnCourse): string => JSON.stringify({ edited, kmh, course: writeSketch(sketch) });
 
 /** Todas, la última que se tocó delante. */
 export const ownCourses = (): readonly OwnCourse[] => [...all().values()].sort((a, b) => b.edited - a.edited);
@@ -70,7 +74,7 @@ export function keepOwn(id: string, sketch: Sketch, kmh: number | null, now = Da
   const own: OwnCourse = { id, sketch: structuredClone(sketch), kmh, edited: now };
   all().set(id, own);
   try {
-    localStorage.setItem(KEY + id, JSON.stringify({ edited: now, kmh, course: writeSketch(sketch) }));
+    localStorage.setItem(KEY + id, ownText(own));
     return true;
   } catch { return false; }
 }
@@ -103,15 +107,22 @@ export function sweepMarks(id: string, current: CourseSpec | null): void {
 
 /** Una pista que no existe todavía, para guardarla aparte: con otro nombre si hace falta. */
 export function duplicateOwn({ sketch, kmh }: OwnCourse): string | null {
-  const names = new Set(ownCourses().map((own) => own.sketch.name)), base = sketch.name.replace(/ \d{1,2}$/, '').slice(0, 21);
-  let n = 2;
-  while (names.has(`${base} ${n}`)) n++;
-  return addOwn({ ...sketch, name: `${base} ${n}` }, kmh);
+  return addOwn({ ...sketch, name: numbered(sketch.name, new Set(ownCourses().map((own) => own.sketch.name))) }, kmh);
 }
+
+/** Ese nombre con el primer número que quede libre detrás. */
+function numbered(name: string, taken: ReadonlySet<string>): string {
+  const base = name.replace(/ \d{1,2}$/, '').slice(0, 21);
+  let n = 2;
+  while (taken.has(`${base} ${n}`)) n++;
+  return `${base} ${n}`;
+}
+/** Ese nombre, o con un número detrás si ya hay una que se llama así. */
+export const freeName = (name: string, taken: ReadonlySet<string>): string => (taken.has(name) ? numbered(name, taken) : name);
 
 /** Cómo es cada una, sin su nombre: para saber si ya se tiene. */
 const shapes = new WeakMap<OwnCourse, string>();
-function shapeOf(own: OwnCourse): string {
+export function shapeOf(own: OwnCourse): string {
   const shape = shapes.get(own) ?? writeSketch({ ...own.sketch, name: '' });
   shapes.set(own, shape);
   return shape;

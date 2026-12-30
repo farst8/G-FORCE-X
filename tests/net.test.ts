@@ -195,7 +195,7 @@ function fieldsOf(root: object, fixed: readonly object[]): Map<object, string> {
 
 describe('la fotografía de la carrera', () => {
   it('ningún objeto gana datos después de construirse: la fotografía no los vería', () => {
-    for (const id of ['mano', 'vortice']) {
+    for (const id of ['puerto', 'vortice']) {
       const track = trackOf(findCourse(id)), stats = computeStats(SHIPS[0], 0.5);
       const race = new Race(track, [stats, stats], DIFFICULTIES[2], { random: seededRandom(5) }), fixed = [track, race.rules], born = fieldsOf(race, fixed);
       const pilots = [0, 1].map(() => new Autopilot(track));

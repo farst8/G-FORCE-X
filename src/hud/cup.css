@@ -1,9 +1,10 @@
 /* Campeonato: antes de cada carrera, clasificación general y podio. La letra y los botones son los de los menús (hangar.css). */
-.standing, .podium { position: fixed; inset: 0; overflow: hidden; color: #fff; font: 600 max(11px, min(1.5dvh, 0.94vw))/1.3 system-ui, sans-serif; font-variant-numeric: tabular-nums; user-select: none; }
+.standing, .podium { position: fixed; inset: 0; overflow: hidden; color: #fff; font: 600 max(11px, min(1.5dvh, 0.94vw))/1.3 G-Force, system-ui, sans-serif; font-variant-numeric: tabular-nums; user-select: none; }
 :is(.standing, .podium) :is(h1, h3, p, ol) { margin: 0; padding: 0; }
 :is(.standing, .podium) kbd { display: inline-grid; place-items: center; box-sizing: border-box; min-width: 1.6em; height: 1.6em; margin-right: 0.3em; border-radius: 1em; background: #2f9e44; font: inherit; font-weight: 800; }
 :is(.standing, .podium) .hint { color: #c6cde0; font-weight: 500; }
 .portrait { display: block; width: 100%; height: 100%; overflow: visible; }
+img.portrait { object-fit: contain; object-position: 50% 100%; }
 
 /* Antes de la carrera: comparte la hoja de la elección de pista (courses.css). */
 .cup .list { width: 29vw; }
@@ -36,6 +37,7 @@
 .settled li { transition: transform 0.8s cubic-bezier(0.5, 0, 0.2, 1); }
 .standing .rank { font-size: 1.75em; font-weight: 800; text-align: right; color: #aab3ce; }
 .standing .face { height: 5.6em; margin: -0.2em 0; }
+.standing .face img.portrait { width: 118%; margin-left: -6%; }
 .standing .name { font-size: 1.5em; font-weight: 700; white-space: nowrap; }
 .standing .points { font-size: 1.75em; font-weight: 800; text-align: right; }
 .standing .gained { font-size: 1.15em; color: #ffd98a; text-align: right; transition: opacity 0.4s; }
@@ -71,8 +73,8 @@
 .step1 .rank { font-size: 12em; color: #ffc61a; } .step3 .rank { color: #ffa568; }
 .plate .face { grid-row: 1 / 3; width: 9.4em; height: 10.4em; }
 .step1 .face { width: 12.6em; height: 13.8em; }
-.plate h3 { align-self: end; font-size: 2.5em; line-height: 1.1; font-weight: 800; white-space: nowrap; }
-.step1 h3 { font-size: 3.4em; }
+.plate h3 { align-self: end; font-size: 2.5em; line-height: 1.1; font-weight: 800; }
+.step1 h3 { font-size: 3em; }
 .plate .points { align-self: start; font-size: 1.5em; color: #dfe4f2; }
 .step1 .points { font-size: 1.9em; }
 .step.you h3 { color: #ffc61a; }

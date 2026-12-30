@@ -1,7 +1,11 @@
 import { canShare, copyText, shareText } from '../game/copyText';
 import type { Settings } from '../game/settings';
+import { SHIP_MODELS } from '../game/settings';
 import type { Controller } from '../input/inputManager';
 import { computeStats } from '../physics/machine';
+import { FLEET } from '../race/roster';
+import type { ShipLook } from '../rendering/shipModel';
+import { keyOf } from '../rendering/shipModel';
 import type { Showroom } from '../rendering/showroom';
 import type { Blueprint, Rated } from '../shipyard/blueprint';
 import { BALLASTS, DESIGN_LENGTH, NAME_ROOM, POINTS, cleanDesign, cleanShipName, dryWeight, hasExtra, isSound, kilosOf, readDesign, spacedDesign, spent, weightOf } from '../shipyard/blueprint';
@@ -27,15 +31,24 @@ export interface YardActions {
   readonly tryOut: (ship: number) => void;
   /** El motor de la nave es otro, y suena distinto. */
   readonly engine: (ship: number) => void;
+  /** ¿Está el cartucho, y con él las del original como en él? */
+  readonly classics: () => boolean;
   /** Una nave propia ya no está. */
   readonly dropped: (ship: number) => void;
   readonly help: () => void;
   readonly sound: (sound: 'move' | 'accept') => void;
 }
 
-/** fleet: las que hay · fresh: de qué modelo sale una nueva · code: escribiendo el de otra · ship: qué hacer con una · sure: antes de borrarla · bench: montándola. */
-type Page = 'fleet' | 'fresh' | 'code' | 'ship' | 'sure' | 'bench';
-const TITLES: Readonly<Record<Page, string>> = { fleet: 'My Ships', fresh: 'Pick one to start from', code: 'Enter a code', ship: '', sure: 'Delete it?', bench: 'Ship Builder' };
+/** fleet: las que hay · fresh: de qué modelo sale una nueva · code: escribiendo el de otra · ship: qué hacer con una · sure: antes de borrarla · bench: montándola · gallery: todas las del juego, para verlas · view: una de ellas a toda pantalla. */
+type Page = 'fleet' | 'fresh' | 'code' | 'ship' | 'sure' | 'bench' | 'gallery' | 'view';
+const TITLES: Readonly<Record<Page, string>> = { fleet: 'My Ships', fresh: 'Pick one to start from', code: 'Enter a code', ship: '', sure: 'Delete it?', bench: 'Ship Builder', gallery: 'Look at the ships', view: '' };
+/** Las que se pueden ir a ver: las 30 del juego, las mismas como en el original y las propias. */
+type Shelf = 'second' | 'classic' | 'own';
+const SHELF_NAMES: Readonly<Record<Shelf, string>> = { second: SHIP_MODELS[0], classic: SHIP_MODELS[1], own: 'My ships' };
+/** De cerca: lo más que se acerca, lo que cambia cada vez, y lo que tarda en llegar. */
+const NEAREST = 2.6;
+const NEARER = 0.4;
+const EASE = 0.16;
 const FULL = `There is only room for ${MOST_OWN_SHIPS} ships: delete one first`;
 
 /** Las partes del peso, en el orden en el que se dibujan. */
@@ -82,6 +95,9 @@ export class YardScreen {
   private readonly points = make('b');
   private readonly tools: Readonly<Record<'undo' | 'try' | 'done', HTMLButtonElement>>;
   private readonly leaving = make('span');
+  /** Los botones de ver una nave a toda pantalla. */
+  private readonly viewer = make('div', 'viewer');
+  private readonly swap: HTMLButtonElement;
   private readonly board: PickBoard;
   private readonly sections: readonly Tab[];
   private readonly entry: CodeEntry;
@@ -95,6 +111,12 @@ export class YardScreen {
   /** Modelo que se mira al empezar una, y la que ha salido al azar: está en la lista como las demás, y no cambia hasta que se pide otra o se usa. */
   private model = 0;
   private lucky: Blueprint = randomPlan();
+  /** Qué naves se están viendo, cuál de ellas y de qué color, y lo cerca que se mira. */
+  private shelf: Shelf = 'second';
+  private gazed = 0;
+  private coat = 0;
+  private near = 1;
+  private zoom = 1;
   /** Lo que se está señalando en el banco sin haberlo puesto: se ve, pero la nave no cambia. */
   private trying: Partial<Blueprint> | null = null;
   /** Lo que había antes de cada cambio, y lo que se ha deshecho. */
@@ -105,7 +127,7 @@ export class YardScreen {
   /** Lo que se ve en grande, para no volver a hacer lo mismo. */
   private shown = '';
 
-  constructor(container: HTMLElement, private readonly showroom: Showroom, private readonly settings: Settings, paints: Paints, private readonly actions: YardActions) {
+  constructor(container: HTMLElement, private readonly showroom: Showroom, private readonly settings: Settings, private readonly paints: Paints, private readonly actions: YardActions) {
     this.root.hidden = true;
     this.root.dataset.players = '1';
     this.card = new ShipCard(paints);
@@ -142,7 +164,11 @@ export class YardScreen {
     foot.append(this.notice, weigh, score, buttons);
     panel.append(this.tabs, this.title, this.about, this.entry.element, this.board.element, foot);
     this.stand.append(this.stage, this.card.element, Object.assign(make('p', 'hint'), { innerHTML: '<span><kbd class="key">LB</kbd><kbd class="key">RB</kbd> Section <kbd class="key gap">A</kbd> Fit </span><kbd class="key gap">RS</kbd> Rotate <kbd class="key gap">Start</kbd> Controls' }));
-    this.root.append(this.heading, this.stand, panel);
+    this.swap = this.tool('Y', 'y', '', () => this.compare());
+    this.viewer.append(this.tool('\u2190', 'key', 'Previous', () => this.gaze(-1)), this.tool('\u2192', 'key', 'Next', () => this.gaze(1)), this.tool('RB', 'key', 'Colour', () => this.recoat(1)),
+      this.tool('\u2191', 'key', 'Closer', () => this.approach(1)), this.tool('\u2193', 'key', 'Further', () => this.approach(-1)), this.tool('A', 'a', 'Boost', () => this.fire()), this.swap, Object.assign(this.tool('B', 'b', 'Back', () => this.back()), { className: 'leave' }));
+    this.stage.addEventListener('wheel', ({ deltaY }) => { if (this.page === 'view' && deltaY !== 0) this.approach(deltaY < 0 ? 0.4 : -0.4); }, { passive: true });
+    this.root.append(this.heading, this.stand, panel, this.viewer);
     container.append(this.root);
   }
 
@@ -200,6 +226,7 @@ export class YardScreen {
 
   private turnTo(page: Page): void {
     this.page = page;
+    if (page !== 'view') this.near = this.zoom = 1;
     this.trying = null;
     this.root.dataset.page = page;
     this.say('');
@@ -211,7 +238,7 @@ export class YardScreen {
     } else {
       this.root.removeAttribute('data-toggles');
       this.showroom.face(0, false);
-      this.board.show(this.linesOf(page));
+      if (page !== 'view') this.board.show(this.linesOf(page), page === 'gallery' ? 1 : 0);
     }
     if (page === 'code') {
       this.borrowed = '';
@@ -223,6 +250,7 @@ export class YardScreen {
   }
 
   private linesOf(page: Page): BoardLine[] {
+    const gallery: BoardLine = { kind: 'action', label: 'Look at the ships', note: () => 'Every ship in the game, up close', accept: () => this.browse() };
     const { actions } = this, code: BoardLine = { kind: 'action', label: 'Enter a code', note: () => 'Somebody else\u2019s ship, or one of yours from another device', accept: () => this.turnTo('code') };
     switch (page) {
       case 'fleet': {
@@ -234,6 +262,7 @@ export class YardScreen {
             sample: (i) => (ships[i] === undefined ? null : planOf(ships[i])), accept: () => this.turnTo(this.ship === null ? 'fresh' : 'ship'),
           },
           ...(full ? [] : [code]),
+          gallery,
         ];
       }
       case 'fresh': return [
@@ -243,8 +272,29 @@ export class YardScreen {
           sample: (i) => MODELS[i] ?? this.lucky, accept: () => this.begin(this.plan),
         },
         { kind: 'action', label: 'Another surprise', hidden: () => this.model !== MODELS.length, accept: () => { this.lucky = randomPlan(); this.look(true); this.board.refresh(); } },
-        ...(this.picking ? [code] : []),
+        ...(this.picking ? [code] : ownShips().length === 0 ? [gallery] : []),
       ];
+      case 'gallery': {
+        const { shelves } = this, ships = this.exhibits;
+        return [
+          {
+            kind: 'strip', label: 'Ships', hidden: () => shelves.length < 2, choices: () => shelves.map((shelf) => ({ label: SHELF_NAMES[shelf] })), value: () => shelves.indexOf(this.shelf),
+            choose: (i) => {
+              const own = this.shelf === 'own' || shelves[i] === 'own';
+              this.shelf = shelves[i];
+              // De la Mk II a la del original se sigue mirando la misma.
+              if (own) this.gazed = 0;
+              this.coat = 0;
+              this.board.show(this.linesOf('gallery'));
+              this.look(true);
+            },
+          },
+          {
+            kind: 'grid', label: 'ship', choices: () => ships.map((ship) => ({ label: shipAt(ship).name })), value: () => this.gazed, sample: () => null,
+            choose: (i) => { this.gazed = i; this.coat = 0; this.look(true); }, look: (i) => this.lookAt(ships[i]), accept: () => this.turnTo('view'),
+          },
+        ];
+      }
       case 'ship': return [
         { kind: 'action', label: 'Change it', accept: () => this.turnTo('bench') },
         { kind: 'action', label: 'Test drive', note: () => 'On your own, with boost from the start', accept: () => this.tryOut() },
@@ -267,6 +317,51 @@ export class YardScreen {
       ];
       default: return [];
     }
+  }
+
+  private get shelves(): readonly Shelf[] { return ['second', ...(this.actions.classics() ? ['classic' as const] : []), ...(ownShips().length > 0 ? ['own' as const] : [])]; }
+  /** Las naves de la estantería que se mira. */
+  private get exhibits(): readonly number[] { return this.shelf === 'own' ? ownShips() : FLEET; }
+  private lookAt(ship: number, livery = 0): ShipLook { return { ship, livery, classic: this.shelf === 'classic' }; }
+
+  /** A ver las naves que hay. */
+  private browse(): void {
+    if (!this.shelves.includes(this.shelf)) this.shelf = 'second';
+    this.gazed = Math.min(this.gazed, this.exhibits.length - 1);
+    this.coat = 0;
+    this.turnTo('gallery');
+  }
+
+  /** Pasa a la nave siguiente, o a la anterior, mientras se ve una a toda pantalla. */
+  private gaze(step: number): void {
+    const { length } = this.exhibits;
+    this.gazed = (this.gazed + step + length) % length;
+    this.coat = 0;
+    this.actions.sound('move');
+    this.look(true);
+  }
+
+  private recoat(step: number): void {
+    const { length } = this.paints.names;
+    this.coat = (this.coat + step + length) % length;
+    this.actions.sound('move');
+    this.look(false);
+  }
+
+  private approach(steps: number): void { this.near = Math.min(NEAREST, Math.max(1, this.near + steps * NEARER)); }
+
+  private fire(): void {
+    this.actions.sound('accept');
+    this.showroom.ignite(0);
+  }
+
+  /** La misma nave en su otra versión, si está el cartucho. */
+  private compare(): void {
+    if (this.shelf === 'own' || !this.actions.classics()) return;
+    this.shelf = this.shelf === 'classic' ? 'second' : 'classic';
+    this.actions.sound('move');
+    this.look(false);
+    this.refresh();
   }
 
   private get own(): { readonly code: string; readonly name: string } | null { return this.ship === null ? null : designOfShip(this.ship); }
@@ -374,6 +469,8 @@ export class YardScreen {
     if (page === 'bench' && !picking) this.turnTo('ship');
     else if (page === 'bench') actions.leave(this.ship);
     else if (page === 'sure') this.turnTo('ship');
+    else if (page === 'view') this.turnTo('gallery');
+    else if (page === 'gallery') this.turnTo(ownShips().length > 0 ? 'fleet' : 'fresh');
     else if (page === 'ship' || (page === 'fresh' && !picking && ownShips().length > 0)) this.turnTo('fleet');
     else actions.leave(null);
   }
@@ -402,12 +499,23 @@ export class YardScreen {
       else if (input.wasPressed('redo')) this.rewind(this.future, this.past);
       else if (input.wasPressed('tryOut')) this.tryOut();
       else this.board.handle(input);
+    } else if (page === 'view') {
+      const across = Number(input.wasPressed('menuRight')) - Number(input.wasPressed('menuLeft')), up = Number(input.wasPressed('menuUp')) - Number(input.wasPressed('menuDown')), paint = Number(input.wasPressed('next')) - Number(input.wasPressed('previous'));
+      if (across !== 0) this.gaze(across);
+      if (up !== 0) this.approach(up);
+      if (paint !== 0) this.recoat(paint);
+      if (input.wasPressed('accept')) this.fire();
+      if (input.wasPressed('tryOut')) this.compare();
     } else if (input.wasPressed('tryOut')) this.tryOut();
     else this.board.handle(input);
   }
 
   /** Lleva a la vista grande la nave que toca. @param entrance es otra: entra como en el hangar */
   private look(entrance: boolean): void {
+    if (this.page === 'gallery' || this.page === 'view') {
+      this.exhibit(entrance);
+      return;
+    }
     const { seen } = this, saved = this.page !== 'fresh' && this.page !== 'code' && this.ship !== null && !this.trying;
     if (!saved) pose(seen, DRAFT);
     const ship = saved && this.ship !== null ? this.ship : DRAFT, { code, name } = designOfShip(ship) ?? { code: '', name: '' }, key = `${ship} ${code} ${name}`;
@@ -419,11 +527,21 @@ export class YardScreen {
     this.card.show({ ship, livery: 0, view: 0, engines });
   }
 
+  /** Lo mismo con una de las que solo se miran. */
+  private exhibit(entrance: boolean): void {
+    const { [this.gazed]: ship } = this.exhibits, look = this.lookAt(ship, this.coat), key = `${keyOf(ship, look.classic)}.${look.livery}`;
+    if (key === this.shown) return;
+    const first = this.shown === '', { engines } = this.settings.pilots[0];
+    this.shown = key;
+    this.showroom.show(0, look, computeStats(shipAt(ship), engines[ship]), entrance || first);
+    this.card.show({ ...look, view: 0, engines });
+  }
+
   private refresh(): void {
     const { page, seen: plan } = this, bench = page === 'bench', section = this.sections[this.tab], fresh = page === 'fresh' ? (this.model < MODELS.length ? MODELS[this.model].about : 'Put together at random. Ask for another if it is not your style') : '';
-    this.heading.textContent = 'Ship Builder';
+    this.heading.textContent = page === 'view' ? SHELF_NAMES[this.shelf] : 'Ship Builder';
     this.title.textContent = bench ? '' : page === 'ship' ? plan.name : TITLES[page];
-    this.about.textContent = bench ? section.about(plan) : page === 'fleet' ? 'They wait for you with the rest, wherever you choose a ship' : page === 'code' ? `${DESIGN_LENGTH} letters and numbers. You can paste the whole message` : fresh;
+    this.about.textContent = bench ? section.about(plan) : page === 'fleet' ? 'They wait for you with the rest, wherever you choose a ship' : page === 'gallery' ? 'Pick one to see it up close, turn it around and light its engines' : page === 'code' ? `${DESIGN_LENGTH} letters and numbers. You can paste the whole message` : fresh;
     [...this.tabs.children].forEach((tab, i) => tab.classList.toggle('lit', i === this.tab));
     const weight = weightOf(plan), used = spent(plan), lit = section.slot;
     [...this.loads.children].forEach((bar, i) => {
@@ -439,6 +557,8 @@ export class YardScreen {
     [...this.pips.children].forEach((pip, i) => pip.classList.toggle('on', i < used));
     this.points.textContent = `${used} of ${POINTS}`;
     this.tools.undo.disabled = this.past.length === 0;
+    this.swap.hidden = this.shelf === 'own' || !this.actions.classics();
+    this.swap.lastChild!.textContent = `See ${SHELF_NAMES[this.shelf === 'classic' ? 'second' : 'classic']}`;
     this.leaving.textContent = bench ? 'Done' : 'Back';
     this.board.refresh();
   }
@@ -450,8 +570,9 @@ export class YardScreen {
     board.drawNext((plan, shot) => {
       pose(plan, SAMPLE);
       return showroom.portrait(SAMPLE, 0, { zoom: CLOSE, ...shot });
-    });
+    }, ({ ship, livery, classic }) => showroom.portrait(ship, livery, { zoom: CLOSE }, classic));
+    this.zoom += (this.near - this.zoom) * EASE;
     const box = stage.getBoundingClientRect();
-    showroom.draw([{ left: 0, top: 0, width, height, x: box.left + box.width / 2, y: box.top + box.height / 2, size: Math.min(box.width * 0.62, box.height) * 1.08 }], t, seconds);
+    showroom.draw([{ left: 0, top: 0, width, height, x: box.left + box.width / 2, y: box.top + box.height / 2, size: Math.min(box.width * 0.62, box.height) * 1.08 * this.zoom }], t, seconds);
   }
 }

@@ -4,7 +4,8 @@ import fontData from './letras/new-rocker.woff2?inline';
 /**
  * Rótulos de portada de disco de heavy: letra gótica (New Rocker, licencia OFL) con acabado propio: cromo con
  * horizonte, bisel, canto en relieve, filo que subraya el nombre y resplandor. Cada rótulo se dibuja una sola vez
- * en un lienzo y después solo se mueve.
+ * en un lienzo y después solo se mueve. Es el repuesto: lo que se ve son los dibujos del jugador o los del juego (signs.ts), y esta letra solo
+ * sale si alguno no se ha podido leer.
  */
 export type Tone = 'fire' | 'steel' | 'gold';
 
@@ -59,15 +60,13 @@ export function settle(art: HTMLCanvasElement): HTMLCanvasElement {
   return art;
 }
 
-/** Carga la letra y dibuja de antemano los rótulos conocidos: hacerlo en plena carrera se notaría. */
-export async function prepareLettering(known: ReadonlyArray<readonly [string, Tone]>): Promise<void> {
+/** Carga la letra. */
+export async function prepareLettering(): Promise<void> {
   const face = await new FontFace(FAMILY, `url(${fontData})`).load();
   document.fonts.add(face);
   ready = true;
   cache.clear();
   passing.length = 0;
-  // Cada uno sale de la lista de paso en cuanto se dibuja: estos se quedan.
-  for (const [text, tone] of known) { settle(lettering(text, tone)); passing.length = 0; }
 }
 
 interface Glyph { readonly char: string; readonly x: number; readonly size: number; readonly drop: number }

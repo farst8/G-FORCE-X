@@ -14,7 +14,7 @@ export const KOS_FOR_SPARE = 5;
 const KEY = 'campeonato';
 const BEST = 'copa';
 /** Cuando había tres niveles se guardaba su posición: así se siguen leyendo las copas de entonces. */
-const FORMER: ReadonlyArray<Difficulty['id']> = ['novato', 'estandar', 'experto'];
+export const FORMER: ReadonlyArray<Difficulty['id']> = ['novato', 'estandar', 'experto'];
 
 /** Nave y pintura con las que corre un jugador. */
 export interface Mount { readonly ship: number; readonly livery: number }

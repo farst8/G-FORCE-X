@@ -1,6 +1,6 @@
 html, body, #game { margin: 0; height: 100%; overflow: hidden; background: #01020a; }
 canvas { display: block; }
-.hud, .screens { position: fixed; inset: 0; pointer-events: none; color: #fff; font: 600 15px/1.3 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.hud, .screens { position: fixed; inset: 0; pointer-events: none; color: #fff; font: 600 15px/1.3 G-Force, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .hud { text-shadow: 0 1px 3px #0b0f1e, 0 0 2px #0b0f1e; }
 /* Cada jugador, en su parte de la pantalla: todo lo de dentro se mide respecto a ella. */
 .seat { container: seat / size; overflow: hidden; }
@@ -20,7 +20,7 @@ canvas { display: block; }
 .lap { margin-top: 6px; font-size: 18px; }
 .lap b { font-size: 24px; }
 .near { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 1px; }
-.near li, .results li { display: grid; grid-template-columns: 1.9em 7em auto; }
+.near li, .results li { display: grid; grid-template-columns: 1.9em 9.4em auto; }
 .near li { color: #dfe4f2; }
 .near li.you { color: #5df2ff; }
 .seat:is([data-side="right"], [data-side="bottom"]) .near li.you { color: #ff7ad9; }
@@ -41,7 +41,7 @@ canvas { display: block; }
 .meter:not(:empty) { padding: 8px 12px; background: #0b0f1ed9; }
 .notice { position: absolute; top: 17%; width: 100%; text-align: center; font-size: 34px; font-weight: 800; }
 /* Con un panel en medio, el aviso va por encima de él. */
-#game:has(.screen:is(.pause, .options, .volume, .pack):not([hidden])) .notice { top: 1.5%; }
+#game:has(.screen:is(.pause, .options, .volume, .pack, .data):not([hidden])) .notice { top: 1.5%; }
 .banner, .count, .ending, .warning { position: absolute; left: 0; width: 100%; display: grid; justify-items: center; }
 .banner { top: 9%; }
 .count { top: 15%; }
@@ -69,7 +69,7 @@ canvas { display: block; }
 .hud.hunt .lap, .hud.hunt .lapTime { display: none; }
 .hud.hunt .position b { color: #ff6a4a; }
 .hud.hunt .near { margin-top: 2px; }
-.hud.hunt .near li { grid-template-columns: 0 7em auto; }
+.hud.hunt .near li { grid-template-columns: 0 9.4em auto; }
 .kills { position: absolute; top: 106px; right: 26px; display: flex; gap: 10px; align-items: flex-start; }
 .kills span { color: #c6cde0; line-height: 31px; }
 .stars { display: flex; flex-wrap: wrap; justify-content: flex-end; max-width: 312px; min-width: 92px; }
@@ -115,21 +115,20 @@ canvas { display: block; }
 .row.action { cursor: pointer; font-weight: 700; }
 .row.focused { background: #1d2647; color: #fff; }
 .row.action.focused { background: #ffc61a; color: #12151f; }
-.arrow { width: 34px; height: 40px; border: 0; background: transparent; color: #8d97bd; font: 700 26px/1 system-ui, sans-serif; cursor: pointer; }
+.arrow { width: 34px; height: 40px; border: 0; background: transparent; color: #8d97bd; font: 700 26px/1 G-Force, system-ui, sans-serif; cursor: pointer; }
 .row.focused .arrow { color: #ffc61a; }
 .gauge { height: 10px; background: linear-gradient(#ffc61a, #ffc61a) left / calc(var(--level) * 100%) 100% no-repeat #2a3357; }
 
-.pause, .help, .volume, .options, .gp, .pack, .handheld, .feel, .results { top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 28px 32px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+.pause, .help, .volume, .options, .gp, .pack, .data, .handheld, .feel, .results { top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 28px 32px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
 .help { width: 640px; }
 .pause, .volume, .options, .gp, .handheld { width: 520px; }
 .feel { width: 600px; }
-.gp .row { min-height: 62px; }
-.pack { width: 640px; font-weight: 500; line-height: 1.45; }
-.pack p, .pack ul { margin-top: 12px; color: #dfe4f2; }
-.pack ul { margin-bottom: 0; padding-left: 20px; }
-.pack .menu { margin: 18px 0 14px; }
-.pack .row { min-height: 54px; }
-.pack .after p { margin: 0; color: #ffd98a; font-weight: 700; }
+:is(.pack, .data) { width: 640px; font-weight: 500; line-height: 1.45; }
+:is(.pack, .data) p, .pack, .data ul { margin-top: 12px; color: #dfe4f2; }
+:is(.pack, .data) ul { margin-bottom: 0; padding-left: 20px; }
+:is(.pack, .data) .menu { margin: 18px 0 14px; }
+:is(.pack, .data) .row { min-height: 54px; }
+:is(.pack, .data) .after p { margin: 0; color: #ffd98a; font-weight: 700; }
 .volume .row .value { width: 170px; }
 .volume .hint, .feel .hint { color: #c6cde0; font-weight: 500; }
 .feel .hint { margin-top: 6px; }
@@ -146,6 +145,30 @@ canvas { display: block; }
 .screen table { width: 100%; border-collapse: collapse; font-weight: 500; }
 .screen th { text-align: left; color: #ffc61a; }
 .screen td, .screen th { padding: 3px 18px 3px 0; }
+/* Submenús, como los del original: recuadro de borde blanco con fuego, letras en blanco con filo negro y, en verde, lo señalado. Se desplaza lo de dentro, no el fuego. */
+.screen.fiery { --edge: 4px; --pad: 22px 40px 26px; --lit: #3df000; --ink: 0 0 3px #000, 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000, 0 2px 4px #000; box-sizing: border-box; padding: 0; overflow: hidden; border: var(--edge) solid #fff; background: #000; text-shadow: var(--ink); }
+.screen.fiery:not([hidden]) { display: flex; }
+.fiery .flames { position: absolute; left: 0; bottom: 0; width: 100%; height: min(100%, 460px); mask-image: linear-gradient(transparent, #000 45%); }
+/* Donde hay mucho texto pequeño, el fuego va más apagado. */
+.fiery:is(.options, .pause, .help, .pack, .data, .feel) .flames { bottom: -110px; opacity: 0.8; }
+.fiery .body { position: relative; flex: 1; min-width: 0; box-sizing: border-box; padding: var(--pad); overflow: auto; }
+.fiery h1 { font-weight: 900; text-align: center; text-transform: uppercase; letter-spacing: 0.06em; color: #ffd21f; }
+.fiery .row { color: #fff; font-weight: 700; text-shadow: inherit; }
+.fiery .row .label { font-size: 1.08em; font-weight: 900; letter-spacing: 0.03em; text-transform: uppercase; }
+.fiery .row .label small { font-size: 0.7em; font-weight: 700; letter-spacing: 0; text-transform: none; opacity: 1; }
+.fiery .row.focused, .fiery .row.action.focused { background: none; color: var(--lit); }
+.fiery .row.focused .value:not(.gauge) { color: var(--lit); }
+.fiery .arrow { color: #fff; text-shadow: inherit; } .fiery .row.focused .arrow { color: var(--lit); }
+.fiery :is(.gauge, .gripbar, .strength) { box-shadow: 0 0 0 2px #000, 0 0 0 3px #fff; }
+.fiery .focused .gauge { background-image: linear-gradient(var(--lit), var(--lit)); }
+.fiery :is(.hint, .after p, .pack, .data p, .pack, .data ul) { color: #fff; font-weight: 600; }
+.fiery .menu .subhead { color: #ffd21f; }
+/* Los que solo tienen botones van como en el original: grandes y centrados. */
+.gp.fiery { width: 820px; } .gp.fiery .menu { margin: 12px 0 0; } .gp .row { min-height: 92px; }
+.gp.fiery .row { font-size: 38px; --ink: 2px 0 0 #000, -2px 0 0 #000, 0 2px 0 #000, 0 -2px 0 #000, 2px 2px 0 #000, -2px 2px 0 #000, 2px -2px 0 #000, -2px -2px 0 #000, 0 3px 5px #000; text-shadow: var(--ink); line-height: 1.05; text-align: center; } .gp.fiery .row .label small { margin-top: 4px; font-size: 17px; line-height: 1.2; }
+.gp.fiery .row:last-child { min-height: 58px; }
+:is(.pause, .options, .volume, .handheld).fiery { width: 620px; }
+.fiery:is(.volume, .handheld, .feel, .help, .pack, .data) .row.action { justify-content: center; text-align: center; }
 .results { width: 980px; top: auto; bottom: 16px; transform: translateX(-50%); }
 .results h1 { font-size: 52px; }
 .results dl { display: flex; flex-wrap: wrap; gap: 6px 34px; margin-top: 10px; }
@@ -170,6 +193,6 @@ canvas { display: block; }
   .results ol { grid-auto-flow: row; grid-template-rows: none !important; }
 }
 @media (max-height: 860px) {
-  .pause, .help { padding: 18px 28px; } .pause .menu, .help .menu { margin: 10px 0; } .pause .row, .help .row { min-height: 36px; }
+  .screen.fiery { --pad: 14px 30px 16px; } .pause .menu, .help .menu { margin: 10px 0; } .pause .row, .help .row { min-height: 36px; }
   .pause table, .help table { font-size: 14px; line-height: 1.2; } .pause td, .pause th, .help td, .help th { padding: 2px 14px 2px 0; white-space: nowrap; }
 }

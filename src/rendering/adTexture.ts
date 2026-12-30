@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seededRandom } from '../math/random';
 import { blob, draw } from './canvas';
+import { TYPEFACE } from '../hud/typeface';
 
 type G = CanvasRenderingContext2D;
 /** Lado de cada anuncio y reparto en la textura: tres columnas por dos filas. */
@@ -24,10 +25,10 @@ const title = (g: G, text: string, line: string, color: string, y = 446): void =
   g.textAlign = 'center';
   g.shadowColor = color; g.shadowBlur = 18;
   g.fillStyle = color;
-  g.font = '900 62px system-ui, sans-serif';
+  g.font = `900 62px ${TYPEFACE}`;
   g.fillText(text, S / 2, y, S - 50);
   g.shadowBlur = 0;
-  g.font = '600 25px system-ui, sans-serif';
+  g.font = `600 25px ${TYPEFACE}`;
   g.fillStyle = '#ffffff';
   g.fillText(line, S / 2, y + 36, S - 50);
 };

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { COURSES, findCourse } from '../src/game/courses';
+import { COURSES, SHELVED, findCourse } from '../src/game/courses';
 import { CUPS, findCup, newCup } from '../src/game/cups';
 import { Vec3 } from '../src/math/vec3';
 import { computeStats } from '../src/physics/machine';
@@ -32,9 +32,11 @@ describe('los dos primeros campeonatos', () => {
     for (const id of all) expect(COURSES.some((c) => c.id === id)).toBe(true);
     for (const id of NEW) expect(all).toContain(id);
   });
-  it("Titan's Hand ya no está en ninguno, pero se puede correr suelta", () => {
+  it("Titan's Hand está retirada: ni en las copas ni suelta, y quien la tenía elegida empieza por la primera", () => {
     for (const { courses } of CUPS) expect(courses).not.toContain('mano');
-    expect(findCourse('mano')?.name).toBe("Titan's Hand");
+    expect(COURSES.some(({ id }) => id === 'mano')).toBe(false);
+    expect(SHELVED.some(({ id }) => id === 'mano')).toBe(true);
+    expect(findCourse('mano').id).toBe(COURSES[0].id);
   });
   it('una copa a medias con las pistas de antes no se puede seguir, y una de las de ahora sí', () => {
     expect(findCup('titan', ['marea', 'ocho', 'cinta', 'canon', 'abismo', 'mano'])).toBeNull();

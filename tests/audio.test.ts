@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { ENGINE_VOICES } from '../src/audio/engineVoices';
 import type { RecordingName } from '../src/audio/recordings';
 import { RECORDING_NAMES } from '../src/audio/recordings';
+import type { LocalAudio } from '../src/audio/localAudio';
+import { PilotAudio, soundState } from '../src/audio/pilotAudio';
 import type { SoundState } from '../src/audio/shipSound';
 import { ShipSound, soundSet } from '../src/audio/shipSound';
 import type { SampleName, Stereo } from '../src/audio/synth';
 import { SAMPLE_NAMES, SAMPLE_RATE } from '../src/audio/synth';
-import { FLEET } from '../src/race/roster';
+import { findCourse, trackOf } from '../src/game/courses';
+import { computeStats } from '../src/physics/machine';
+import { Vehicle } from '../src/physics/vehicle';
+import { SHIPS } from '../src/race/roster';
+import { WATERFALLS } from '../src/rendering/monuments/waterfalls';
 
 interface FakeBuffer { length: number; sampleRate: number; numberOfChannels: number; getChannelData(c: number): Float32Array }
 
@@ -35,18 +41,20 @@ function fakeContext(sampleRate: number): { context: BaseAudioContext; reverb: (
   return { context: context as unknown as BaseAudioContext, reverb: () => loaded };
 }
 
+const ALL = Object.keys(SHIPS).map(Number);
+
 describe('efectos de sonido', () => {
   const tone: Stereo = [0, 1].map(() => Float32Array.from({ length: SAMPLE_RATE / 10 }, (_, i) => Math.sin(i / 20))) as unknown as Stereo;
   const samples = new Map<SampleName, Stereo>(SAMPLE_NAMES.map((name) => [name, tone]));
   const recordings = new Map<RecordingName, AudioBuffer>(RECORDING_NAMES.map((name) => [name, { duration: 6.3 } as AudioBuffer]));
 
   it('dan un motor propio a cada nave', () => {
-    expect(Object.keys(ENGINE_VOICES).map(Number)).toEqual(FLEET);
+    expect(Object.keys(ENGINE_VOICES).map(Number)).toEqual(ALL);
     const mixes = Object.values(ENGINE_VOICES).map(({ voice, body }) => `${voice.loop} ${voice.rate} ${body.loop} ${body.rate}`);
-    expect(new Set(mixes).size).toBe(FLEET.length);
+    expect(new Set(mixes).size).toBe(ALL.length);
     const { context } = fakeContext(48000);
     const sound = new ShipSound(context, context.createGain(), soundSet(context, samples, recordings));
-    FLEET.forEach((ship) => expect(() => sound.setEngine(ship)).not.toThrow());
+    ALL.forEach((ship) => expect(() => sound.setEngine(ship)).not.toThrow());
   });
 
   it.each([44100, 48000, 96000, 192000])('arrancan con una tarjeta de sonido a %i Hz', (rate) => {
@@ -62,7 +70,7 @@ describe('efectos de sonido', () => {
   it('en el aire responden a la velocidad, al cabeceo, al alabeo y a la guiñada', () => {
     const flying: SoundState = {
       lit: 1, kmh: 900, throttle: true, boosting: false, slide: 0, slideSide: 0, tension: 0, strafe: 0, turn: 0, onPit: false, energy: 1, ground: null,
-      flight: 1, dive: 0, bank: 0, skew: 0, enclosure: 0, silent: false,
+      flight: 1, dive: 0, bank: 0, skew: 0, enclosure: 0, falls: 0, fallsSide: 0, silent: false,
     };
     /** Último valor pedido a cada mando de las dos capas de vuelo, tras un segundo volando así. */
     const listen = (change: Partial<SoundState>): Record<'glide' | 'whistle', { volume: number; rate: number; pan: number }> => {
@@ -84,5 +92,35 @@ describe('efectos de sonido', () => {
     expect(listen({ bank: -1 }).glide.pan).toBeLessThan(-0.4);
     expect(listen({ turn: 1 }).whistle.volume).toBeGreaterThan(level.whistle.volume * 1.5);
     expect(listen({ turn: -1 }).whistle.pan).toBeLessThan(-0.3);
+  });
+
+  it('una cascada se oye venir: más fuerte y más abierta cuanto más cerca, y callada en la pausa', () => {
+    const { context } = fakeContext(48000), sound = new ShipSound(context, context.createGain(), soundSet(context, samples, recordings));
+    const quiet = { ...soundState(new Vehicle(trackOf(findCourse('catarata')), computeStats(SHIPS[0], 0.5)), false) };
+    let heard = { volume: 0, cutoff: 0 };
+    (sound as unknown as { set: (name: string, at: number, volume: number, rate: number, cutoff: number) => void }).set = (name, _at, volume, _rate, cutoff) => { if (name === 'falls') heard = { volume, cutoff }; };
+    const listen = (change: Partial<SoundState>): typeof heard => { sound.update({ ...quiet, ...change }, 0, 1 / 60); return heard; };
+    const none = listen({}), far = listen({ falls: 0.3 }), close = listen({ falls: 1 });
+    expect(none.volume).toBe(0);
+    expect(far.volume).toBeGreaterThan(0);
+    expect(close.volume).toBeGreaterThan(far.volume * 3);
+    expect(close.cutoff).toBeGreaterThan(far.cutoff * 5);
+    expect(listen({ falls: 1, silent: true }).volume).toBe(0);
+  });
+
+  it('en Thunder Falls se oye crecer al acercarse, por el aire, y el golpe suena una vez al cruzarla', () => {
+    const course = trackOf(findCourse('catarata')), v = new Vehicle(course, computeStats(SHIPS[0], 0.5)), veil = course.fromPlan(WATERFALLS.veils![0]);
+    const pilot = new PilotAudio(0, {} as LocalAudio), near = pilot as unknown as { nearFalls: (v: Vehicle) => { falls: number } };
+    pilot.veils = [veil];
+    const at = (before: number): number => { v.reset(course.wrap(veil - before)); return near.nearFalls(v).falls; };
+    expect(at(course.length / 2)).toBe(0);
+    expect(at(4000)).toBeGreaterThan(0);
+    expect(at(1500)).toBeGreaterThan(at(4000));
+    expect(at(0)).toBeGreaterThan(0.9);
+    // Al cruzarla se queda atrás enseguida.
+    expect(at(-1000)).toBeLessThan(at(1000));
+    expect(at(-2500)).toBe(0);
+    pilot.veils = [];
+    expect(at(0)).toBe(0);
   });
 });

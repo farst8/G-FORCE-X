@@ -46,10 +46,10 @@ export const LEAP_CIRCUIT: CircuitSpec = {
     // Dos de lado a lado, para todos: se cae antes y con más control si se baja el morro.
     { at: 0.055, lateral: 0, halfWidth: 270 },
     // El primer quiebro se salta con turbo o apurando la velocidad; el segundo es más ancho.
-    { at: 0.3035, lateral: 150, halfWidth: 120, to: [0.3513, 40] },
-    { at: 0.388, lateral: 150, halfWidth: 120, to: [0.4445, -10] },
+    { at: 0.3035, lateral: 150, halfWidth: 120, to: [0.3513, 40, 600, 1150] },
+    { at: 0.388, lateral: 150, halfWidth: 120, to: [0.4445, -10, 850, 1150] },
     { at: 0.503, lateral: 0, halfWidth: 270 },
-    { at: 0.908, lateral: -160, halfWidth: 110, to: [0.9493, 20] },
+    { at: 0.908, lateral: -160, halfWidth: 110, to: [0.9493, 20, 600, 940] },
   ],
   padsToScale: true,
   boostPads: [

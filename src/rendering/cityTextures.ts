@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { seededRandom } from '../math/random';
 import { alpha, blob, draw, grey } from './canvas';
+import { TYPEFACE } from '../hud/typeface';
 
 /** Familias de fachada apiladas en capas: muros, y qué ventanas están encendidas. */
 export interface Facades { readonly map: THREE.DataArrayTexture; readonly light: THREE.DataArrayTexture }
@@ -238,7 +239,7 @@ export function signTexture(): THREE.CanvasTexture {
         g.lineWidth = width;
         g.strokeRect(x + 11, 11, W - 22, H - 22);
         if (word) {
-          g.font = '800 84px system-ui, sans-serif';
+          g.font = `800 84px ${TYPEFACE}`;
           g.textAlign = 'center';
           [...word].forEach((letter, k) => { if (width === 9) g.strokeText(letter, x + W / 2, 118 + k * 112, 84); else g.fillText(letter, x + W / 2, 118 + k * 112, 84); });
         } else {

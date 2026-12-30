@@ -220,12 +220,27 @@ export const SHIPS: Readonly<Record<number, ShipClass>> = {
   },
 };
 
-/** Los números de las que se eligen, por orden. */
-export const FLEET: readonly number[] = Object.keys(SHIPS).map(Number);
+/**
+ * Los números de las que se eligen y de las que llevan los rivales: las 30 del original, en el orden de su pantalla de elegir nave, que es
+ * en el que se iban consiguiendo, de seis en seis (common.c, kMachineSelectCharacterList).
+ *
+ * Las demás de SHIPS están guardadas, con su ficha y su modelo: para que una vuelva al juego basta con poner aquí su número.
+ */
+export const FLEET: readonly number[] = [
+  9, 10, 24, 25, 11, 30, // Marlin, Hawksbill, Scarab, Salamander, Ermine, Cardinal
+  27, 28, 19, 29, 34, 13, // Ocelot, Coral Snake, Bunker, Hippo, Stag Beetle, Ibex
+  41, 15, 45, 40, 44, 33, // Panther, Gemini, Water Strider, Jackal, Rooster, Badger
+  12, 32, 16, 39, 31, 46, // Heron, Barracuda, Armadillo, Fox, Axolotl, Kingfisher
+  38, 17, 37, 36, 49, 35, // Narwhal, Lobster, Osprey, Chameleon, Raven, Hammerhead
+];
+const PICKABLE: ReadonlySet<number> = new Set(FLEET);
+/** ¿Es una de las que se eligen? */
+export const isFactory = (ship: number): boolean => PICKABLE.has(ship);
 
-/** Números de naves que ya no están: Dragonfly, Swift, Greyhound, Bison y Bumblebee. Lo que se guardó con ellas sigue valiendo, con otra en su sitio. */
+/** Números de naves que se borraron del todo: Dragonfly, Swift, Greyhound, Bison y Bumblebee. */
 const RETIRED: ReadonlySet<number> = new Set([2, 3, 4, 6, 8]);
-export const inService = (ship: number): number => (RETIRED.has(ship) ? FLEET[0] : ship);
+/** Lo que se guardó con una nave borrada o guardada sigue valiendo, con otra en su sitio. */
+export const inService = (ship: number): number => (RETIRED.has(ship) || (SHIPS[ship] !== undefined && !PICKABLE.has(ship)) ? FLEET[0] : ship);
 
 export interface RivalEntry { readonly name: RivalName; readonly ship: number; readonly livery: number }
 
@@ -241,6 +256,24 @@ export type RivalName = (typeof NAMES)[number];
  */
 export const RIVALS: readonly RivalEntry[] = NAMES.map((name, i) => ({ name, ship: FLEET[(i * 7 + 9) % FLEET.length], livery: i < FLEET.length ? 0 : 1 + (i % 8) }));
 
-/** Nombre de un participante. @param id su puesto en la lista de la carrera, donde los jugadores son los primeros */
-export const pilotName = (id: number, players: number): string =>
-  (id >= players ? RIVALS[id - 1].name : players === 1 ? 'You' : `Player ${id + 1}`);
+/**
+ * Los mismos, cuando en la parrilla corren estas naves: ninguno lleva la de un jugador, igual que en el original (racer.c, func_80089800).
+ * A quien le tocaba se le da una de las que quedan libres. Cada uno conserva su puesto en la lista.
+ * @param ships la nave de cada jugador; un segundo jugador ocupa el sitio del primer rival, y así los demás
+ */
+export function rivalsBeside(ships: readonly number[]): readonly RivalEntry[] {
+  const first = ships.length - 1, taken = new Set(ships), used = new Set(RIVALS.slice(first).map(({ ship }) => ship));
+  const spare = FLEET.filter((ship) => !taken.has(ship) && !used.has(ship));
+  return RIVALS.map((rival, i) => (i >= first && taken.has(rival.ship) ? { ...rival, ship: spare.shift() ?? rival.ship } : rival));
+}
+
+/** Los nombres de los pilotos por su nave, si el pack del jugador los trae. Solo es lo que se lee: la carrera es la misma. */
+let called: ReadonlyMap<number, string> = new Map();
+export function callPilots(names: ReadonlyMap<number, string>): void { called = names; }
+
+export const rivalName = ({ ship, name }: RivalEntry): string => called.get(ship) ?? name;
+export const playerName = (id: number, players: number): string => (players === 1 ? 'You' : `Player ${id + 1}`);
+
+/** Nombre de un participante. @param id su puesto en la lista de la carrera, donde los jugadores son los primeros; @param ships la nave de cada jugador */
+export const pilotName = (id: number, ships: readonly number[]): string =>
+  (id < ships.length ? playerName(id, ships.length) : rivalName(rivalsBeside(ships)[id - 1]));

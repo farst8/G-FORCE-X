@@ -58,7 +58,7 @@ describe('la invitación que se copia a mano', () => {
   });
 });
 
-const ANA: NetPilot = { name: 'Ana', ship: 5, livery: 1, engine: 0.7 }, LEO: NetPilot = { name: '', ship: 9, livery: 0, engine: 0.5 }, TERMS: Terms = { course: 'metro', difficulty: 1, physics: 0, rivals: true, scenery: 0 };
+const ANA: NetPilot = { name: 'Ana', ship: 24, livery: 1, engine: 0.7 }, LEO: NetPilot = { name: '', ship: 9, livery: 0, engine: 0.5 }, TERMS: Terms = { course: 'metro', difficulty: 1, physics: 0, rivals: true, scenery: 0 };
 /** Lo que deja pasar el puente en un mensaje (bridge/src/bridge.js). */
 const BRIDGE_BYTES = 16 * 1024;
 
@@ -178,7 +178,7 @@ describe('la sala', () => {
     const [[mine]] = a.start.mock.calls, [[theirs]] = b.start.mock.calls;
     expect(mine.pilots[1].ship).toBe(ship);
     expect([shipAt(mine.pilots[1].ship), shipAt(theirs.pilots[1].ship)]).toEqual([shipAt(ship), shipAt(ship)]);
-    for (const wrong of [{ ...design, code: writeDesign({ ...plan, body: 4, boost: 4, grip: 4 }) }, { ...design, code: 'ABCD' }, { code: design.code }, 'x', null]) links[0].onMessage({ type: 'pilot', ...LEO, ship: 5, ready: 0, where: 'room', design: wrong } as unknown as Message);
+    for (const wrong of [{ ...design, code: writeDesign({ ...plan, body: 4, boost: 4, grip: 4 }) }, { ...design, code: 'ABCD' }, { code: design.code }, 'x', null]) links[0].onMessage({ type: 'pilot', ...LEO, ship: 24, ready: 0, where: 'room', design: wrong } as unknown as Message);
     expect(host.other!.ship).toBe(ship);
   });
 

@@ -326,9 +326,9 @@ void main() {
     return most;
   }
 
-  /** Retrato de una nave, sobre fondo transparente. */
-  portrait(ship: number, livery = 0, { yaw = PORTRAIT_YAW, zoom = 1, aim, fine = false }: Shot = {}): HTMLCanvasElement {
-    const { renderer, scene, camera, model, spots: [pos] } = this, { width, height, fov } = THUMB, picture = document.createElement('canvas'), look = { ship, livery };
+  /** Retrato de una nave, sobre fondo transparente. @param classic de las del original, cuál de las dos versiones; sin decirlo, la que se haya elegido */
+  portrait(ship: number, livery = 0, { yaw = PORTRAIT_YAW, zoom = 1, aim, fine = false }: Shot = {}, classic?: boolean): HTMLCanvasElement {
+    const { renderer, scene, camera, model, spots: [pos] } = this, { width, height, fov } = THUMB, picture = document.createElement('canvas'), look = { ship, livery, classic };
     picture.width = width;
     picture.height = height;
     if (this.size.width < width || this.size.height < height) this.resize(Math.max(width, this.size.width), Math.max(height, this.size.height));

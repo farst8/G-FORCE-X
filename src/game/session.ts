@@ -16,6 +16,7 @@ import { rollDice } from '../math/random';
 import type { Match, RaceWire, Tie } from '../net/lobby';
 import type { SharedRace } from '../net/sharedRace';
 import { realOf } from '../net/sharedRace';
+import { inForce } from './originalOptions';
 import { computeStats } from '../physics/machine';
 import type { Rules } from '../physics/rules';
 import { RULES } from '../physics/rules';
@@ -24,7 +25,7 @@ import type { Difficulty } from '../race/difficulty';
 import { DIFFICULTIES, HUNTED } from '../race/difficulty';
 import type { RaceEvent, RaceView } from '../race/race';
 import { COUNTDOWN_STEPS, Race } from '../race/race';
-import { RIVALS } from '../race/roster';
+import { rivalsBeside } from '../race/roster';
 import { arrivalsOf } from '../race/standings';
 import { GameRenderer } from '../rendering/gameRenderer';
 import { ARRIVAL_STEPS, DEPARTURE, LIFT_OFF } from '../rendering/startScreen';
@@ -130,7 +131,7 @@ export class RaceSession {
 
   private constructor(private readonly layer: HTMLElement, readonly course: Course, private readonly landmarks: readonly Landmark[], private readonly desk: Desk) {
     const { settings, rivals, signs, input, hands } = desk, [{ ship, livery }] = settings.pilots;
-    this.renderer = new GameRenderer(layer, course, landmarks, [{ ship, livery }, ...RIVALS.slice(0, Math.max(1, rivals))]);
+    this.renderer = new GameRenderer(layer, course, landmarks, [{ ship, livery }, ...rivalsBeside([ship]).slice(0, Math.max(1, rivals))]);
     this.race = this.sim = this.gather();
     this.seats = [0, 1].map((id) => new Seat(id, course.track, new Hud(layer, course.track, id, signs), this.renderer, () => (this.plan.players > 1 ? hands.of(id) : input.all)));
   }
@@ -199,7 +200,7 @@ export class RaceSession {
   get tempo(): number { return this.online && this.phase !== 'intro' ? this.online.wire.tempo : 1; }
 
   /** Físicas elegidas para la próxima carrera. */
-  private get rules(): Rules { return RULES[this.desk.settings.physics]; }
+  private get rules(): Rules { return RULES[inForce(this.desk.settings).physics]; }
   /** Marcas de esta pista con las físicas con que se está corriendo. */
   private get marks(): Marks { return marksOf(this.course, this.race.rules); }
 
@@ -209,12 +210,16 @@ export class RaceSession {
   /** Death Race tiene la suya, y no se elige. */
   private get level(): Difficulty { return this.plan.mode === 'death' ? HUNTED : DIFFICULTIES[this.desk.settings.difficulty]; }
 
+  /** Ajuste de motor de cada jugador, con la nave que lleva. */
+  private get engines(): number[] { return this.desk.settings.pilots.slice(0, this.plan.players).map(({ ship, engines }) => engines[ship]); }
+
   /** Forma la carrera del plan: sus naves y nada más. @param match lo acordado con el otro equipo, si es una carrera a distancia; @param dice su azar */
   private gather(match?: Match, dice?: Dice): Race {
     const { course, renderer, plan: { mode, from }, desk: { settings, rivals } } = this, rules = match ? RULES[match.physics] : this.rules;
     const stats = match ? match.pilots.map(({ ship, engine }) => computeStats(shipAt(ship), engine)) : settings.pilots.slice(0, this.plan.players).map(({ ship, engines }) => computeStats(shipAt(ship), engines[ship]));
+    const engines = match ? match.pilots.map(({ engine }) => engine) : this.engines;
     const race = new Race(course.track, stats, match ? DIFFICULTIES[match.difficulty] : this.level, {
-      rules, ...(dice ? { random: dice } : {}),
+      rules, engines, ...(dice ? { random: dice } : {}), taken: (match?.pilots ?? settings.pilots.slice(0, this.plan.players)).map(({ ship }) => ship),
       rivals: mode === 'trial' || from !== undefined || match?.rivals === false ? 0 : Math.max(0, rivals + 1 - stats.length), pace: course.pace, ...(course.laps && mode !== 'practice' && mode !== 'death' ? { laps: course.laps } : {}), endless: mode === 'practice' || mode === 'death', hunt: mode === 'death',
     });
     race.obstacles = renderer.obstacles;
@@ -267,7 +272,7 @@ export class RaceSession {
       // Lo acordado no se toca: solo cambia lo que se ve y se oye aquí.
       const { me, pilots: all } = online.match;
       all.forEach((_, i) => renderer.setLook(i, all[realOf(i, me)]));
-      this.dressRivals(all.length);
+      this.dressRivals(all.map(({ ship }) => ship));
       renderer.nameShips(all.length > 2 ? all.map((_, i) => (i === 0 ? '' : online.net.nameOf(i))) : []);
       this.seats[0].chase.view = pilots[0].view;
       audio.setShip(0, all[me].ship, false);
@@ -275,21 +280,24 @@ export class RaceSession {
     }
     sim.level = this.level;
     renderer.nameShips([]);
-    this.dressRivals(players);
+    const taken = pilots.slice(0, players).map(({ ship }) => ship);
+    sim.enlist(taken);
+    this.dressRivals(taken);
     pilots.slice(0, players).forEach(({ ship, livery, engines, view }, i) => {
       this.seats[i].chase.view = players > 1 ? view % SHARED_VIEWS : view;
       sim.ships[i].stats = computeStats(shipAt(ship), engines[ship]);
       renderer.setLook(i, { ship, livery });
       audio.setShip(i, ship, false);
     });
+    sim.copyEngines(this.engines);
   }
 
-  /** Los sitios que no ocupa ningún jugador son de los rivales de siempre, cada uno con su nave. */
-  private dressRivals(players: number): void {
-    const { renderer } = this;
-    for (let i = players; i < renderer.berths; i++) {
-      const own = RIVALS[i - 1], { ship, livery } = renderer.lookOf(i);
-      if (ship !== own.ship || livery !== own.livery) renderer.setLook(i, own);
+  /** Los sitios que no ocupa ningún jugador son de los rivales de siempre, cada uno con su nave. @param taken las de los jugadores */
+  private dressRivals(taken: readonly number[]): void {
+    const { renderer } = this, rivals = rivalsBeside(taken);
+    for (let i = taken.length; i < renderer.berths; i++) {
+      const own = rivals[i - 1];
+      if (!renderer.wears(i, own)) renderer.setLook(i, own);
     }
   }
 

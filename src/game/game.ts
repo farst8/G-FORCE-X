@@ -9,7 +9,6 @@ import { CupSelect } from '../hud/cupSelect';
 import { EditorScreen } from '../hud/editorScreen';
 import { GeneratorScreen } from '../hud/generatorScreen';
 import { Hangar } from '../hud/hangar';
-import { KNOWN_NOTICES } from '../hud/hud';
 import { prepareLettering } from '../hud/lettering';
 import { LoadingScreen } from '../hud/loading';
 import type { Choice } from '../hud/modeMenu';
@@ -18,6 +17,7 @@ import { OnlineScreen } from '../hud/onlineScreen';
 import { OriginalScreen } from '../hud/originalScreen';
 import { OwnScreen } from '../hud/ownScreen';
 import { Podium } from '../hud/podium';
+import { loadPilots } from '../hud/portraits';
 import type { Editing, GrandPrix } from '../hud/screens';
 import { KNOCK_MARK, Screens } from '../hud/screens';
 import { Signs } from '../hud/signs';
@@ -27,6 +27,7 @@ import { TitleScreen } from '../hud/titleScreen';
 import { TouchBar } from '../hud/touchBar';
 import { markTouch } from '../hud/touchMode';
 import { TouchPad } from '../hud/touchPad';
+import { loadTypeface } from '../hud/typeface';
 import { YardScreen } from '../hud/yardScreen';
 import '../hud/small.css';
 import { Hands } from '../input/hands';
@@ -35,12 +36,12 @@ import { isHandheld } from '../input/touch';
 import type { Places } from '../net/meeting';
 import type { CourseShelf, Match, Terms } from '../net/room';
 import type { PackFile } from '../pack/pack';
-import { chooseFiles, chooseFolder, homeOf, pack, readDropped } from '../pack/pack';
+import { chooseFiles, chooseFolder, chooseZip, droppedZip, homeOf, pack, readDropped } from '../pack/pack';
 import { STEPS_PER_SECOND } from '../physics/constants';
 import { computeStats } from '../physics/machine';
 import { RULES } from '../physics/rules';
 import { FLEET, RIVALS } from '../race/roster';
-import { LIVERY_NAMES, liveryOf } from '../rendering/shipModel';
+import { LIVERY_NAMES, dressClassics, liveryOf } from '../rendering/shipModel';
 import { Showroom } from '../rendering/showroom';
 import { isShip, ownShips, shipAt } from '../shipyard/fleet';
 import type { CupMark, Mount } from './championship';
@@ -53,7 +54,7 @@ import { GeneratorLog } from './generatorLog';
 import { byEar, gainOf } from './gripFeel';
 import { GripTrial } from './gripTrial';
 import { canKeep, isLent, keepLent, lendOwn, lentCourse, receiveCourse, textOfLent } from './lentCourses';
-import { forgetOriginals, importFrom, originalCourse, originalCourses, originalIndexOf, originalsMark } from './originalCourses';
+import { importFrom, originalCourse, originalCourses, originalIndexOf, originalsMark, resetOriginals } from './originalCourses';
 import { addOwn, findOwn, ownIdOf, ownSpec, provenPace, sketchFrom } from './ownCourses';
 import { KeepAwake } from './keepAwake';
 import type { Plan } from './modes';
@@ -62,7 +63,10 @@ import { Online } from './online';
 import { PhoneScreen } from './phoneScreen';
 import type { Desk } from './session';
 import { RaceSession } from './session';
+import { hasOriginals, inForce } from './originalOptions';
 import type { Settings } from './settings';
+import { applyMerge, dataFileName, leaveNote, mergeData, myData, openData, takeNote, tellNews, writeData } from './myData';
+import { chooseFiles as chooseFile, saveFile } from './files';
 import { KNOCK_OFF, PACES, PHYSICS, REFLECTIONS, RUMBLE_GAINS, SCENERIES, loadSettings, saveSettings } from './settings';
 import { keepEngines, recallEngines } from './tunes';
 
@@ -193,11 +197,15 @@ export class Game {
   private work = 0;
   private last = performance.now();
   private accumulator = 0;
+  /** Lo que hay que decir de cargar los datos del jugador y de guardarlos. */
+  private dataNews = '';
+  private dataSaved = '';
   /** Fotogramas seguidos que han fallado. */
   private failures = 0;
 
   constructor(container: HTMLElement, private readonly options: GameOptions) {
     const settings = this.settings = loadSettings(LIVERY_NAMES.length), { input, hands, audio } = this;
+    dressClassics(() => inForce(settings).models === 1);
     const paints = { names: LIVERY_NAMES, of: liveryOf }, sound = (name: 'move' | 'accept'): void => audio.playMenu(name), help = (): void => this.screens.open('help');
     this.world = document.createElement('div');
     container.append(this.world);
@@ -247,7 +255,7 @@ export class Game {
     });
     this.editor = new EditorScreen(container, { tryOut: (id, from) => this.tryOut(id, from), back: () => this.openOwn(this.editor.course), sound, ship: { name: () => shipAt(settings.pilots[0].ship).name, step: (d) => this.nextShip(d), pick: () => this.runErrand(() => this.reopenEditor()) } });
     this.yard = new YardScreen(container, showroom, settings, paints, {
-      leave: (ship) => this.leaveYard(ship), tryOut: (ship) => this.tryShip(ship), engine: (ship) => audio.setShip(0, ship, true), dropped: (ship) => this.forgetShip(ship), help, sound,
+      leave: (ship) => this.leaveYard(ship), tryOut: (ship) => this.tryShip(ship), engine: (ship) => audio.setShip(0, ship, true), dropped: (ship) => this.forgetShip(ship), classics: hasOriginals, help, sound,
     });
     this.cups = new CupSelect(container, settings, { start: (cup) => this.startCup(cup), cartridge: () => this.openOriginals('cups'), back: () => this.openShips(), help, changed: () => this.save(), sound });
     this.brief = new CupBrief(container, settings, { race: () => this.nextRound(), back: () => this.openMenu(), help, sound });
@@ -305,16 +313,24 @@ export class Game {
       grip: { trial: () => this.trial, play: () => this.trial.play() },
       copyLog: () => this.copyLog(),
       pack: {
-        offered: pack.served,
         contents: () => pack.describe(originalCourses().length),
         news: () => pack.news,
         choose: (what) => {
           const take = (files: readonly PackFile[]): void => void this.takePack(files);
-          if (what === 'folder' ? chooseFolder(take) : chooseFiles((name) => homeOf(name, VOICE_FILES), take)) return;
+          if (what === 'zip' ? chooseZip((zip) => void this.takeZip(zip)) : what === 'folder' ? chooseFolder(take) : chooseFiles((name) => homeOf(name, VOICE_FILES), take)) return;
           pack.news = `The browser only opens ${what === 'folder' ? 'folders' : 'files'} with the mouse or the keyboard`;
           this.screens.refreshPack();
         },
         forget: () => void this.forgetPack(),
+        folderOff: () => pack.off,
+        useFolder: () => {
+          pack.allowFolder();
+          resetOriginals();
+          location.reload();
+        },
+      },
+      data: {
+        save: () => this.saveData(), choose: () => this.chooseData(), start: () => { this.dataNews = ''; }, news: () => this.dataNews, saved: () => this.dataSaved,
       },
       sound,
     });
@@ -327,7 +343,7 @@ export class Game {
     this.desk = { input, hands, audio, settings, status: this.status, signs, auto: options.auto, rivals: options.rivals };
     input.rumbleGain = RUMBLE_GAINS[settings.rumble];
     this.applySettings();
-    if (pack.served) this.listenForPacks();
+    this.listenForPacks();
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && !options.auto && !this.plan.online && this.stage === 'race' && !this.session?.over) this.setPaused(true);
       if (isHandheld()) audio.rest(document.hidden);
@@ -343,8 +359,10 @@ export class Game {
   async start(): Promise<void> {
     const { auto, direct, course } = this.options;
     if (direct && course === DEATH_COURSE) this.plan = PLANS.death;
-    const letters = prepareLettering(KNOWN_NOTICES).catch((error: unknown) => console.error('The lettering font could not be loaded:', error));
-    await Promise.all([letters, this.cover.ready]);
+    const letters = prepareLettering().catch((error: unknown) => console.error('The lettering font could not be loaded:', error));
+    const typeface = loadTypeface().catch((error: unknown) => console.error('The typeface could not be loaded:', error));
+    const pilots = loadPilots().catch((error: unknown) => console.error('The pilots could not be loaded:', error));
+    await Promise.all([letters, typeface, pilots, this.cover.ready]);
     if (auto) void this.travel(course);
     else if (direct) this.openShips();
     else this.openTitle();
@@ -413,7 +431,9 @@ export class Game {
     this.go('menu');
     this.screens.setPlan(PLANS.race);
     this.loadArt();
-    this.audio.playScene('menu');
+    this.audio.keepScene('menu');
+    const note = takeNote();
+    if (note) this.status.announce(note);
   }
 
   /** Los carteles del menú y los escudos de las copas se preparan mientras se ve la portada, y solo una vez. */
@@ -445,11 +465,8 @@ export class Game {
     if (choice === 'duel') this.claimSeat();
     this.cup = null;
     this.plan = PLANS[choice];
-    if (choice === 'online') {
-      this.openOnline();
-      return;
-    }
-    this.openShips();
+    if (choice === 'online') this.openOnline();
+    else this.openShips();
   }
 
   /** Las opciones de GP Race, encima del menú principal. */
@@ -482,7 +499,7 @@ export class Game {
   /** La copa a medias. Si se corría con una nave propia que ya no está, se sigue con la primera de serie. */
   private resumeCup(): Championship | null {
     const cup = Championship.resume(this.entrants, ({ ship, livery }) => Number.isInteger(ship) && LIVERY_NAMES[livery] !== undefined);
-    if (cup) cup.mounts = cup.mounts.map((mount) => (isShip(mount.ship) ? mount : { ship: 0, livery: 0 }));
+    if (cup) cup.mounts = cup.mounts.map((mount) => (isShip(mount.ship) ? mount : { ship: FLEET[0], livery: 0 }));
     return cup;
   }
 
@@ -554,7 +571,7 @@ export class Game {
 
   /** Con qué se abre una sala: la última pista que valga para los dos, y los ajustes de siempre. */
   private openingTerms(): Terms {
-    const { settings: { difficulty, physics, scenery }, lastCourse } = this;
+    const { settings, lastCourse } = this, { difficulty, physics, scenery } = inForce(settings);
     return { course: lastCourse && isShared(lastCourse) ? lastCourse : COURSES[0].id, difficulty, physics, rivals: true, scenery };
   }
 
@@ -671,7 +688,7 @@ export class Game {
     this.go('setup');
     room?.goTo('ship');
     this.audio.setPlayers(players);
-    this.hangar.prepare(players, { course, round: cup ? `${cup.round + 1} of ${cup.cup.courses.length}, ${cup.cup.name}` : '', facts: recordFacts(course, room ? { ...settings, ...room.terms } : settings, cup ? null : mode) });
+    this.hangar.prepare(players, { course, round: cup ? `${cup.round + 1} of ${cup.cup.courses.length}, ${cup.cup.name}` : '', facts: recordFacts(course, room ? { ...settings, ...room.terms } : inForce(settings), cup ? null : mode) });
     if (music) this.audio.playScene('select');
   }
 
@@ -719,11 +736,12 @@ export class Game {
       if (event.defaultPrevented || !event.dataTransfer) return;
       event.preventDefault();
       if (this.stage !== 'title' && this.stage !== 'menu') return;
-      const reading = readDropped(event.dataTransfer.items);
+      const zip = droppedZip(event.dataTransfer.items), reading = zip ? null : readDropped(event.dataTransfer.items);
       this.openMenu();
       this.screens.open('pack');
       this.screens.refreshPack();
-      reading.then((files) => this.takePack(files), (error: unknown) => {
+      if (zip) void this.takeZip(zip);
+      reading?.then((files) => this.takePack(files), (error: unknown) => {
         console.error('What was dropped could not be read:', error);
         pack.news = 'That could not be read. Use the button instead';
         this.screens.refreshPack();
@@ -736,16 +754,60 @@ export class Game {
     if (await pack.take(files, importFrom, () => this.screens.refreshPack())) location.reload();
   }
 
+  private async takeZip(zip: File): Promise<void> {
+    if (await pack.takeZip(zip, importFrom, () => this.screens.refreshPack())) location.reload();
+  }
+
+  /** Vuelve al juego tal como viene. Las marcas, las naves y las pistas propias no se tocan. */
   private async forgetPack(): Promise<void> {
     try {
       await pack.forget();
-      forgetOriginals();
+      resetOriginals();
       location.reload();
     } catch (error) {
       console.error('The pack could not be removed:', error);
       pack.news = 'This browser would not remove it. You can do it by clearing the data of this site';
       this.screens.refreshPack();
     }
+  }
+
+  /** Todo lo del jugador, a un archivo. */
+  private saveData(): void {
+    this.save();
+    this.dataSaved = 'There is nothing saved in this browser yet';
+    try {
+      const items = myData(), name = dataFileName();
+      if (items.size === 0) return;
+      saveFile(name, writeData(items));
+      this.dataSaved = `Look in your downloads for ${name}`;
+    } catch (error) {
+      console.error('Your data could not be saved:', error);
+      this.dataSaved = 'This browser would not save the file';
+    }
+  }
+
+  private chooseData(): void {
+    if (chooseFile('.json,application/json', ([file]) => { if (file) void this.readData(file); })) return;
+    this.dataNews = 'The browser only opens files with the mouse or the keyboard';
+    this.screens.refreshData();
+  }
+
+  /** Junta lo del archivo con lo que hay. Se vuelve a abrir el juego en el acto: lo que tiene en la memoria es lo de antes, y lo escribiría encima. */
+  private async readData(file: File): Promise<void> {
+    try {
+      const data = await openData(file);
+      if (data) {
+        const merge = mergeData(myData(), data), missed = applyMerge(merge) + merge.news.left, text = tellNews(merge.news);
+        leaveNote(missed > 0 ? `Your data is here, but ${missed} thing${missed === 1 ? '' : 's'} in it did not fit` : text ? `Your data is here: ${text}` : 'You already had everything in that file');
+        location.reload();
+        return;
+      }
+      this.dataNews = 'That file was not made with Save my data';
+    } catch (error) {
+      console.error('The data file could not be opened:', error);
+      this.dataNews = 'That file could not be read';
+    }
+    this.screens.refreshData();
   }
 
   private get racing(): boolean { return this.stage === 'race' || this.stage === 'loading'; }
@@ -768,16 +830,15 @@ export class Game {
     this.generatorFrom = from;
     this.go('generator');
     this.generator.open(this.plan);
-    if (music) this.audio.playScene('select');
+    if (music) this.playEditors(from === 'own' ? this.ownFrom : 'courses');
   }
 
   /** Las pistas propias. @param id la que se abre; sin decirlo, la lista */
   private openOwn(id: string | null = null, from = this.ownFrom): void {
-    const music = this.racing || this.stage === 'menu';
     this.ownFrom = from;
     this.go('own');
     this.own.open(this.plan, id);
-    if (music) this.audio.playScene('select');
+    this.playEditors(from);
   }
 
   /** Hace propia una pista generada, y la abre en el editor. */
@@ -788,11 +849,10 @@ export class Game {
   }
 
   private openEditor(id: string): void {
-    const music = this.racing;
     this.ownFrom = this.plan.making ? 'menu' : 'courses';
     this.go('editor');
     if (!this.editor.open(id)) this.openOwn();
-    if (music) this.audio.playScene('select');
+    this.playEditors(this.ownFrom);
   }
 
   /** Al editor, que sigue como estaba al salir a elegir nave. */
@@ -800,6 +860,7 @@ export class Game {
     this.errand = null;
     this.go('editor');
     this.editor.reopen();
+    this.playEditors(this.ownFrom);
   }
 
   /** De correr en una pista, al editor con ella: por donde se dejó la nave si ya estaba abierta y, si es de las generadas, haciéndola propia. */
@@ -812,11 +873,13 @@ export class Game {
   }
 
   private resumeEditor(session: RaceSession | null): void {
-    const music = this.racing;
     this.go('editor');
     this.editor.resume(session?.ships[0]?.s ?? 0);
-    if (music) this.audio.playScene('select');
+    this.playEditors(this.ownFrom);
   }
+
+  /** En Course Editor y en Ship Builder sigue la música del menú; si se ha entrado al elegir pista o nave, la de elegir. */
+  private playEditors(from: 'menu' | 'courses' | 'ships'): void { this.audio.keepScene(from === 'menu' ? 'menu' : 'select'); }
 
   /** Va a la rejilla de naves sin salir de Course Editor. @param chosen qué se hace con la que se elija */
   private runErrand(chosen: () => void): void {
@@ -863,7 +926,7 @@ export class Game {
 
   /** Se acabó la prueba: de vuelta a donde se estaba montando lo que se probaba. */
   private comeHome(): void {
-    const { home, session } = this, music = this.racing;
+    const { home, session } = this;
     this.home = null;
     if (home) this.plan = home.plan;
     if (home?.from !== 'yard') {
@@ -874,17 +937,17 @@ export class Game {
     this.go('yard');
     this.audio.setPlayers(1);
     this.yard.resume();
-    if (music) this.audio.playScene('select');
+    this.playEditors(this.yardFrom);
   }
 
   /** El astillero. @param from de elegir nave se viene a hacer una y volver con ella; @param ship la que se va a cambiar */
   private openYard(from: 'menu' | 'ships', ship: number | null = null): void {
-    const music = this.stage === 'menu';
     this.yardFrom = from;
     this.go('yard');
     this.audio.setPlayers(1);
     this.yard.open(from === 'ships', ship);
-    if (music) this.audio.playScene('select');
+    // De elegir nave se viene con la que ya sonaba.
+    if (from === 'menu') this.playEditors(from);
   }
 
   /** @param ship la nave que se ha estado montando: se queda elegida */
@@ -916,7 +979,7 @@ export class Game {
   /** Una nave propia ya no existe: quien la llevara se queda con la primera de serie. */
   private forgetShip(ship: number): void {
     for (const pilot of this.settings.pilots) {
-      if (pilot.ship === ship) Object.assign(pilot, { ship: 0, livery: 0 });
+      if (pilot.ship === ship) Object.assign(pilot, { ship: FLEET[0], livery: 0 });
       pilot.engines[ship] = 0.5;
     }
     this.save();
@@ -961,6 +1024,7 @@ export class Game {
       this.await(session, match);
       return;
     }
+    this.adaptStick();
     session.begin(this.plan, cup);
     this.screens.setPlan(this.plan, cup, this.editingOf(course));
     this.startRace(this.home === null);
@@ -996,7 +1060,7 @@ export class Game {
   }
 
   /** Se está eligiendo un archivo o una carpeta: pedir la pantalla completa lo estropearía. */
-  private get browsing(): boolean { return this.screens.shown === 'pack' || this.stage === 'own' || this.stage === 'originals'; }
+  private get browsing(): boolean { return this.screens.shown === 'pack' || this.screens.shown === 'data' || this.stage === 'own' || this.stage === 'originals'; }
 
   /** Enseña los mandos que toquen en una pantalla táctil, o ninguno. */
   private showTouch(): void {
@@ -1028,13 +1092,16 @@ export class Game {
 
   private save(): void { if (!this.options.auto) saveSettings(this.settings); }
 
+  /** La palanca responde según las físicas con que se corre, y las originales pueden acabar de llegar con sus pistas. */
+  private adaptStick(): void { this.input.directSteering = RULES[this.match?.physics ?? inForce(this.settings).physics].directSteering; }
+
   private applySettings(): void {
     const { settings, audio, input } = this, gain = RUMBLE_GAINS[settings.rumble];
     // Al cambiarla se nota en la mano lo elegido.
     if (gain !== input.rumbleGain && gain > 0) input.all.rumble.hit(0.7, 0.7, 260);
     input.rumbleGain = gain;
     input.knocking = isHandheld() && settings.knock !== KNOCK_OFF ? settings.knock : null;
-    input.directSteering = RULES[this.match?.physics ?? settings.physics].directSteering;
+    this.adaptStick();
     audio.setVolumes(settings.volumes);
     if (settings.fullscreen === 1) this.phone.leave();
     this.session?.applySettings();

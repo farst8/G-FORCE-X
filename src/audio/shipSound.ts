@@ -38,6 +38,9 @@ export interface SoundState {
   readonly skew: number;
   /** 0 al aire libre, 1 dentro de un tubo cerrado. */
   readonly enclosure: number;
+  /** Lo cerca que está de una cascada que cruza la pista, de 0 (no se oye) a 1 (encima), y por qué lado le queda, de -1 a 1. */
+  readonly falls: number;
+  readonly fallsSide: number;
   readonly silent: boolean;
 }
 
@@ -45,7 +48,7 @@ export type SoundName = SampleName | RecordingName;
 
 interface Layer { source: AudioBufferSourceNode; readonly filter: BiquadFilterNode; readonly gain: GainNode; readonly pan: StereoPannerNode }
 
-type LayerName = 'body' | 'voice' | 'burn' | 'hiss' | 'wind' | 'scrape' | 'charge' | 'jets' | 'ice' | 'mud' | 'glide' | 'whistle' | 'tension';
+type LayerName = 'body' | 'voice' | 'burn' | 'hiss' | 'wind' | 'scrape' | 'charge' | 'jets' | 'ice' | 'mud' | 'glide' | 'whistle' | 'tension' | 'falls';
 
 const GLIDE = 0.06;
 /** Tras unos segundos a ritmo constante el motor se retira un poco para no fatigar. */
@@ -104,6 +107,10 @@ const TENSION_LEVEL = 0.5;
 const TENSION_RATE = [1.9, 3] as const;
 /** Parte del volumen que tiene ya nada más empezar, para que se oiga venir. */
 const TENSION_FAINT = 0.35;
+
+/** Cascada: de lejos llega solo el rumor grave; según se acerca, gana cuerpo y se abre hasta oírse el agua romper. */
+const FALLS_LEVEL = 0.9;
+const FALLS_CUTOFF = [350, 13_000] as const;
 
 const isRecording = (name: SoundName): name is RecordingName => (RECORDING_NAMES as readonly string[]).includes(name);
 
@@ -187,7 +194,7 @@ export class ShipSound {
       charge: this.layer('recarga', 'lowpass', this.effectsBus), jets: this.layer('chorro', 'lowpass', this.effectsBus),
       ice: this.layer('hielo', 'highpass', this.effectsBus), mud: this.layer('barro', 'lowpass', this.effectsBus),
       glide: this.layer('planeo', 'lowpass', this.effectsBus), whistle: this.layer('silbido', 'lowpass', this.effectsBus),
-      tension: this.layer('silbido', 'highpass', this.effectsBus),
+      tension: this.layer('silbido', 'highpass', this.effectsBus), falls: this.layer('catarata', 'lowpass', this.effectsBus),
     };
   }
 
@@ -255,6 +262,7 @@ export class ShipSound {
     const roll = clamp(s.kmh / GROUND_FULL_KMH, 0, 1);
     this.set('ice', at, RECORDED_LOOP_GAIN * ICE_LEVEL * this.ice * roll * lerp(0.65, 1, s.slide), lerp(0.8, 1.1, roll) + 0.12 * s.slide, 380, 0.4 * s.slideSide);
     this.set('mud', at, RECORDED_LOOP_GAIN * MUD_LEVEL * this.mud * roll, lerp(0.7, 1.12, roll), 900 + 3600 * roll);
+    this.set('falls', at, s.silent ? 0 : RECORDED_LOOP_GAIN * FALLS_LEVEL * s.falls ** 1.5, 1, FALLS_CUTOFF[0] * (FALLS_CUTOFF[1] / FALLS_CUTOFF[0]) ** s.falls, s.fallsSide);
     this.updateJets(s, at, follow);
     this.updateFlight(s, at, dt, follow);
     this.send.gain.setTargetAtTime(lerp(0.05, 0.55, s.enclosure), at, 0.12);

@@ -4,7 +4,7 @@ import { readCartridge, readExtract } from '../original/cartridge';
 import type { OriginalLayout, Shape } from '../original/courseData';
 import { readLayouts } from '../original/courseData';
 import type { PackFile } from '../pack/pack';
-import { isCartridge, isExtract } from '../pack/pack';
+import { FOLDER, isCartridge, isExtract, pack as ownPack } from '../pack/pack';
 import type { Theme } from '../rendering/palette';
 import { ABYSS_NIGHT, CANYON_DUSK, CITY_NIGHT, CLOUD_NIGHT, DISTRICT_NIGHT, EMBER_NIGHT, GLACIER_NIGHT, HUSH_NIGHT, OCEAN_NIGHT, SAND_DUSK } from '../rendering/palette';
 import type { CourseSpec } from './courses';
@@ -18,8 +18,13 @@ import { print } from './print';
 const PREFIX = 'o-', KEY = 'pistas-originales';
 /** Lo que se guarda cuando se quitan a propósito: así no vuelven solas al abrir el juego. */
 const FORGOTTEN = '';
-/** Lo que deja `jugar-con-nvidia.sh` junto al cartucho, en la carpeta que contiene la del juego, y el nombre con el que llega. */
-const EXTRACT = '../pistas-originales.js', EXTRACT_NAME = 'pistasOriginales';
+/**
+ * Lo guardado se eligió a mano o vino en un pack cargado. Antes también se guardaba lo de la carpeta, y se quedaba aunque ya no estuviera: en el disco,
+ * lo que no lleve esta marca no vale.
+ */
+const CHOSEN = 'pistas-elegidas';
+/** Lo que deja `jugar-con-nvidia.sh` junto al cartucho, en la carpeta del pack, y el nombre con el que llega. */
+const EXTRACT = `${FOLDER}/pistas-originales.js`, EXTRACT_NAME = 'pistasOriginales';
 
 /** Las copas del original, de seis pistas cada una. */
 export const CUP_NAMES = ['Jack Cup', 'Queen Cup', 'King Cup', 'Joker Cup'] as const;
@@ -56,6 +61,12 @@ const COURSES: ReadonlyArray<readonly [name: string, venue: keyof typeof VENUES,
   ['Rainbow Road', 'sector'], ["Devil's Forest 3", 'forest'], ['Space Plant', 'port', 'redCanyon'], ['Sand Ocean 2', 'sand'], ['Port Town 2', 'port'], ['Big Hand', 'snow'],
 ];
 
+/**
+ * Ritmo de los rivales en las que ya se sabe a cuánto se corren, por su número en el cartucho, de la 13 a la 24. Como en las nuestras (courses.ts, pace), sale de
+ * los récords de quien juega: en Master, el mejor rival tarda alrededor de un 4 % más. En las demás, el de siempre.
+ */
+const PACES: Readonly<Record<number, number>> = { 12: 0.94, 13: 0.98, 14: 1.08, 15: 0.93, 16: 1.12, 17: 1.12, 18: 0.95, 19: 1.05, 20: 0.94, 21: 0.95, 22: 0.95, 23: 0.96 };
+
 const idOf = (index: number): string => `${PREFIX}${index + 1}`;
 
 /** El número de una pista original, desde cero, o nada si no es una de ellas. */
@@ -80,7 +91,7 @@ function describe({ knots }: OriginalLayout): string {
 
 function specOf(layout: OriginalLayout, index: number): CourseSpec {
   const [name, place, music] = COURSES[index], venue: Venue = VENUES[place], id = idOf(index);
-  return { id, name, about: describe(layout), neon: venue.neon, circuit: { ...layout, clearance: venue.clearance }, theme: venue.theme, look: { layout, number: index }, music: music ?? venue.music, seed: id, lapKey: `mejor-vuelta.${id}`, raceKey: `mejor-carrera.${id}` };
+  return { id, name, about: describe(layout), neon: venue.neon, circuit: { ...layout, clearance: venue.clearance }, theme: venue.theme, look: { layout, number: index }, music: music ?? venue.music, seed: id, pace: PACES[index] ?? 1, lapKey: `mejor-vuelta.${id}`, raceKey: `mejor-carrera.${id}` };
 }
 
 const NONE: readonly CourseSpec[] = [];
@@ -100,7 +111,7 @@ export function originalCourses(): readonly CourseSpec[] {
   if (courses) return courses;
   courses = NONE;
   try {
-    const saved = localStorage.getItem(KEY);
+    const saved = ownPack.served || localStorage.getItem(CHOSEN) !== null ? localStorage.getItem(KEY) : null;
     courses = (saved ? readLayouts(unpack(saved))?.map(specOf) : null) ?? NONE;
     if (saved && courses.length > 0) mark = print(saved);
   } catch { /* Sin almacenamiento, o con lo guardado estropeado, hay que elegir el archivo otra vez. */ }
@@ -125,15 +136,18 @@ export async function importCartridge(file: Source): Promise<Import> {
   return keep(reading);
 }
 
-function keep(reading: Reading): Import {
+/** @param lasting se guarda en el navegador; lo de la carpeta no, que se lee cada vez */
+function keep(reading: Reading, lasting = true): Import {
   if ('problem' in reading) return reading;
   const layouts = readLayouts(reading.bytes);
   if (!layouts) return { problem: 'The courses in that file have been changed or are damaged' };
   const text = pack(reading.bytes);
   courses = layouts.map(specOf);
   mark = print(text);
+  if (!lasting) return { kept: false };
   try {
     localStorage.setItem(KEY, text);
+    localStorage.setItem(CHOSEN, 'si');
     return { kept: true };
   } catch { return { kept: false }; }
 }
@@ -148,8 +162,8 @@ const loadScript = (address: string): Promise<void> => new Promise((done) => {
 });
 
 /**
- * Si no hay pistas en este navegador, las coge de lo que `jugar-con-nvidia.sh` haya sacado del cartucho que encontró en la carpeta. No hace
- * nada si no hay ninguno o si se quitaron a propósito.
+ * Si no hay pistas en este navegador, las coge de lo que `jugar-con-nvidia.sh` haya sacado del cartucho que encontró en la carpeta del pack. No
+ * se guardan: si la carpeta se va, se van con ella. No hace nada si no hay ninguno o si se quitaron a propósito.
  */
 export async function findOriginals(load = loadScript): Promise<void> {
   if (originalCourses().length > 0) return;
@@ -158,14 +172,14 @@ export async function findOriginals(load = loadScript): Promise<void> {
   const box = globalThis as unknown as Record<string, unknown>, extract = box[EXTRACT_NAME];
   delete box[EXTRACT_NAME];
   if (typeof extract !== 'string') return;
-  const result = keepExtract(extract);
+  const result = keepExtract(extract, false);
   if ('problem' in result) console.warn('The original courses beside the game could not be used:', result.problem);
 }
 
-function keepExtract(extract: string): Import {
+function keepExtract(extract: string, lasting = true): Import {
   let reading: Reading;
   try { reading = readExtract(unpack(extract)); } catch { return { problem: 'That file is damaged' }; }
-  return keep(reading);
+  return keep(reading, lasting);
 }
 
 /** Lo mismo con el archivo que deja el lanzador, leído como texto: no se ejecuta. */
@@ -176,12 +190,19 @@ export function importExtract(script: string): Import {
 
 /** Las pistas del cartucho que haya en la carpeta del jugador. Primero lo ya sacado de él, que ocupa mucho menos. @returns falso si no hay ninguno que valga */
 export async function importFrom(files: readonly PackFile[]): Promise<boolean> {
-  for (const { path, file } of files.filter((one) => isCartridge(one.path)).sort((a, b) => a.file.size - b.file.size)) {
+  for (const { path, open } of files.filter((one) => isCartridge(one.path)).sort((a, b) => a.size - b.size)) {
+    const file = await open();
     const result = isExtract(path) ? importExtract(await file.text()) : await importCartridge(file);
     if (!('problem' in result)) return true;
     console.warn(`${path} could not be used:`, result.problem);
   }
   return false;
+}
+
+/** Como si nunca se hubiera leído ningún cartucho, ni quitado: el pack que haya la próxima vez vuelve a traer las suyas. */
+export function resetOriginals(): void {
+  courses = NONE;
+  try { for (const key of [KEY, CHOSEN]) localStorage.removeItem(key); } catch { /* Tampoco se había guardado. */ }
 }
 
 /** Quita del navegador lo leído. Las marcas se quedan, por si se vuelve a elegir el cartucho. */

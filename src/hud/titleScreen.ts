@@ -1,5 +1,6 @@
 import type { Buttons } from '../input/inputManager';
 import { STEPS_PER_SECOND } from '../physics/constants';
+import { baseArt } from './baseArt';
 import type { Cover } from './cover';
 import { lettering } from './lettering';
 import { neonWord } from './neon';
@@ -42,6 +43,7 @@ export class TitleScreen {
     this.root.append(this.name, this.nudge, this.prompt);
     this.root.addEventListener('pointerdown', () => { this.clicked = true; });
     container.append(this.root);
+    void baseArt('title').then((logo) => this.name.append(logo ? Object.assign(logo, { alt: 'G-Force X' }) : lettering('G-Force X', 'fire')));
   }
 
   begin(): void {
@@ -51,7 +53,8 @@ export class TitleScreen {
     this.root.hidden = false;
     this.nudge.textContent = byTouch() ? 'Tap the screen to begin' : 'Press any key or click to begin';
     this.nudge.hidden = this.prompt.hidden = true;
-    this.name.replaceChildren(...(this.cover.hasArt ? [] : [lettering('G-Force X', 'fire')]));
+    // La ilustración ya lleva el nombre.
+    this.name.hidden = this.cover.hasArt;
     this.root.classList.toggle('framed', this.cover.hasArt);
     this.cover.dark = true;
     this.cover.show('title');

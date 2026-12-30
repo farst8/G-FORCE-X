@@ -3,6 +3,7 @@ import { isRound } from '../editor/sketch';
 import type { LeapPad, Track, TrackZone } from '../track/track';
 import { createFrame } from '../track/track';
 import { UNITS_PER_KM, fitCanvas } from './courseArt';
+import { TYPEFACE } from './typeface';
 
 /** Herramienta del editor: una clase de cosas que se cogen, o los datos de la pista entera, y entonces lo que se mueve es la salida. */
 export type Tool = Layer | 'course';
@@ -14,7 +15,6 @@ export const INKS = {
 export const HELD = '#ffc61a', WRONG = '#ff4b3a', LEANING = '#ffa04d';
 /** El mismo que LEANING, para mezclarlo con el de la calzada. */
 const AMBER = [255, 160, 77] as const;
-const FONT = 'system-ui, sans-serif';
 
 /** Alcance del ratón alrededor de un punto que se puede coger, en píxeles de la página. */
 const REACH = 16;
@@ -419,7 +419,7 @@ export class PlanView {
 
   private label(c: CanvasRenderingContext2D, text: string, x: number, y: number, back: string, ink: string): void {
     if (x < 0 || x > this.size[0] || y < -20 || y > this.size[1] + 20) return;
-    c.font = `700 13px ${FONT}`;
+    c.font = `700 13px ${TYPEFACE}`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     const wide = c.measureText(text).width + 14, [w] = this.size, at = Math.max(wide / 2 + 4, Math.min(w - wide / 2 - 4, x));
@@ -477,7 +477,7 @@ export class PlanView {
     c.lineWidth = 1.5;
     c.strokeStyle = '#aab3ce';
     c.stroke();
-    c.font = `600 12px ${FONT}`;
+    c.font = `600 12px ${TYPEFACE}`;
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
     c.fillStyle = '#aab3ce';

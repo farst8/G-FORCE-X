@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { pack } from '../src/pack/pack';
 import { Signs, ordinalEnding, spellings } from '../src/hud/signs';
 
 /** Hace como si en la carpeta de cifras estuvieran esas piezas, tan anchas como altas. */
@@ -10,6 +11,7 @@ async function signsWith(pieces: readonly string[]): Promise<Signs> {
     decode(): Promise<void> { return pieces.some((name) => this.src.endsWith(`/cifras/${name}.png`)) ? Promise.resolve() : Promise.reject(new Error('No está')); }
   });
   vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => null }) });
+  pack.folder = true;
   const signs = new Signs();
   await signs.load();
   return signs;

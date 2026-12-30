@@ -10,14 +10,15 @@
 #   ./jugar-con-nvidia.sh probar      olvida lo aprendido y vuelve a probar
 #   ./jugar-con-nvidia.sh pistas      solo prepara las pistas originales, sin abrir el juego
 #
-# Si en la carpeta que contiene la del juego está tu copia del cartucho de F-Zero X (.z64, .n64 o .v64), deja junto a ella sus trazados en
-# pistas-originales.js, para que el juego los encuentre solo: el navegador no puede leer el cartucho por su cuenta. Ni sale nada de tu
-# equipo ni se guarda nada en la carpeta del juego.
+# Si en la carpeta pack, junto a este archivo, está tu copia del cartucho de F-Zero X (.z64, .n64 o .v64), deja junto a ella sus trazados en
+# pistas-originales.js, para que el juego los encuentre solo: el navegador no puede leer el cartucho por su cuenta. No sale nada de tu
+# equipo.
 #
 # El resultado de las pruebas queda en nvidia-diagnostico.txt, junto a este archivo. No se envía a ningún sitio.
 
 aqui=$(cd "$(dirname "$0")" && pwd)
 datos="${XDG_DATA_HOME:-$HOME/.local/share}/carrera-antigravedad"
+juego="G-FORCE X.html"
 informe="$aqui/nvidia-diagnostico.txt"
 registro="$datos/prueba.log"
 sonda="$datos/sonda.html"
@@ -33,7 +34,7 @@ octetos() { od -An -v -tx1 -j "$2" -N "$3" "$1" 2>/dev/null | tr -d ' \n'; }
 
 # Saca del cartucho su cabecera, que dice en qué orden van los bytes, y los 48384 en que están las 24 pistas (fzerox, course_data).
 prepara_pistas() {
-  carpeta=$(dirname "$aqui")
+  carpeta="$aqui/pack"
   salida="$carpeta/pistas-originales.js"
   for cartucho in "$carpeta"/*.[zZnNvV]64; do
     [ -r "$cartucho" ] || continue
@@ -174,6 +175,6 @@ fi
 
 echo "Abriendo el juego ($guardado)."
 case $guardado in
-  chromium-*) abre "$guardado" "$datos/chromium" "$(url "$aqui/index.html")" --start-fullscreen >/dev/null 2>&1 ;;
-  *) abre "$guardado" "$datos/firefox" "$(url "$aqui/index.html")" --kiosk >/dev/null 2>&1 ;;
+  chromium-*) abre "$guardado" "$datos/chromium" "$(url "$aqui/$juego")" --start-fullscreen >/dev/null 2>&1 ;;
+  *) abre "$guardado" "$datos/firefox" "$(url "$aqui/$juego")" --kiosk >/dev/null 2>&1 ;;
 esac

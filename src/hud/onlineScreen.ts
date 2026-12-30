@@ -4,7 +4,7 @@ import { findCourse } from '../game/courses';
 import type { Online, OnlineStep } from '../game/online';
 import { cleanRoomCode, isCrowdCode, isRoomCode } from '../game/online';
 import { canKeep } from '../game/lentCourses';
-import { originalCourses } from '../game/originalCourses';
+import { hasOriginals } from '../game/originalOptions';
 import { PHYSICS, SCENERIES, SCENERY_NOTES } from '../game/settings';
 import type { Buttons } from '../input/inputManager';
 import { clamp } from '../math/vec3';
@@ -15,6 +15,7 @@ import type { NetPilot, Terms, Whereabouts } from '../net/room';
 import { cleanName } from '../net/room';
 import { computeStats } from '../physics/machine';
 import { DIFFICULTIES } from '../race/difficulty';
+import { keyOf } from '../rendering/shipModel';
 import type { Showroom, Slot } from '../rendering/showroom';
 import { shipAt } from '../shipyard/fleet';
 import { CodeEntry } from './codeEntry';
@@ -118,7 +119,7 @@ class PilotCard {
     if (ready && !this.element.classList.contains('ready')) this.showroom.ignite(this.player);
     this.element.classList.toggle('ready', ready);
     if (!pilot) return;
-    const { ship, livery, engine } = pilot, key = `${ship}.${livery}`;
+    const { ship, livery, engine } = pilot, key = `${ship}.${livery}.${keyOf(ship)}`;
     this.ship.textContent = `${shipAt(ship).name}, engine ${Math.round(engine * 100)}% top speed`;
     this.element.style.setProperty('--paint', hex(this.paints.of({ ship, livery }).accent));
     if (key === this.drawn) return;
@@ -200,7 +201,7 @@ export class OnlineScreen {
         { label: 'Set up your ship', accept: actions.setup },
         { label: 'Change course', accept: actions.courses, hidden: guest },
         { label: 'Save this course', accept: () => { actions.keep(course()); this.refresh(); }, hidden: () => !guest() || !canKeep(course()), note: () => 'It stays in My Courses' },
-        { label: 'Add the original courses', accept: actions.originals, hidden: () => !guest() || originalCourses().length > 0, note: () => (crowded() ? 'Everyone needs their own cartridge file' : 'You both need your own cartridge file') },
+        { label: 'Add the original courses', accept: actions.originals, hidden: () => !guest() || hasOriginals(), note: () => (crowded() ? 'Everyone needs their own cartridge file' : 'You both need your own cartridge file') },
         {
           label: 'Rivals', value: () => rivalsOf(this.online.room?.terms), hidden: guest, note: () => (this.online.room?.terms.rivals === false ? 'Players only' : crowded() ? `They fill the grid up to ${MOST_PLAYERS}` : ''),
           change: (d) => {
@@ -209,7 +210,7 @@ export class OnlineScreen {
             change(at > 0 ? { rivals: true, difficulty: at - 1 } : { rivals: false });
           },
         },
-        { label: 'Physics', value: () => PHYSICS[term('physics')], change: (d) => change({ physics: (term('physics') + d + PHYSICS.length) % PHYSICS.length }), hidden: guest },
+        { label: 'Physics', value: () => PHYSICS[term('physics')], change: (d) => change({ physics: (term('physics') + d + PHYSICS.length) % PHYSICS.length }), hidden: () => guest() || !hasOriginals() },
         { label: 'Look', value: () => SCENERIES[term('scenery')], change: (d) => change({ scenery: (term('scenery') + d + SCENERIES.length) % SCENERIES.length }), hidden: () => guest() || !findCourse(course()).look, note: () => SCENERY_NOTES[term('scenery')] },
         { label: 'Leave the room', accept: () => this.leave() },
       ], sound),
@@ -344,7 +345,7 @@ export class OnlineScreen {
     else members.forEach(({ name, pilot, ready, where, me }, i) => this.cards[i].show(me ? (name ? `${name} (you)` : 'You') : name, pilot, ready ? 'Ready' : me ? PLACES.room : PLACES[where], ready));
     this.course.textContent = course.name;
     const facts: ReadonlyArray<readonly [string, string]> = [
-      ['Length', lengthOf(course)], ['Rivals', rivalsOf(terms)], ['Physics', PHYSICS[terms.physics]], ...(course.look ? [['Look', SCENERIES[terms.scenery]] as const] : []), ...(course.code ? [['Course code', course.code] as const] : []), ...(host ? [] : [['Chosen by', hostName] as const]),
+      ['Length', lengthOf(course)], ['Rivals', rivalsOf(terms)], ...(terms.physics > 0 || hasOriginals() ? [['Physics', PHYSICS[terms.physics]] as const] : []), ...(course.look ? [['Look', SCENERIES[terms.scenery]] as const] : []), ...(course.code ? [['Course code', course.code] as const] : []), ...(host ? [] : [['Chosen by', hostName] as const]),
     ];
     this.facts.replaceChildren(...facts.map(([label, value]) => {
       const pair = make('div');

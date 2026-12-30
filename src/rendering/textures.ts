@@ -3,6 +3,7 @@ import { seededRandom } from '../math/random';
 import { lerp } from '../math/vec3';
 import { blob, css, draw, grey } from './canvas';
 import type { Theme } from './palette';
+import { TYPEFACE } from '../hud/typeface';
 
 /** Unidades de pista que cubre una repetición de la textura a lo largo. */
 export const ROAD_TILE = 1040;
@@ -182,9 +183,9 @@ export function billboardTexture(): THREE.CanvasTexture {
       g.fillStyle = front;
       g.fillRect(0, y + 8, 768, 5);
       g.fillRect(0, y + rowH - 13, 768, 5);
-      g.font = `900 ${name.length > 9 ? 92 : 108}px system-ui, sans-serif`;
+      g.font = `900 ${name.length > 9 ? 92 : 108}px ${TYPEFACE}`;
       g.fillText(name, 384, y + 112, 700);
-      g.font = '600 38px system-ui, sans-serif';
+      g.font = `600 38px ${TYPEFACE}`;
       g.fillText(line, 384, y + 160, 700);
     });
   });
@@ -245,7 +246,7 @@ export function tickerTexture(course: string): THREE.CanvasTexture {
   const texture = draw(W, H, (g) => {
     g.fillStyle = '#05070b';
     g.fillRect(0, 0, W, H);
-    g.font = '800 44px system-ui, sans-serif';
+    g.font = `800 44px ${TYPEFACE}`;
     g.textBaseline = 'middle';
     let x = 20;
     for (const [text, color] of [[course, '#ffb347'], ['»»»', '#ff4a34'], ['RACE PACE', '#4fe6f5'], ['»»»', '#ff4a34'], ['MIND THE GAP', '#ffb347'], ['»»»', '#4fe6f5']] as const) {
@@ -296,12 +297,12 @@ export function gantryTexture(course: string, terms: string): THREE.CanvasTextur
     for (const [blur, ink] of [[40, '#ff8a2a'], [0, '#fff1d6']] as const) {
       g.shadowColor = '#ff8a2a'; g.shadowBlur = blur;
       g.fillStyle = ink;
-      g.font = '900 156px system-ui, sans-serif';
+      g.font = `900 156px ${TYPEFACE}`;
       g.fillText(course, W / 2, H / 2 - 22, W * 0.68);
     }
     g.shadowBlur = 0;
     g.fillStyle = '#6fe9f7';
-    g.font = '700 46px system-ui, sans-serif';
+    g.font = `700 46px ${TYPEFACE}`;
     g.fillText(terms, W / 2, H - 54);
     for (let i = 0; i < 5; i++) {
       g.fillStyle = `rgba(255,198,26,${0.9 - i * 0.16})`;
