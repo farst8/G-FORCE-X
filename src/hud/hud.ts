@@ -128,9 +128,8 @@ export class Hud {
   private readonly ghosts: ReadonlyArray<{ readonly field: 'ghost' | 'staff'; readonly row: HTMLElement; readonly pose: GhostPose; ghost: Ghost | null }>;
   private kills = -1;
   private readonly spareRow: HTMLElement;
-  /** En el campeonato, naves de repuesto que se enseñan y rival más cercano en puntos; -1, ninguno. */
+  /** En el campeonato, naves de repuesto que se enseñan; -1, ninguna. */
   private spares = -1;
-  private nemesis = -1;
   private tick = 0;
   private readonly trackLength: number;
 
@@ -201,10 +200,12 @@ export class Hud {
     this.map.hunt = mode === 'death';
   }
 
+  /** Rival a batir en el campeonato, que se distingue en el mapa y en la lista; -1, ninguno. */
+  set nemesis(id: number) { this.map.nemesis = id; }
+
   /** Datos del campeonato, o nada fuera de él. */
-  setCup(cup: { readonly spares: number; readonly nemesis: number } | null): void {
-    const { spares, nemesis } = cup ?? { spares: -1, nemesis: -1 };
-    this.nemesis = this.map.nemesis = nemesis;
+  setCup(cup: { readonly spares: number } | null): void {
+    const spares = cup?.spares ?? -1;
     if (spares === this.spares) return;
     this.spares = spares;
     this.spareRow.hidden = spares < 0;
@@ -391,7 +392,7 @@ export class Hud {
       const r = order[i === 0 ? 0 : first + i - 1];
       row.hidden = !r;
       if (!r) return;
-      row.className = r === you ? 'you' : r.retiredAt > 0 ? 'out' : r.id === this.nemesis ? 'nemesis' : race.players > 2 && r.id < race.players ? 'mate' : '';
+      row.className = r === you ? 'you' : r.retiredAt > 0 ? 'out' : r.id === this.map.nemesis ? 'nemesis' : race.players > 2 && r.id < race.players ? 'mate' : '';
       const seconds = (r.distance - you.distance) / Math.max(12, you.vehicle.speed) / 60;
       const tenths = Math.abs(seconds).toFixed(1), sign = tenths === '0.0' ? '' : seconds > 0 ? '−' : '+';
       const gap = r === you ? '' : r.retiredAt > 0 ? 'Out' : Math.abs(r.distance - you.distance) > this.trackLength ? '1 lap' : sign + tenths;

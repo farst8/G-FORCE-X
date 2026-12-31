@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Arrival } from '../src/game/championship';
-import { Championship, POINTS, SPARES, markOf } from '../src/game/championship';
+import { Championship, POINTS, SPARES, isAhead, markOf, rivalOf } from '../src/game/championship';
 import { findCourse, trackOf } from '../src/game/courses';
 import { CUPS } from '../src/game/cups';
 import { computeStats } from '../src/physics/machine';
 import { DIFFICULTIES } from '../src/race/difficulty';
 import { Race } from '../src/race/race';
+import type { Racer } from '../src/race/racer';
 import { SHIPS } from '../src/race/roster';
 
 const [CUP] = CUPS, MOUNT = { ship: 5, livery: 2 }, known = (): boolean => true;
@@ -55,11 +56,22 @@ describe('puntos y general', () => {
     expect(c.line?.[0]).toBe(29);
   });
 
-  it('señala como rival al más cercano en puntos, nunca al otro jugador', () => {
-    const c = cup(2);
-    expect(c.nemesis).toBe(-1);
-    c.score(arrive([7, 1, 0, 9, ...range(30).filter((id) => ![7, 1, 0, 9].includes(id))]));
-    expect(c.nemesis).toBe(9);
+  it('el rival es el que más puntos tiene de los que siguen corriendo, nunca el otro jugador', () => {
+    const c = cup(2), racers = range(30).map(() => ({ retiredAt: 0 }));
+    expect(rivalOf(c.chasers, racers)).toBe(-1);
+    c.score(arrive([1, 7, 0, 9, ...range(30).filter((id) => ![7, 1, 0, 9].includes(id))]));
+    expect(rivalOf(c.chasers, racers)).toBe(7);
+    racers[7].retiredAt = 100;
+    expect(rivalOf(c.chasers, racers)).toBe(9);
+    expect(rivalOf(c.chasers, racers.map(() => ({ retiredAt: 1 })))).toBe(-1);
+  });
+
+  it('se señala en la pista solo si va delante y sigue corriendo', () => {
+    const racer = (position: number, finishSteps = 0, status = 'racing'): Racer => ({ position, finishSteps, vehicle: { status } }) as unknown as Racer;
+    expect(isAhead(racer(3), racer(5))).toBe(true);
+    expect(isAhead(racer(6), racer(5))).toBe(false);
+    expect(isAhead(racer(1, 9000), racer(5))).toBe(false);
+    expect(isAhead(racer(3, 0, 'exploding'), racer(5))).toBe(false);
   });
 });
 

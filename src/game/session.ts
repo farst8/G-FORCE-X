@@ -35,7 +35,7 @@ import { placeLandmarks } from '../track/landmarks';
 import type { Track } from '../track/track';
 import { chaseIn, staffOn } from './chase';
 import type { Championship, TimedArrival } from './championship';
-import { KOS_FOR_SPARE } from './championship';
+import { KOS_FOR_SPARE, rivalOf } from './championship';
 import type { Course, CourseSpec } from './courses';
 import { trackOf } from './courses';
 import { FrameLog } from './frameLog';
@@ -119,6 +119,8 @@ export class RaceSession {
   private plan: Plan = { mode: 'race', players: 1 };
   /** El campeonato al que pertenece la carrera, si es de alguno. */
   private cup: Championship | null = null;
+  /** Los rivales de la copa, del que más puntos tenía al empezar la carrera al que menos. */
+  private chasers: readonly number[] = [];
   /** Los puestos de los dos jugadores. El segundo solo se usa a pantalla partida. */
   private readonly seats: readonly Seat[];
   private readonly recorder = new GhostRecorder();
@@ -325,6 +327,7 @@ export class RaceSession {
     this.phaseSteps = 0;
     this.settled = false;
     this.arrivals = [];
+    this.chasers = cup?.chasers ?? [];
     // En la presentación la pantalla llega al final del recorrido; sin ella, con la cámara ya en su sitio.
     // A distancia la espera es la misma para todos, aunque se llegue con la carrera empezada.
     if (online) online.net.reset(0);
@@ -366,7 +369,9 @@ export class RaceSession {
 
   /** @param t fracción entre el paso anterior (0) y el actual (1) */
   draw(t: number): void {
-    const { race, active, marks } = this;
+    const { race, active, marks } = this, rival = rivalOf(this.chasers, race.racers);
+    this.renderer.nemesis = rival;
+    for (const { hud } of active) hud.nemesis = rival;
     this.renderer.draw(race, active.map((seat) => seat.pose), t);
     for (const seat of active) seat.updateHud(race, race.hunt ? this.record.steps : race.endless ? fastest(race.racers[seat.id].lapSteps) : marks.lap.steps);
     this.renderer.drawMeters(active.map((seat) => seat.hud.meter));

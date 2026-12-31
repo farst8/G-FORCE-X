@@ -1,7 +1,7 @@
 {
   "name": "g-force-x",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A futuristic racing game for the browser, with 30 ships on the track",
   "license": "AGPL-3.0-only",
   "homepage": "https://farst8.github.io/G-FORCE-X/",

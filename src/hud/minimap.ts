@@ -27,8 +27,8 @@ const LEADER_COLOR = '#ffc61a';
 /** El de los que quedan por destruir en Death Race. */
 const TARGET_COLOR = '#ff7a5a';
 
-/** El del rival más cercano en la general del campeonato. */
-const NEMESIS_COLOR = '#ff5a4a';
+/** El del rival a batir en el campeonato, también encima de su nave (rendering/rivalMark.ts). */
+export const NEMESIS_COLOR = '#ff5a4a';
 
 /** Trazado visto desde lo alto con todas las naves; el jugador destaca y el líder lleva color propio. */
 export class Minimap {

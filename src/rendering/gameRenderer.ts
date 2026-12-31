@@ -3,11 +3,13 @@ import type { CameraPose } from '../camera/chaseCamera';
 import { createPose } from '../camera/chaseCamera';
 import type { Lens } from '../camera/lens';
 import { lensOf } from '../camera/lens';
+import { isAhead } from '../game/championship';
 import type { Course } from '../game/courses';
 import { randomOf } from '../generator/courseCode';
 import type { FrameLoad } from '../game/frameLog';
 import { Vec3, lerp } from '../math/vec3';
 import { NameTags } from './nameTags';
+import { RivalMark } from './rivalMark';
 import { nearest } from './nearest';
 import type { Vehicle } from '../physics/vehicle';
 import type { RaceView } from '../race/race';
@@ -89,6 +91,9 @@ export class GameRenderer {
   /** El del desarrollador, en las pistas del cartucho. */
   readonly staff = new GhostView(STAFF_COLOR);
   private readonly tags = new NameTags();
+  private readonly mark = new RivalMark();
+  /** Rival al que señalar en el campeonato, o -1. */
+  nemesis = -1;
   private readonly course: Track;
   private readonly looks: ShipLook[];
   /** Con qué modelo se dibujó cada una la última vez. */
@@ -157,7 +162,7 @@ export class GameRenderer {
     this.scene.add(this.scenery.group, this.track.group, this.zones.group, this.effects.group);
     for (const ship of this.ships) this.scene.add(ship.group);
     this.cockpit = new Cockpit(this.looks[0]);
-    this.scene.add(this.shadows, this.wrecks.group, this.cockpit.group, this.startScreen.group, this.ghost.mesh, this.staff.mesh, this.tags.mesh);
+    this.scene.add(this.shadows, this.wrecks.group, this.cockpit.group, this.startScreen.group, this.ghost.mesh, this.staff.mesh, this.tags.mesh, this.mark.mesh);
     this.sortLayers();
     window.addEventListener('resize', this.resize);
     this.resize();
@@ -386,6 +391,8 @@ export class GameRenderer {
       this.cockpit.group.visible = pose.cockpit;
       if (pose.cockpit) this.cockpit.draw(camera, race, fov, seconds);
       vehicles.forEach((_, i) => ships[i].reveal(i !== k || !pose.cockpit));
+      const rival = race.racers[this.nemesis];
+      this.mark.draw(rival && isAhead(rival, race.racers[k]) ? ships[this.nemesis] : null);
       this.shadows.update();
       this.scenery.sky.position.copy(camera.position);
       this.scenery.animate(seconds, camera);

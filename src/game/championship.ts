@@ -1,5 +1,6 @@
 import type { Difficulty } from '../race/difficulty';
 import { DIFFICULTIES } from '../race/difficulty';
+import type { Racer } from '../race/racer';
 import { inService } from '../race/roster';
 import type { Cup } from './cups';
 import { findCup } from './cups';
@@ -78,18 +79,8 @@ export class Championship {
   /** Quién sale en cada puesto: al revés de como llegaron en la anterior (cpu.c, la parrilla del Gran Premio). En la primera, la de siempre. */
   get line(): readonly number[] | null { return this.order.length > 0 ? [...this.order].reverse() : null; }
 
-  /** El que más cerca va del primer jugador en puntos: es a quien hay que vigilar. Nadie antes de la primera carrera. */
-  get nemesis(): number {
-    if (this.round === 0) return -1;
-    const [mine] = this.points;
-    let best = -1, least = Infinity;
-    for (const { id, points } of this.table()) {
-      if (id < this.players || Math.abs(points - mine) >= least) continue;
-      best = id;
-      least = Math.abs(points - mine);
-    }
-    return best;
-  }
+  /** A quién hay que batir, por orden: los que no son jugadores, de más a menos puntos. Nadie antes de la primera carrera, ni quien no ha puntuado. */
+  get chasers(): readonly number[] { return this.table().filter(({ id, points }) => id >= this.players && points > 0).map(({ id }) => id); }
 
   /** Suma los puntos de una carrera y pasa a la siguiente. @param arrivals todos, por orden de llegada */
   score(arrivals: readonly Arrival[]): void {
@@ -161,6 +152,15 @@ export class Championship {
     return championship;
   }
 }
+
+/** El rival de la carrera: el que más puntos tiene de los que siguen en ella; si cae, pasa a serlo el siguiente (racer.c, Racer_UpdateRivalRacer). -1 si no hay. */
+export function rivalOf(chasers: readonly number[], racers: ReadonlyArray<{ readonly retiredAt: number }>): number {
+  for (const id of chasers) if (racers[id]?.retiredAt === 0) return id;
+  return -1;
+}
+
+/** Si a un jugador se le señala en la pista: mientras lo lleve delante y corriendo (racer.c, donde dibuja aRivalMarkerTex). */
+export const isAhead = (rival: Racer, you: Racer): boolean => rival.vehicle.status === 'racing' && rival.finishSteps === 0 && rival.position < you.position;
 
 /** Se acabó la copa a medias. */
 export function forget(): void {

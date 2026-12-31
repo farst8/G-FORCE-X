@@ -34,7 +34,7 @@ To play without a connection, [download the latest release](https://github.com/f
 | ![The menu: nine neon signs, one for each mode, with GP Race lit up](docs/img/menu.jpg) | ![The Ace Cup, with its blue shield, its six courses and the level of the rivals](docs/img/cup.jpg) |
 | **Nine signs, one for each way to play** | **The cups, with their six courses in sight** |
 
-- **GP Race:** four championships of six courses each, the Titan, Spade, Jade and Ace cups, and another one drawn at random every time, with points, spare ships and a podium, for one or two players.
+- **GP Race:** four championships of six courses each, the Titan, Spade, Jade and Ace cups, and another one drawn at random every time, with points, spare ships and a podium, for one or two players. A small red marker points out your rival, the one with the most points, while it is ahead of you.
 - **Single races:** any of the 24 courses, against 29 rivals at four levels, from Novice to Master. They cut corners through the air too, and they keep up with the pace of each course.
 - **Time Attack:** the course all to yourself, against the ghost of your best race.
 - **Death Race:** you against 29 rivals inside the Kill Box. It ends when nobody else is left.
